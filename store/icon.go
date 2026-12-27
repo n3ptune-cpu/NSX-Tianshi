@@ -4,15 +4,28 @@ import (
 	"bytes"
 	"encoding/base64"
 	"image/png"
+	"regexp"
 	"strings"
 )
 
-// Icons are local assets. No browser or worker fetches an operator-supplied URL.
+var vectorName = regexp.MustCompile(`^(mdi|si)-[a-z0-9][a-z0-9_-]*(\.svg)?(-#[0-9a-fA-F]{6})?$`)
+var dashboardName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*(\.(png|svg|webp))?$`)
+
+// Only the private browser resolves names. Never fetch icons on the server.
 func normalizeIcon(icon string) (string, error) {
 	switch icon {
 	case "", "Server", "Network", "Storage", "Activity", "Shield", "Cloud",
 		"Book", "Calendar", "Code", "Media", "Mail", "Terminal":
 		return icon, nil
+	}
+	if len(icon) <= 100 {
+		if strings.HasPrefix(icon, "mdi-") || strings.HasPrefix(icon, "si-") {
+			if vectorName.MatchString(icon) {
+				return icon, nil
+			}
+		} else if dashboardName.MatchString(strings.TrimPrefix(icon, "sh-")) {
+			return icon, nil
+		}
 	}
 	if !strings.HasPrefix(icon, "png:") || len(icon) > 22000 {
 		return "", ErrInvalid

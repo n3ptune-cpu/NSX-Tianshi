@@ -105,3 +105,16 @@ func TestHomeIcons(t *testing.T) {
 		t.Fatal("missing directory icon")
 	}
 }
+
+func TestCatalogueIcons(t *testing.T) {
+	for _, name := range []string{"proxmox", "plex.svg", "sh-jellyfin.webp", "mdi-server-#80efcf", "si-github"} {
+		if normalized, err := normalizeIcon(name); err != nil || normalized != name {
+			t.Fatal("catalogue icon rejected", name)
+		}
+	}
+	for _, name := range []string{"../icon", "sh-", "mdi-icon.png", "si-../host", "name?x", "//host", "app.svg#x"} {
+		if _, err := normalizeIcon(name); err == nil {
+			t.Fatal("invalid catalogue name accepted", name)
+		}
+	}
+}

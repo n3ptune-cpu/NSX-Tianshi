@@ -19,6 +19,8 @@ with sync_playwright() as pw:
             def handle(route):
                 url = urlparse(route.request.url)
                 calls.append(url.path)
+                if app=="home" and route.request.url=="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/proxmox.svg":
+                    return route.fulfill(status=200,content_type="image/svg+xml",headers={"Access-Control-Allow-Origin":"*"},body='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>')
                 if url.hostname != "preview.invalid":
                     errors.append("external request")
                     return route.abort()
@@ -72,6 +74,9 @@ with sync_playwright() as pw:
                 assert "Example City" in p.inner_text("main")
                 p.fill("input","missing")
                 p.get_by_text("No matching services").wait_for()
+                link["icon"]="proxmox.svg"
+                visit([{"name":"Hosts","links":[link]}], "Example")
+                p.wait_for_function("document.querySelector('.entries img')?.naturalWidth===32")
                 link["url"]="javascript:void(0)"
                 visit([{"name":"Hosts","links":[link]}],"Directory unavailable")
                 visit([], "Directory unavailable",403)

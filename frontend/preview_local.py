@@ -80,8 +80,10 @@ class Preview(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'")
+        icons = " https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/ https://cdn.jsdelivr.net/gh/selfhst/icons@main/ https://cdn.jsdelivr.net/npm/@mdi/svg@latest/svg/ https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/" if port == HOME else ""
+        self.send_header("Content-Security-Policy", f"default-src 'self'; img-src 'self' data:{icons}; frame-ancestors 'none'; form-action 'none'")
         if self.path == "/api/manage/config":
             self.send_header("X-CSRF-Token", "fixture")
         self.end_headers()

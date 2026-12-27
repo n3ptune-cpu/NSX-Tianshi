@@ -37,6 +37,7 @@ body[data-light=yes] .serviceIcon{background:#202940}
 .report article>span:before,.visibility:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .report .trend details{padding:10px 0 0;margin-top:10px}
 .bars{margin:0 0 12px}
+.vector img[hidden]{display:none}.vector i{width:24px;height:24px}.picker a{color:inherit;text-decoration:underline}.picker>.row+small{margin-top:10px}
 body:has(.directory){min-height:100dvh}
 .toolbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0}
 .toolbar input[type=search]{flex:2 1 270px;min-width:0;margin:0}
