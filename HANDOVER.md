@@ -1,6 +1,6 @@
 # Tianshi development handover
 
-**Resume from main · 27 December 2026.** Development checkpoint for NSX-LLM-SANDBOX. No deployment. Earlier test evidence below predates this checkpoint.
+**Resume from main · 27 December 2026.** Development checkpoint for NSX-LLM-SANDBOX. No deployment. The operator confirmed the VM synced 25 files from 95039fa with a backup. npm ci --ignore-scripts reported zero known vulnerabilities. TypeScript checking and all three frontend builds passed, including studio.tsx in Management.
 
 ## What changed
 
@@ -12,8 +12,8 @@
 
 ## Next steps in order
 
-1. From a fresh full clone on the sandbox, run python3 deploy/sync-sandbox.py as the workspace user to update the existing shared source folder. The helper checks tracked files against repository history, backs up changed files and leaves .git and extra files in place. Stop other edits during copying. Review any local differences manually. Rebuild frontend assets inside the shared folder after syncing.
-2. Run deploy/check-sandbox.sh in the clean clone with PGBIN and PYTHON set. Run go fmt ./... there and review the diff. Local TSX syntax transformation, Python parsing and whitespace checks ran here. The Go toolchain, TypeScript build, Chromium, PostgreSQL and end-to-end checks remain unverified for this revision.
+1. The shared development folder already has the source and built assets for 95039fa. No repeat sync is needed for this documentation update.
+2. Run deploy/check-sandbox.sh in a clean sandbox clone with PGBIN and PYTHON set. Review go fmt ./... separately. Go build, vet, race tests, PostgreSQL and Chromium integration remain unverified for this checkpoint.
 3. Review with Claude. Exercise two sites with different editors, a mixed viewer/editor, an unassigned account, revocation during an active session, forged writes, stale revisions, public projection, disabled sites, stale snapshots and wallpaper isolation. Check mobile, keyboard navigation and colour contrast. The browser store fixture still uses legacy administrator routes. Add end-to-end coverage of delegated Pocket ID sign-in and logout before rollout.
 4. Before starting sandbox workers provision /var/lib/tianshi/control owned by publisher with monitor group read/traverse and setgid mode 2750. The private core role needs SELECT on tianshi.observations. Test least privilege, control expiry after 90 seconds, unknown state, alert delivery and pause/resume with synthetic targets. Review configuration size limits and publication failure handling.
 5. Next product work includes site-specific incident timelines and maintenance, optional custom domain mapping with explicit host isolation, richer monitor setup within the approved registry and finer-grained permissions for other modules. Validate live Pocket ID, reverse proxy, TLS, weather and Proxmox separately. Require reviewed backups, rollback and migration rehearsal before any production change.
