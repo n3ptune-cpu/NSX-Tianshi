@@ -93,3 +93,7 @@ Home again uses the approved fluid width with 12–48 px side gutters. The brows
 ## Homepage-compatible icon names · review/tianshi-integration
 
 Management → All services → Edit accepts Dashboard Icons names (PNG default, SVG or WebP), sh- for selfh.st, mdi- and si- for vectors with optional six-digit hex colour. Use Preview icon to check before saving. Local icons and PNG uploads still work. Remote images disclose the requested name and browser IP to jsDelivr. The private UI restricts image sources to four catalogue paths. No arbitrary URLs, server fetching or public status icon requests. Vector masks require browser and CDN CORS support. Check on the VM after rebuilding. Local checks cover URL resolution and syntax only.
+
+## Fairy styling and navigation · review/tianshi-integration
+
+Management has a 264 px sidebar, a 64 px rail and a mobile dialog, with separate Home and Status membership filters. Home keeps the fluid, wallpaper-backed directory. Public Status uses local SVGs for health and events. Private catalogue icons never enter the public feed. Existing theme choices take precedence over new defaults. Check keyboard navigation, 360/1280/1920 layouts, dark and light backgrounds and confirmation dialogs. Local checks cover syntax, mock rendering and stylesheet separation only. Rebuild and run the Playwright suites on the VM.

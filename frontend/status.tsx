@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {mount,useFeed,useTheme,type Theme} from './shared'
+import {Mark,mount,useFeed,useTheme,type Theme} from './shared'
 const labels={up:'Operational',down:'Outage',degraded:'Degraded',unknown:'Unknown'}
 type State=keyof typeof labels
 type Entry={history?:{days:number[],ms:number,latency?:number[]},name:string,state:State,group?:string}
@@ -27,7 +27,7 @@ function Status(){
   const {data,failed}=useFeed('/status.json',decode,30000)
   const title=data?.title?.trim()||'Tianshi'
   useEffect(()=>{document.title=title+' · Service status'},[title])
-  useTheme(data?.theme,'#0a1c24','#78e5c4')
+  useTheme(data?.theme,'#000000','#7aa2ff')
   const [,tick]=useState(0)
   useEffect(()=>{
     const timer=setInterval(()=>tick(x=>x+1),1000)
@@ -46,35 +46,39 @@ function Status(){
     !rows.length?'No public services':
     rows.some(s=>s.state==='degraded')?'Degraded performance':
     rows.some(s=>s.state==='unknown')?'Some checks pending':'All systems operational'
+  const level=!data||stale?'unknown':active.some(e=>e.kind==='incident')||rows.some(s=>s.state==='down')?'down':
+    active.length||rows.some(s=>s.state==='degraded')?'degraded':rows.length&&rows.every(s=>s.state==='up')?'up':'unknown'
   const groups=new Map<string,Entry[]>()
   for(const s of rows){
     const key=s.group||'Services'
     if(!groups.has(key))groups.set(key,[])
     groups.get(key)!.push(s)
   }
-  return <main className="report"><header><strong>{title}</strong><small>Service status</small></header>
-    <h1 role="status">{summary}</h1>
+  return <main className="report"><header><strong className="wordmark">{title}</strong><small>Service status</small></header>
+    <div className="health" data-level={level}><h1 role="status"><Mark kind={level}/>{summary}</h1>
     {data&&<small>Last snapshot · {new Date(data.generated_at).toUTCString()}</small>}
-    {Array.from(groups,([group,items])=><section key={group}><h2>{group}</h2>
+    </div>
+    {Array.from(groups,([group,items])=><section key={group}><h2><Mark kind="server"/>{group}</h2>
       {items.map((s,i)=>{const state=stale?'unknown':s.state
-        return <article key={i}><strong>{s.name}</strong><span className={state}>{labels[state]}</span>
+        return <article key={i}><strong>{s.name}</strong><span className={state}><Mark kind={state}/>{labels[state]}</span>
         {!stale&&s.history&&<div className="trend">
           <div className="bars" aria-hidden="true">{s.history.days.map((p,j)=>{
             const day=new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)
             return <i key={j} title={day+' · '+(p<0?'No checks':p+'% successful')} className={p<0?'gap':p===100?'good':p===0?'bad':'mixed'}/>
           })}</div>
+          <div className="axis"><span>29 days ago</span><span>Today</span></div>
           <small>30 days · UTC · {s.history.days[29]<0?'No checks today':s.history.days[29]+'% successful today · '+s.history.ms+' ms average'}</small>
-          {s.history.latency&&<details><summary>Daily response time</summary>
+          {s.history.latency&&<details><summary><Mark kind="pulse"/>Daily response time</summary>
           <div className="latency">{s.history.latency.map((ms,j)=>
             <div className="row" key={j}><small>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)}</small>
             {ms>=0?<><meter aria-label="Average response time in milliseconds" min={0} max={Math.max(1,...s.history!.latency!)} value={ms}/><small>{ms} ms</small></>:<small>No samples</small>}</div>)}</div>
           </details>}
-          <details><summary>Daily check results</summary>
+          <details><summary><Mark kind="calendar"/>Daily check results</summary>
           {s.history.days.map((p,j)=><small key={j}>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)} · {p<0?'No checks':p+'% successful'}</small>)}
           </details>
         </div>}</article>})}
     </section>)}
-    <section><h2>Incidents &amp; maintenance</h2>
+    <section><h2><Mark kind="clock"/>Incidents &amp; maintenance</h2>
       {!events.length&&<small>{!data||stale?'Current notices unavailable':'No published events'}</small>}
       {events.map((e,i)=><details key={e.start+e.title+i} open={!stale&&phase(e)==='In progress'}>
         <summary><strong>{e.title}</strong><small>{e.kind==='incident'?'Incident':'Maintenance'} · {e.scope||'All services'} · {stale?'Last known notice':phase(e)}</small>

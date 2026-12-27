@@ -50,6 +50,8 @@ with sync_playwright() as pw:
                                  {"kind":"maintenance","title":"Upgrade","message":"Planned","start":(now+timedelta(days=1)).isoformat(),
                                   "end":(now+timedelta(days=2)).isoformat()}]}, "Incident in progress")
                 p.get_by_text("Checking <b>storage</b>").wait_for()
+                assert p.locator(".health svg").count()==1
+                assert p.locator("article .up svg").count()==1
                 assert p.locator(".bars i").count()==30
                 assert p.locator(".latency meter").count()==1
                 assert "75% successful today" in p.inner_text("main")
@@ -83,6 +85,19 @@ with sync_playwright() as pw:
             else:
                 visit({"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
                                    for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                    assert p.get_by_role("dialog").is_visible()
+                    p.get_by_role("button", name="Hosts", exact=True).click()
+                    assert not p.get_by_role("dialog").is_visible()
+                else:
+                    p.get_by_role("button", name="Collapse sidebar").click()
+                    assert p.locator(".sidebar").bounding_box()["width"]==64
+                    p.get_by_role("button", name="Expand sidebar").click()
+                    assert p.locator(".sidebar").bounding_box()["width"]==264
+                    p.get_by_role("button", name="Hosts", exact=True).click()
+                assert p.locator("h1").inner_text()=="Hosts"
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 row=p.locator(".inventory article").first
                 assert row.locator(".identity small").bounding_box()["y"] > row.locator(".identity strong").bounding_box()["y"]
                 assert row.locator(".visibility").inner_text()=="Private"

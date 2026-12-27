@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {mount,useFeed,useTheme,type Theme} from './shared'
+import {Mark,mount,useFeed,useTheme,type Theme} from './shared'
 import {ServiceIcon} from './icons'
 type Link={icon?:string,name:string,description:string,url:string}
 type Group={name:string,links:Link[]}
@@ -21,26 +21,27 @@ function decode(raw:unknown){
 function Directory(){
   const {data,failed}=useFeed('/api/directory',decode,60000)
   const [query,search]=useState('')
-  useTheme(data?.Theme,'#162441','#ead1ff',true)
+  useTheme(data?.Theme,'#000000','#7aa2ff',true)
   const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
   const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
     [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   )})).filter(g=>g.links.length)
   return <main className={w?.Compact?'directory compact':'directory'}>
-    <header><strong>Tianshi</strong><small>Home</small></header>
-    <div className="toolbar"><input type="search" autoComplete="off" placeholder="Search Google or filter services…"
+    <header><strong className="wordmark">Tianshi</strong><small>Home</small></header>
+    <div className="toolbar"><div className="searchbox"><Mark kind="search"/><input type="search" autoComplete="off" placeholder="Search Google or filter services…"
       aria-label="Filter services or press Enter to search Google" value={query} onChange={e=>search(e.target.value)}
       onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)search('');if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim())
         window.open('https://www.google.com/search?q='+encodeURIComponent(query.trim()),'_blank','noopener,noreferrer')}}/>
-    {w?.Weather&&<section><strong>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
+    </div>
+    {w?.Weather&&<section><strong><Mark kind="cloud"/>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
       <small>{weather?.Stale?'Last known · ':''}<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · GeoNames</small></section>}
-    {w?.Proxmox&&<section><strong>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
+    {w?.Proxmox&&<section><strong><Mark kind="server"/>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
       <div className="metrics">{(['CPU','RAM','RootDisk'] as const).map(k=><label key={k}>{k==='RootDisk'?'Root disk':k} {cluster[k]}%<meter max={100} value={cluster[k]}/></label>)}</div></>:<small>Readings unavailable</small>}</section>}
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
     <div className="grid">{groups?.map((g,i)=><section key={i}>
-      <h2>{g.name} <span className="count">{g.links.length}</span></h2><div className="entries">{g.links.map((l,j)=>
-      <a key={j} href={l.url} rel="noreferrer" target="_blank"><ServiceIcon icon={l.icon} name={l.name}/><span><strong>{l.name}</strong><small>{l.description}</small></span></a>)}</div>
+      <h2><Mark kind="folder"/>{g.name} <span className="count">{g.links.length}</span></h2><div className="entries">{g.links.map((l,j)=>
+      <a key={j} href={l.url} rel="noreferrer" target="_blank"><ServiceIcon icon={l.icon} name={l.name}/><span><strong>{l.name}</strong><small>{l.description}</small></span><Mark kind="link"/></a>)}</div>
     </section>)}</div>
   </main>
 }

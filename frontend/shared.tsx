@@ -49,3 +49,26 @@ export function useTheme(t:Theme|undefined,background:string,accent:string,lake=
     body.style.setProperty('--dim',String(Math.min(100,Math.max(0,dim))/100))
   },[t,background,accent,lake])
 }
+
+const marks={
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6',
+ cloud:'M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13 3 3.5 3.5 0 0 1-1 7z',
+ server:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1m-1 10h1',
+ folder:'M2 5h8l2 3h10v12H2z',
+ link:'M6 18L18 6M7 6h11v11',
+ pulse:'M2 12h5l3-9 4 18 3-9h5',
+ up:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7',
+ degraded:'M12 3 2 21h20L12 3zm0 6v5m0 3v.2',
+ down:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 8l8 8M16 8l-8 8',
+ unknown:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 2m0 3v.2',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ calendar:'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4',
+ add:'M12 4v16M4 12h16',
+ edit:'M4 16 16 4l4 4L8 20H4zM13 7l4 4',
+ exit:'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+ eye:'M2 12Q12 -3 22 12 12 27 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3'
+}
+export function Mark({kind}:{kind:keyof typeof marks}){
+ return <svg className="mark" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={marks[kind]}/></svg>
+}

@@ -61,7 +61,7 @@ def assets(app, prefix="/"):
         if filename == "index.html":
             body = body.replace(b'<div id="root">', b'<aside id="demo">Sample data &middot; Read only</aside><div id="root">')
         if filename == "app.css":
-            body += b'\n#demo{position:fixed;bottom:0;right:0;z-index:99;padding:4px 10px;background:#172038;color:white;font:12px system-ui;pointer-events:none}'
+            body += b'\n#demo{position:fixed;bottom:0;right:0;z-index:99;padding:4px 10px;background:#101010;color:white;font:12px system-ui;pointer-events:none}'
         routes[prefix + ("" if filename == "index.html" else filename)] = (mime, body)
     return routes
 
