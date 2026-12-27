@@ -63,6 +63,10 @@ with sync_playwright() as pw:
                 visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True},
                        "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
                        "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")
+                bounds = p.locator(".directory").bounding_box()
+                gutter = max(24, min(width * 0.04, 96)) / 2
+                assert abs(bounds["x"] - gutter) <= 1
+                assert abs(bounds["width"] - (width - 2 * gutter)) <= 1
                 assert p.locator(".entries .serviceIcon svg").count()==1
                 assert p.locator("meter").count()==3
                 assert "Example City" in p.inner_text("main")

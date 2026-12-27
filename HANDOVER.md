@@ -87,3 +87,5 @@ Management now separates names, group subtitles, visibility and actions. Home an
 Appearance → Status → Edit sets the public header and browser tab title. Changes require public confirmation. A blank title restores Tianshi. The read-only preview uses the TIANSHI_PREVIEW_TITLE environment variable and synthetic icons. Restart it after rebuilding.
 
 Local checks cover TSX transformation, preview fixtures and stylesheet partitioning. Rebuild and rerun browser, Go and integration tests on the VM. Earlier passes predate these UI changes. Check long labels, mobile wrapping and contrast on custom backgrounds.
+
+Home again uses the approved fluid width with 12–48 px side gutters. The browser suite checks the rendered margins at 360, 1280 and 1920 px. Rerun frontend/test_build.py after rebuilding. Management and Status retain their own widths.
