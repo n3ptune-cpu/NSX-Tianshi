@@ -1,0 +1,138 @@
+package snapshot
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"time"
+)
+
+// HealthCheck is bound to an independently approved destination by the operator.
+// It must respect cancellation. No directory URL or database access is supplied.
+type HealthCheck func(context.Context) bool
+
+type Sample struct {
+	Checked time.Time
+	Elapsed time.Duration
+	OK      bool
+}
+
+type checkSeries struct {
+	check    HealthCheck
+	samples  []Sample
+	failures int
+	state    string
+}
+
+type Collector struct {
+	mu        sync.RWMutex
+	series    map[string]*checkSeries
+	threshold int
+	timeout   time.Duration
+	limit     int
+	running   bool
+}
+
+// NewCollector copies the registry. Recreate it when approvals change.
+// History is private, in memory, and bounded per service.
+func NewCollector(approved map[string]HealthCheck, timeout time.Duration, threshold, limit int) (*Collector, error) {
+	if len(approved) == 0 || timeout <= 0 || threshold < 1 || limit < 1 {
+		return nil, errors.New("invalid monitoring policy")
+	}
+	c := &Collector{series: make(map[string]*checkSeries), timeout: timeout, threshold: threshold, limit: limit}
+	for id, check := range approved {
+		if strings.TrimSpace(id) == "" || check == nil {
+			return nil, errors.New("invalid approved check")
+		}
+		c.series[id] = &checkSeries{check: check}
+	}
+	return c, nil
+}
+
+// Run starts one sequential loop per approved service. Slow checks never overlap
+// for the same service. Shutdown is not recorded as an outage.
+func (c *Collector) Run(ctx context.Context, interval time.Duration) error {
+	c.mu.Lock()
+	if c.running || interval <= c.timeout {
+		c.mu.Unlock()
+		return errors.New("collector already running or interval too short")
+	}
+	c.running = true
+	c.mu.Unlock()
+	var workers sync.WaitGroup
+	for _, series := range c.series {
+		workers.Go(func() {
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for ctx.Err() == nil {
+				c.measure(ctx, series)
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		})
+	}
+	workers.Wait()
+	c.mu.Lock()
+	c.running = false
+	c.mu.Unlock()
+	return ctx.Err()
+}
+
+func (c *Collector) measure(parent context.Context, s *checkSeries) {
+	ctx, cancel := context.WithTimeout(parent, c.timeout)
+	defer cancel()
+	start := time.Now()
+	ok := s.check(ctx)
+	end := time.Now()
+	deadline, _ := ctx.Deadline()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if parent.Err() != nil {
+		return
+	}
+	ok = ok && end.Before(deadline)
+	if len(s.samples) == c.limit {
+		s.samples = s.samples[1:]
+	}
+	s.samples = append(s.samples, Sample{end.UTC(), end.Sub(start), ok})
+	if ok {
+		s.failures = 0
+		s.state = "up"
+	} else {
+		if s.failures < c.threshold {
+			s.failures++
+		}
+		s.state = "degraded"
+		if s.failures >= c.threshold {
+			s.state = "down"
+		}
+	}
+}
+
+// Readings can be passed directly to RunPublisher. Missing readings stay
+// unknown. BuildFeed applies its existing freshness check to Checked.
+func (c *Collector) Readings() map[string]Monitor {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	out := make(map[string]Monitor)
+	for id, s := range c.series {
+		if n := len(s.samples); n > 0 {
+			out[id] = Monitor{Checked: s.samples[n-1].Checked, State: s.state}
+		}
+	}
+	return out
+}
+
+// History returns a private copy, oldest first. Gaps are not successful checks.
+func (c *Collector) History(id string) []Sample {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if s := c.series[id]; s != nil {
+		return append([]Sample(nil), s.samples...)
+	}
+	return nil
+}
