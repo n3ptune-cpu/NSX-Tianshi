@@ -1,6 +1,8 @@
-# Tianshi frontend milestone 1
+# Tianshi frontend handover
 
 The approved Tianshi-Groups.html prototype is a design reference only. Never serve it in production. It combines privileged and public screens. The React and TypeScript implementation uses separate entry points and plain CSS.
+
+See the [project roadmap](../HANDOVER.md) and [sandbox checks](../REVIEW.md) before resuming work.
 
 ## Reproduce
 
@@ -8,8 +10,8 @@ From frontend/ run npm ci --ignore-scripts, then npm run build. Run python test_
 
 ## Contracts
 
-- dist/status consumes GET /status.json every 30 seconds. Supply PublicHandler with the status directory only and an immutable snapshot from Publish. No request should trigger probes. Choose a publisher interval comfortably below 120 seconds. Coordinate clocks and test late snapshots.
-- dist/home expects GET /api/directory returning an array of {name, links:[{name, description, url}]}. Only return entries approved for Home. Enforce source restrictions before serving HTML and data.
+- dist/status consumes GET /status.json every 30 seconds. Supply PublicHandler with the status directory only and an immutable snapshot from BuildFeed via PublishFile. No request should trigger probes. Choose a publisher interval comfortably below 120 seconds. Coordinate clocks and test late snapshots.
+- dist/home expects GET /api/directory returning a HomeData object with Groups, Theme and Widgets, plus optional Weather and Cluster readings. Groups contains {name, links:[{name, description, url}]} entries. The React reader also accepts the earlier array format. Only return entries approved for Home. Enforce source restrictions before serving HTML and data.
 - dist/management loads GET /api/manage/config, including X-CSRF-Token in the response headers. A save posts one typed change with the current revision and CSRF header. PrivateHandler connects both compiled private views to the gate and store. There is no public management route.
 
 ## Editor checks

@@ -4,9 +4,15 @@ Self-hosted service directory and availability monitor. Early prototype. Do not 
 
 > **Vibe-coded project.** Neptune directs the project and has limited programming experience. AI writes and tests the code. No independent audit has been completed. Community review and contributions are welcome.
 
-Named for the Tianshi of Arknights: Endfield. Unofficial and unaffiliated. Planned licence is MIT.
+Named for the Tianshi of Arknights: Endfield. Unofficial and unaffiliated. Released under the [MIT licence](LICENSE).
 
-Open preview.html locally and search the fictional directory. Run `go test ./...` with Go 1.27+ to exercise the feed. Private route guards and OIDC are implemented in access/. See access/README.md for integration limits. No production rollout yet.
+## Start here
+
+- [Development handover and roadmap](HANDOVER.md) records the current checkpoint, outstanding decisions and next implementation steps.
+- [Sandbox testing and release checks](REVIEW.md) covers the build, skipped integration tests, review evidence and rollback.
+- [Frontend](frontend/HANDOVER.md), [private access](access/README.md) and [database](store/README.md) describe the component contracts.
+
+The approved visual reference is [Tianshi-Groups.html](Tianshi-Groups.html). The application lives in `frontend/` and the Go packages. The standalone `preview.html` is an earlier directory demo. Never deploy either prototype.
 
 ## Architecture and review checklist
 
@@ -21,4 +27,4 @@ Target one unprivileged Debian LXC with separate systemd users for core, publish
 
 Use synthetic fixtures. Include tests, risks and reproduction steps in pull requests. Never publish operator details, credentials or sensitive logs. Enable private vulnerability reporting before public release.
 
-Next review should check label approval, feed expiry and the separation between public and private builds. A second AI review does not constitute a security audit.
+Update the handover after each milestone. A second AI review does not constitute a security audit.
