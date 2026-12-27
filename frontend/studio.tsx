@@ -1,0 +1,132 @@
+import {useEffect,useState} from 'react'
+import {Mark,type Theme} from './shared'
+import type {Item} from './management'
+
+export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
+export type Site={ID:string,Slug:string,Enabled:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
+export type Grant={ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'}
+type Save=(kind:string,id:string,value:object,approve?:boolean,upload?:boolean)=>Promise<void>
+
+const presets={
+  Fairy:['#000000','#0a0a0a','#ededed','#7aa2ff'],
+  Slate:['#10151d','#18212d','#eff5fc','#80d7ec'],
+  Paper:['#f5f4ef','#ffffff','#242923','#246553'],
+  Night:['#151421','#201e30','#f1edf9','#c9afff']
+}
+const fonts={system:'System',sans:'Arial',serif:'Georgia',mono:'Monospace',humanist:'Trebuchet MS'}
+export function Appearance({value,home=false,publicPage=false,notice=''}:{value:Theme,home?:boolean,publicPage?:boolean,notice?:string}){
+ const [colors,setColors]=useState([value.Background||'#000000',value.Panel||'#0a0a0a',value.Ink||'#ededed',value.Accent||'#7aa2ff'])
+ const [wall,setWall]=useState(value.WallpaperID||(home?'lake':'flat'))
+ const [font,setFont]=useState(value.Font||'system')
+ const [size,setSize]=useState(value.Size||14)
+ const [title,setTitle]=useState(value.Title||'')
+ const [dim,setDim]=useState(value.WallpaperID?value.Dimming??60:60)
+ const [photo,photoURL]=useState('')
+
+ const image=wall==='custom'?(photo||(value.Image?'data:image/jpeg;base64,'+value.Image:'')):''
+ return <div className="spread">
+  <section>
+   {publicPage&&<><label>Public status page title<input name="Title" maxLength={80} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Tianshi"/></label>
+    <label>Public notice<textarea name="Notice" maxLength={2000} defaultValue={notice} placeholder="Leave blank to remove the notice"/></label></>}
+   <h2>Colour palette</h2>
+   <div className="presets">{Object.entries(presets).map(([name,p])=><button type="button" key={name} onClick={()=>setColors(p)}><i style={{background:p[3]}}/>{name}</button>)}</div>
+   <div className="palette">{['Background','Panel','Ink','Accent'].map((key,i)=>
+    <label key={key}>{['Background','Panels','Text','Accent'][i]}<input name={key} type="color" value={colors[i]} onChange={e=>setColors(colors.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>
+   <div className="pair"><label>Font<select name="Font" value={font} onChange={e=>setFont(e.target.value)}>
+    {Object.entries(fonts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <label>Text size · {size}px<input name="Size" type="range" min="12" max="20" value={size} onChange={e=>setSize(+e.target.value)}/></label></div>
+   <label>Wallpaper<select name="WallpaperID" value={wall} onChange={e=>setWall(e.target.value)}>
+    <option value="flat">Solid colour</option><option value="lake">Moonlit lake</option><option value="custom">Custom JPEG</option></select></label>
+   {wall==='custom'&&<label>JPEG · up to 384 KiB and 2560 × 1600<input type="file" name="Image" accept="image/jpeg" onChange={e=>{
+    const file=e.target.files?.[0]
+    photoURL('')
+    if(file&&file.type==='image/jpeg'&&file.size<=384*1024){
+     const input=e.currentTarget,reader=new FileReader()
+     reader.onload=()=>{if(input.files?.[0]===file)photoURL(String(reader.result))}
+     reader.readAsDataURL(file)
+    }
+   }}/></label>}
+   <label>Wallpaper dimming · {dim}%<input type="range" name="Dimming" min="0" max="100" value={dim} onChange={e=>setDim(+e.target.value)}/></label>
+  </section>
+  <section className="sampleWrap"><h2>Preview</h2>
+   <div className={'sample '+wall} style={{backgroundColor:colors[0],backgroundImage:image?'url("'+image+'")':undefined,color:colors[2],fontSize:size,fontFamily:font==='system'?'system-ui':fonts[font as keyof typeof fonts]}}>
+    <div style={{background:wall==='flat'?'transparent':'rgba(6,13,30,'+dim/100+')'}}>
+     <strong style={{borderLeft:'4px solid '+colors[3],paddingLeft:12}}>{title||'Tianshi'}</strong>
+     <div style={{background:colors[1]}}><Mark kind={publicPage?'pulse':home?'folder':'server'}/> {publicPage?'Service status':home?'Infrastructure':'All services'}
+      <p style={{color:colors[3]}}>{publicPage?'Operational':'View details'}</p></div>
+    </div>
+   </div>
+  </section>
+ </div>
+}
+
+export function SiteSettings({site,services}:{site:Site,services:Item[]}){
+ const [items,setItems]=useState(site.Listings??[])
+ return <div className="spread"><section>
+  <h2>Page address</h2>
+  {!site.Slug&&<label>Public title<input name="Title" required maxLength={80}/></label>}
+  <label>Address under /status/<input name="Slug" required maxLength={48} pattern="[a-z0-9][a-z0-9\-]{0,47}" defaultValue={site.Slug} placeholder="studio"/></label>
+  <label><input type="checkbox" name="Enabled" defaultChecked={site.Enabled}/> Publish this page</label>
+  <small>Only selected services and their public labels will appear here. Use Appearance to change the title, notice and theme.</small>
+ </section><section><h2>Services on this page</h2>
+ <input type="hidden" name="Listings" value={JSON.stringify(items)}/>
+ {services.map(s=>{
+   const x=items.find(v=>v.ServiceID===s.ID)
+   const change=(patch:Partial<Listing>)=>setItems(items.map(v=>v.ServiceID===s.ID?{...v,...patch}:v))
+   return <div key={s.ID} className="assignment">
+    <label><input type="checkbox" checked={!!x} onChange={()=>setItems(x?items.filter(v=>v!==x):[...items,{ServiceID:s.ID,Label:'',Group:'Services',History:false}])}/> {s.Name}</label>
+    {x&&<><div className="pair"><label>Public name<input required value={x.Label} onChange={e=>change({Label:e.target.value})}/></label>
+    <label>Group<input required value={x.Group} onChange={e=>change({Group:e.target.value})}/></label></div>
+    <label><input type="checkbox" checked={x.History} onChange={e=>change({History:e.target.checked})}/> Share 30 days of history</label></>}
+   </div>
+ })}</section></div>
+}
+
+type Reading={State:string,MS:number,Checked:string}
+export function Monitors({services,save,busy,add}:{services:Item[],save:Save,busy:boolean,add:()=>void}){
+ const [data,setData]=useState<Record<string,Reading[]>>({})
+ const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState('')
+ const [state,select]=useState('all')
+ const [now,tick]=useState(Date.now())
+ useEffect(()=>{
+   const abort=new AbortController()
+   let timer=0
+   async function load(){
+     try{
+       const r=await fetch('/api/manage/config?view=monitors',{signal:abort.signal,cache:'no-store',redirect:'error'})
+       if(!r.ok)throw Error()
+       setData(await r.json());fail(false)
+     }catch{setData({});fail(true)}
+     if(!abort.signal.aborted)timer=window.setTimeout(load,30000)
+   }
+   load()
+   const clock=setInterval(()=>tick(Date.now()),5000)
+   return ()=>{abort.abort();clearInterval(clock);clearTimeout(timer)}
+ },[])
+ const samples=(s:Item)=>Object.hasOwn(data,s.ID)?data[s.ID]:[]
+ function health(s:Item){
+   if(s.Paused)return 'paused'
+   const latest=samples(s).at(-1)
+   const age=latest?now-Date.parse(latest.Checked):Infinity
+   return latest&&age>=0&&age<90000?latest.State:'unknown'
+ }
+ const rows=services.filter(s=>(state==='all'||state===health(s))&&s.Name?.toLowerCase().includes(query.toLowerCase()))
+ const chosen=rows.find(s=>s.ID===id)??rows[0]
+ const history=chosen?samples(chosen):[],latest=history.at(-1)
+ return <div className="scroll monitors"><section>
+  <div className="row"><input type="search" aria-label="Find monitor" placeholder="Find monitor" value={query} onChange={e=>filter(e.target.value)}/>
+   <select aria-label="Filter by health" value={state} onChange={e=>select(e.target.value)}>{['all','up','degraded','down','unknown','paused'].map(k=><option key={k} value={k}>{k}</option>)}</select></div>
+  {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><strong>{s.Name}</strong><span className={health(s)}>{health(s)}</span></button>)}
+  <button onClick={add} disabled={busy}><Mark kind="add"/>Add service to monitor</button>
+ </section><section>
+  {problem&&<p role="alert">Readings unavailable. Check the monitoring service and database permissions.</p>}
+  {chosen?<><div className="row"><h2>{chosen.Name}</h2><button disabled={busy} onClick={()=>save('monitor',chosen.ID,{Paused:!chosen.Paused})}>{chosen.Paused?'Resume':'Pause'} checks</button></div>
+   <p>Registry ID <code>{chosen.ID}</code></p>
+   <small>Only operator-approved targets can run. Changes take up to two polling cycles.</small>
+   <div className="readout"><strong className={health(chosen)}>{health(chosen)}</strong>{latest&&<span>Last check · {new Date(latest.Checked).toLocaleString()} · {latest.MS} ms</span>}</div>
+   {history.length?<><h2>Recent checks</h2>
+    <div className="beats">{history.map(x=><i key={x.Checked} className={x.State} title={new Date(x.Checked).toLocaleString()+' · '+x.State+' · '+x.MS+' ms'}/>)}</div>
+    {history.slice().reverse().map(x=><div className="row reading" key={x.Checked}><time>{new Date(x.Checked).toLocaleString()}</time><span className={x.State}>{x.State}</span><span>{x.MS} ms</span></div>)}</>:<p>No measurements yet.</p>}
+  </>:<p>No matching services.</p>}
+ </section></div>
+}

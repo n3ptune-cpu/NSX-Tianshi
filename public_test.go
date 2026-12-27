@@ -42,3 +42,19 @@ func TestPublicRoutes(t *testing.T) {
 		t.Error("unexpected snapshot reads")
 	}
 }
+
+func TestSeparateSites(t *testing.T) {
+	build := fstest.MapFS{"index.html": {}, "app.js": {}, "app.css": {}}
+	feed := fstest.MapFS{"sites.json": {Data: []byte(`{"a":{"title":"First"},"b":{"title":"Second"}}`)}}
+	h, err := StatusFromFiles(build, feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{"/status/a/status.json": 200, "/sites.json": 404, "/status/missing/": 404, "/status/b/app.js": 200, "/status/a/../b/": 404} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != want || path == "/status/a/status.json" && w.Body.String() != `{"title":"First"}` {
+			t.Fatal(path, w.Code, w.Body.String())
+		}
+	}
+}

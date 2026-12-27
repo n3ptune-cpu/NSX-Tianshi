@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"tianshi/access"
@@ -19,7 +20,10 @@ func privateHandler(c access.Config, home, management fs.FS, db *store.Store, ca
 			routes.Directory = db.WithWidgets(cache.fill)
 		}
 		routes.Inventory = http.HandlerFunc(db.Inventory)
-		routes.Editor = db.Editor
+		routes.Delegate = func(ctx context.Context, actor string) bool { return db.Delegated(ctx, c.Issuer, actor) }
+		routes.Manage = func(w http.ResponseWriter, r *http.Request, actor string, admin bool) {
+			db.Manage(w, r, actor, c.Issuer, admin)
+		}
 	}
 	return access.New(c, routes)
 }

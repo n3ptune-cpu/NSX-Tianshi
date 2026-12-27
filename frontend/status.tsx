@@ -4,10 +4,10 @@ const labels={up:'Operational',down:'Outage',degraded:'Degraded',unknown:'Unknow
 type State=keyof typeof labels
 type Entry={history?:{days:number[],ms:number,latency?:number[]},name:string,state:State,group?:string}
 type Notice={kind:'maintenance'|'incident',start:string,end?:string,title:string,message:string,scope?:string}
-type Feed={title?:string,events?:Notice[],theme?:Theme,generated_at:string,services:Entry[]}
+type Feed={notice?:string,title?:string,events?:Notice[],theme?:Theme,generated_at:string,services:Entry[]}
 function decode(x:unknown){
   const feed=x as Feed
-  if((feed?.title!==undefined&&(typeof feed.title!=='string'||Array.from(feed.title).length>80))||
+  if((feed?.notice!==undefined&&typeof feed.notice!=='string')||(feed?.title!==undefined&&(typeof feed.title!=='string'||Array.from(feed.title).length>80))||
     typeof feed?.generated_at!=='string'||!Number.isFinite(Date.parse(feed.generated_at))||
     !Array.isArray(feed.services)||feed.services.some(s=>typeof s?.name!=='string'||!s.name.trim()||
       typeof s.state!=='string'||!Object.hasOwn(labels,s.state)||(s.group!==undefined&&typeof s.group!=='string'))) throw Error()
@@ -24,7 +24,7 @@ function decode(x:unknown){
   return feed
 }
 function Status(){
-  const {data,failed}=useFeed('/status.json',decode,30000)
+  const {data,failed}=useFeed('./status.json',decode,30000)
   const title=data?.title?.trim()||'Tianshi'
   useEffect(()=>{document.title=title+' · Service status'},[title])
   useTheme(data?.theme,'#000000','#7aa2ff')
@@ -58,6 +58,7 @@ function Status(){
     <div className="health" data-level={level}><h1 role="status"><Mark kind={level}/>{summary}</h1>
     {data&&<small>Last snapshot · {new Date(data.generated_at).toUTCString()}</small>}
     </div>
+    {!stale&&data?.notice&&<p className="notice">{data.notice}</p>}
     {Array.from(groups,([group,items])=><section key={group}><h2><Mark kind="server"/>{group}</h2>
       {items.map((s,i)=>{const state=stale?'unknown':s.state
         return <article key={i}><strong>{s.name}</strong><span className={state}><Mark kind={state}/>{labels[state]}</span>

@@ -2,6 +2,8 @@ package snapshot
 
 import (
 	"bytes"
+	"encoding/json"
+	"regexp"
 	"io/fs"
 	"net/http"
 	"time"
@@ -11,6 +13,12 @@ import (
 // never a project root. current must return only the output of BuildFeed or Publish.
 // This handler has no database, management or authentication dependencies.
 func PublicHandler(build fs.FS, current func() ([]byte, error)) (http.Handler, error) {
+	return statusHandler(build, current, nil)
+}
+
+var sitePath = regexp.MustCompile(`^/status/([a-z0-9][a-z0-9-]{0,47})/(app\.js|app\.css|status\.json)?$`)
+
+func statusHandler(build fs.FS, current func() ([]byte, error), pages fs.FS) (http.Handler, error) {
 	type file struct {
 		name, mime string
 		content    []byte
@@ -40,9 +48,23 @@ func PublicHandler(build fs.FS, current func() ([]byte, error)) (http.Handler, e
 			return
 		}
 		path := r.URL.EscapedPath()
+		var site json.RawMessage
+		if match := sitePath.FindStringSubmatch(path); match != nil && pages != nil {
+			all, err := fs.ReadFile(pages, "sites.json")
+			var index map[string]json.RawMessage
+			if err != nil || json.Unmarshal(all, &index) != nil || len(index[match[1]]) == 0 {
+				http.NotFound(w, r)
+				return
+			}
+			site, path = index[match[1]], "/"+match[2]
+		}
 		f, ok := assets[path]
 		if path == "/status.json" {
-			raw, err := current()
+			var err error
+			raw := []byte(site)
+			if site == nil {
+				raw, err = current()
+			}
 			if err != nil || len(raw) == 0 {
 				http.Error(w, "Unavailable", 503)
 				return
@@ -59,5 +81,5 @@ func PublicHandler(build fs.FS, current func() ([]byte, error)) (http.Handler, e
 
 // StatusFromFiles receives separate read-only asset and snapshot filesystems.
 func StatusFromFiles(build, feed fs.FS) (http.Handler, error) {
-	return PublicHandler(build, func() ([]byte, error) { return fs.ReadFile(feed, "status.json") })
+	return statusHandler(build, func() ([]byte, error) { return fs.ReadFile(feed, "status.json") }, feed)
 }

@@ -36,6 +36,7 @@ type settings struct {
 var invalid = errors.New("invalid settings")
 
 const (
+	control = "/var/lib/tianshi/control"
 	measurements = "/var/lib/tianshi/measurements"
 	feed         = "/var/lib/tianshi/feed"
 	assets       = "/usr/share/tianshi/"
@@ -76,7 +77,7 @@ func run(ctx context.Context, role string, s settings) error {
 		if err != nil || s.Parallelism < 1 || s.Parallelism > 32 || s.Threshold < 1 || len(s.Targets) > 5*s.Parallelism {
 			return invalid
 		}
-		c, err := app.NewCollector(registry, 5*time.Second, s.Threshold, 8)
+		c, err := app.NewCollector(app.Controlled(control, registry), 5*time.Second, s.Threshold, 8)
 		if err != nil {
 			return err
 		}
@@ -131,7 +132,7 @@ func run(ctx context.Context, role string, s settings) error {
 					log.Print("history retention failed")
 				}
 			}
-			return app.Ingest(ctx, db, measurements, feed)
+			return errors.Join(app.PublishControl(ctx, db, control), app.Ingest(ctx, db, measurements, feed))
 		})
 	case "notify":
 		send, err := app.Webhook(s.Webhook, s.Endpoint, s.Token)

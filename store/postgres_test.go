@@ -196,4 +196,44 @@ func TestPostgres(t *testing.T) {
 	if len(sent) != 2 || !sent[0] || sent[1] {
 		t.Fatal("incorrect alert sequence", sent)
 	}
+	got.Sites = []Site{
+		{ID: "one", Slug: "studio", Theme: Theme{Title: "Studio"}, Listings: []Listing{{ServiceID: "test", Label: "Public", Group: "Group"}}},
+		{ID: "two", Slug: "other", Theme: Theme{Title: "Other"}},
+	}
+	got.Grants = []Grant{
+		{ID: "a", Issuer: "issuer", Subject: "guest", Role: "editor", SiteID: "one"},
+		{ID: "b", Issuer: "issuer", Subject: "reader", Role: "viewer", SiteID: "one"},
+	}
+	if err := s.Save(ctx, got, rev, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	request := func(actor, method, query, body string, want int) {
+		t.Helper()
+		r := httptest.NewRequest(method, "/api/manage/config"+query, strings.NewReader(body))
+		w := httptest.NewRecorder()
+		s.Manage(w, r, actor, "issuer", false)
+		if w.Code != want {
+			t.Fatalf("got %d expected %d", w.Code, want)
+		}
+		if want == 200 {
+			for _, secret := range []string{"Other", "Private host", "example.invalid", "ServiceID", "reader", "Infrastructure"} {
+				if strings.Contains(w.Body.String(), secret) {
+					t.Fatalf("exposed %s", secret)
+				}
+			}
+		}
+	}
+	body := `{"Revision":8,"Approved":true,"Kind":"presentation","ID":"one","Value":{"Theme":{"Title":"Updated"},"Notice":"Planned work"}}`
+	request("guest", "GET", "", "", 200)
+	request("guest", "GET", "?view=monitors", "", 403)
+	request("reader", "POST", "", body, 403)
+	request("guest", "POST", "", strings.Replace(body, "one", "two", 1), 403)
+	request("guest", "POST", "", strings.Replace(body, "presentation", "grant", 1), 403)
+	request("guest", "POST", "", body, 200)
+	got, rev, err = s.Load(ctx)
+	if err != nil || rev != 9 || got.Sites[0].Theme.Title != "Updated" || got.Sites[1].Theme.Title != "Other" || len(got.Sites[0].Listings) != 1 {
+		t.Fatal("page isolation", err)
+	}
+	send(`{"Revision":9,"Kind":"revoke","ID":"a","Value":{}}`, 200)
+	request("guest", "GET", "", "", 403)
 }

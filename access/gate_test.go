@@ -27,7 +27,7 @@ func TestPrivate(t *testing.T) {
 	c := Config{Origin: "https://private.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Subjects: []string{"owner"}, Proxies: []netip.Addr{netip.MustParseAddr("198.51.100.1")}}
 	f := new(fake)
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
-	g, err := newGate(c, Routes{ok, ok, ok, ok, func(w http.ResponseWriter, r *http.Request, subject string) {
+	g, err := newGate(c, Routes{Home: ok, Management: ok, Directory: ok, Inventory: ok, Editor: func(w http.ResponseWriter, r *http.Request, subject string) {
 		if subject != "owner" {
 			t.Error("wrong actor")
 		}
@@ -134,4 +134,39 @@ func TestPrivate(t *testing.T) {
 	if _, err := newGate(c, Routes{}, f); err == nil {
 		t.Fatal("missing subjects")
 	}
+}
+
+func TestAssignedOnly(t *testing.T) {
+	c := Config{Origin: "https://private.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Subjects: []string{"owner"}}
+	active := true
+	g, err := newGate(c, Routes{
+		Delegate: func(_ context.Context, sub string) bool { return active && sub == "guest" },
+		Manage: func(w http.ResponseWriter, _ *http.Request, sub string, admin bool) {
+			if admin || sub != "guest" {
+				t.Fatal("wrong role")
+			}
+			w.WriteHeader(200)
+		},
+	}, new(fake))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.sessions["test"] = session{"guest", time.Now().Add(time.Minute)}
+	check := func(path string, want int) {
+		t.Helper()
+		r := httptest.NewRequest("GET", c.Origin+path, nil)
+		r.RemoteAddr = "192.0.2.25:3456"
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "test"})
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s returned %d", path, w.Code)
+		}
+	}
+	check("/", 403)
+	check("/api/directory", 403)
+	check("/api/manage/services", 403)
+	check("/api/manage/config", 200)
+	active = false
+	check("/api/manage/config", 401)
 }

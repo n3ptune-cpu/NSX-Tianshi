@@ -91,7 +91,7 @@ func Ingest(ctx context.Context, db *store.Store, privateDir, publicDir string) 
 	if err != nil {
 		return err
 	}
-	return errors.Join(inputErr, atomicFile(filepath.Join(publicDir, "status.json"), raw))
+	return errors.Join(inputErr, publishSites(publicDir, cfg, readings, now, 90*time.Second, history), atomicFile(filepath.Join(publicDir, "status.json"), raw))
 }
 
 func Webhook(raw string, endpoint netip.AddrPort, token string) (func(context.Context, store.Alert) error, error) {
@@ -120,4 +120,41 @@ func Webhook(raw string, endpoint netip.AddrPort, token string) (func(context.Co
 		}
 		return nil
 	}, nil
+}
+
+// Control contains service IDs only. The operator registry remains authoritative.
+type Control struct {
+	Expires time.Time
+	Active  map[string]bool
+}
+
+func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
+	c, _, err := db.Load(ctx)
+	if err != nil {
+		return err
+	}
+	control := Control{Expires: time.Now().Add(90*time.Second), Active: map[string]bool{}}
+	for _, s := range c.Services {
+		control.Active[s.ID] = !s.Paused
+	}
+	raw, err := json.Marshal(control)
+	if err != nil {
+		return err
+	}
+	return atomicFile(filepath.Join(dir, "control.json"), raw)
+}
+
+func Controlled(dir string, checks map[string]HealthCheck) map[string]HealthCheck {
+	out := map[string]HealthCheck{}
+	for id, check := range checks {
+		out[id] = func(ctx context.Context) Outcome {
+			raw, err := os.ReadFile(filepath.Join(dir, "control.json"))
+			var c Control
+			if err != nil || json.Unmarshal(raw, &c) != nil || !time.Now().Before(c.Expires) || !c.Active[id] {
+				return Unknown
+			}
+			return check(ctx)
+		}
+	}
+	return out
 }

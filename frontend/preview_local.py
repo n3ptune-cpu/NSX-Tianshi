@@ -31,6 +31,18 @@ CONFIG = {
 }
 
 
+CONFIG["Sites"] = [{"ID":"studio","Slug":"studio","Theme":{"Title":"Studio"},"Notice":"Studio updates","Enabled":True,
+                    "Listings":[{"ServiceID":"3","Group":"Platform","Label":"Atlas","History":True}]}]
+CONFIG["Grants"] = [{"ID":"one","SiteID":"studio","Subject":"example-editor","Role":"editor"}]
+
+
+def readings():
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    return {str(i): [{"Checked":(now-timedelta(seconds=30*j)).isoformat(), "State":"degraded" if i==4 and j<3 else "up","MS":30+i+j}
+                      for j in reversed(range(30))] for i in range(6)}
+
+
 def directory():
     return {
         "Groups": [{"name": name, "links": [
@@ -96,9 +108,11 @@ class Preview(BaseHTTPRequestHandler):
 def main():
     with ThreadingHTTPServer(("127.0.0.1", HOME), Preview) as home, ThreadingHTTPServer(("127.0.0.1", STATUS), Preview) as report:
         home.assets = assets("home") | assets("management", "/manage/")
-        home.fixtures = {"/api/directory": directory, "/api/manage/config": lambda: {"Revision": 1, "Config": CONFIG}}
-        report.assets = assets("status")
-        report.fixtures = {"/status.json": status}
+        home.fixtures = {"/api/directory": directory, "/api/manage/config": lambda: {"Admin": True, "Revision": 1, "Config": CONFIG}}
+        home.fixtures["/api/manage/config?view=monitors"] = readings
+        report.assets = assets("status") | assets("status", "/status/studio/")
+        report.fixtures = {"/status.json": status, "/status/studio/status.json": lambda: {
+            **status(), "title":"Studio", "notice":"Studio updates", "services":status()["services"][:1]}}
         Thread(target=report.serve_forever, daemon=True).start()
         print("Read-only preview on 127.0.0.1 ports 8765 and 8766. Ctrl+C to stop.", flush=True)
         try:

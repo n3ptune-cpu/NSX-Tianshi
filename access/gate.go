@@ -24,6 +24,8 @@ type Config struct {
 	Proxies []netip.Addr
 }
 type Routes struct {
+	Delegate func(context.Context, string) bool
+	Manage func(http.ResponseWriter, *http.Request, string, bool)
 	Home, Management, Directory, Inventory http.Handler
 	Editor                                 func(http.ResponseWriter, *http.Request, string)
 }
@@ -131,11 +133,20 @@ func key(r *http.Request, name string) string {
 	}
 	return c.Value
 }
-func (g *gate) current(r *http.Request) bool {
+func (g *gate) allowedSubject(ctx context.Context, subject string) bool {
+	return subject != "" && (g.subjects[subject] || g.routes.Delegate != nil && g.routes.Delegate(ctx, subject))
+}
+
+func (g *gate) sessionFor(r *http.Request) session {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := g.sessions[key(r, sessionCookie)]
-	return time.Now().Before(s.until) && g.subjects[s.subject]
+	return s
+}
+
+func (g *gate) current(r *http.Request) bool {
+	s := g.sessionFor(r)
+	return time.Now().Before(s.until) && g.allowedSubject(r.Context(), s.subject)
 }
 func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -166,6 +177,18 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "HEAD" {
 		http.Error(w, "Method not allowed", 405)
 		return
+	}
+	if g.routes.Delegate != nil && (path == "/" || path == "/app.css" || path == "/app.js" || path == "/api/directory" || path == "/api/manage/services") {
+		s := g.sessionFor(r)
+		if !time.Now().Before(s.until) || !g.subjects[s.subject] {
+			if path == "/" && !time.Now().Before(s.until) {
+                w.Header().Set("Content-Type", "text/html; charset=utf-8")
+                w.Write([]byte(`<!doctype html><title>Tianshi</title><a href="/auth/login">Sign in with Pocket ID</a>`))
+			} else {
+				http.Error(w, "Forbidden", 403)
+			}
+			return
+		}
 	}
 	var h http.Handler
 	switch path {
@@ -218,11 +241,11 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	s := g.sessions[sid]
 	g.mu.Unlock()
-	if !time.Now().Before(s.until) || !g.subjects[s.subject] {
+	if !time.Now().Before(s.until) || !g.allowedSubject(r.Context(), s.subject) {
 		http.Error(w, "Authentication required", 401)
 		return
 	}
-	if g.routes.Editor == nil || g.csrfKey == "" {
+	if (g.routes.Manage == nil && (g.routes.Editor == nil || !g.subjects[s.subject])) || g.csrfKey == "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -249,6 +272,10 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 	default:
 		http.Error(w, "Method not allowed", 405)
+		return
+	}
+	if g.routes.Manage != nil {
+		g.routes.Manage(w, r, s.subject, g.subjects[s.subject])
 		return
 	}
 	g.routes.Editor(w, r, s.subject)

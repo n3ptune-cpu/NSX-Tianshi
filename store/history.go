@@ -40,7 +40,7 @@ type History struct {
 func (s *Store) Record(ctx context.Context, c Config, samples []Observation, now time.Time) error {
 	known := map[string]bool{}
 	for _, v := range c.Services {
-		known[v.ID] = true
+		known[v.ID] = !v.Paused
 	}
 	if len(samples) > 4096 {
 		return ErrInvalid
@@ -135,4 +135,29 @@ func (s *Store) Histories(ctx context.Context, now time.Time) (map[string]Histor
 func (s *Store) Prune(ctx context.Context) error {
 	_, err := s.pool.Exec(ctx, "DELETE FROM tianshi.observations WHERE sampled < now()-interval '31 days'")
 	return err
+}
+
+// RecentChecks is management-only. Return at most 30 checks per service.
+func (s *Store) RecentChecks(ctx context.Context, c Config) (map[string][]Observation, error) {
+	ids := make([]string, 0, len(c.Services))
+	for _, v := range c.Services {
+		ids = append(ids, v.ID)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT x.service,x.sampled,x.state,x.elapsed_ms
+ FROM unnest($1::text[]) AS ids(id) CROSS JOIN LATERAL
+ (SELECT service,sampled,state,elapsed_ms FROM tianshi.observations WHERE service=ids.id ORDER BY sampled DESC LIMIT 30) x
+ ORDER BY x.service,x.sampled`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string][]Observation{}
+	for rows.Next() {
+		var x Observation
+		if err := rows.Scan(&x.ID, &x.Checked, &x.State, &x.MS); err != nil {
+			return nil, err
+		}
+		result[x.ID] = append(result[x.ID], x)
+	}
+	return result, rows.Err()
 }

@@ -83,7 +83,7 @@ with sync_playwright() as pw:
                 visit([{"name":"Hosts","links":[link]}],"Directory unavailable")
                 visit([], "Directory unavailable",403)
             else:
-                visit({"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
+                visit({"Admin":True,"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
                                    for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
@@ -105,6 +105,11 @@ with sync_playwright() as pw:
                 p.get_by_text("11–20 of 150").wait_for()
                 p.fill("input","Service 149")
                 p.get_by_text("1–1 of 1").wait_for()
+                scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
+                for role in ("viewer","editor"):
+                    visit(dict(scoped,Roles={"one":role}), "Studio")
+                    assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()
+                    assert p.get_by_text("Appearance & notice",exact=True).count()==int(role=="editor")
                 visit({}, "Sign in with Pocket ID",401)
                 assert not p.locator("article").count()
             assert not errors, errors

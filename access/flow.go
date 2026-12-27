@@ -61,7 +61,7 @@ func (g *gate) callback(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	sub, exp, err := g.id.finish(ctx, q.Get("code"), l.nonce, l.verifier)
 	now := time.Now()
-	if err != nil || !g.subjects[sub] || !exp.After(now) {
+	if err != nil || !g.allowedSubject(ctx, sub) || !exp.After(now) {
 		http.Error(w, "Sign-in rejected", 403)
 		return
 	}

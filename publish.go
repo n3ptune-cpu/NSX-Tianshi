@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +28,8 @@ type publicRow struct {
 	State string `json:"state"`
 }
 type publicAppearance struct {
+	Font, Panel, Ink string
+	Size int
 	Image        string `json:",omitempty"`
 	Background  string
 	Accent      string
@@ -34,6 +37,7 @@ type publicAppearance struct {
 	WallpaperID string
 }
 type publicFeed struct {
+	Notice string `json:"notice,omitempty"`
 	Title string `json:"title,omitempty"`
 	Generated time.Time        `json:"generated_at"`
 	Services  []publicRow      `json:"services"`
@@ -51,8 +55,12 @@ func buildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	feed := publicFeed{Title: strings.TrimSpace(c.Status.Title), Generated: now.UTC(), Services: []publicRow{}, Events: []publicEvent{},
-		Theme: publicAppearance{Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming}}
+	return renderFeed(c, results, now, ttl, histories)
+}
+
+func renderFeed(c store.Config, results map[string]Monitor, now time.Time, ttl time.Duration, histories map[string]store.History) ([]byte, error) {
+	feed := publicFeed{Notice: c.DefaultNotice, Title: strings.TrimSpace(c.Status.Title), Generated: now.UTC(), Services: []publicRow{}, Events: []publicEvent{},
+		Theme: publicAppearance{Font: c.Status.Font, Size: c.Status.Size, Ink: c.Status.Ink, Panel: c.Status.Panel, Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming}}
 	if c.Status.WallpaperID == "lake" || c.Status.WallpaperID == "flat" {
 		feed.Theme.WallpaperID = c.Status.WallpaperID
 	}
@@ -67,6 +75,9 @@ func buildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 			continue
 		}
 		m := results[s.ID]
+		if s.Paused {
+			m = Monitor{}
+		}
 		state := "unknown"
 		if age := now.Sub(m.Checked); !m.Checked.IsZero() && age >= 0 && age < ttl {
 			switch m.State {
@@ -126,6 +137,9 @@ func PublishFile(ctx context.Context, db ConfigReader, dir string, results map[s
 	if err != nil {
 		return err
 	}
+	if err := publishSites(dir, c, results, time.Now(), ttl, nil); err != nil {
+		return err
+	}
 	return atomicFile(filepath.Join(dir, "status.json"), raw)
 }
 
@@ -166,4 +180,45 @@ func RunPublisher(ctx context.Context, db ConfigReader, dir string, readings fun
 		case <-ticker.C:
 		}
 	}
+}
+
+// Additional sites start empty. Copy only explicitly selected public fields.
+// Never inherit global events, root labels or root wallpaper.
+func publishSites(dir string, cfg store.Config, readings map[string]Monitor, now time.Time, ttl time.Duration, histories map[string]store.History) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	sites := map[string]json.RawMessage{}
+	paused := map[string]bool{}
+	for _, s := range cfg.Services {
+		paused[s.ID] = s.Paused
+	}
+	for _, p := range cfg.Sites {
+		if !p.Enabled {
+			continue
+		}
+		c := store.Config{Status: p.Theme, DefaultNotice: p.Notice}
+		groups := map[string]string{}
+		for _, x := range p.Listings {
+			if _, found := groups[x.Group]; !found {
+				id := "g" + strconv.Itoa(len(groups))
+				groups[x.Group] = id
+				c.StatusGroups = append(c.StatusGroups, store.Group{ID: id, Name: x.Group})
+			}
+			c.Services = append(c.Services, store.Service{
+				ID: x.ServiceID, Paused: paused[x.ServiceID], PublicLabel: x.Label, ShareHistory: x.History, Published: true,
+				StatusGroup: groups[x.Group],
+			})
+		}
+		raw, err := renderFeed(c, readings, now, ttl, histories)
+		if err != nil {
+			return err
+		}
+		sites[p.Slug] = raw
+	}
+	raw, err := json.Marshal(sites)
+	if err != nil {
+		return err
+	}
+	return atomicFile(filepath.Join(dir, "sites.json"), raw)
 }

@@ -64,6 +64,12 @@ func (c *Config) apply(m change) error {
 			return err
 		}
 		x.Icon = icon
+		x.Paused = false
+		for _, old := range c.Services {
+			if old.ID == x.ID {
+				x.Paused = old.Paused
+			}
+		}
 		return replace(&c.Services, m.ID, x, func(v Service) string { return v.ID })
 	case "home-group", "status-group":
 		var x Group
@@ -134,6 +140,10 @@ func (c *Config) apply(m change) error {
 
 // Editor is registered only on access.Routes.Editor. The gate supplies actor.
 func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
+	s.Manage(w, r, actor, "", true)
+}
+
+func (s *Store) Manage(w http.ResponseWriter, r *http.Request, actor, issuer string, admin bool) {
 	if actor == "" {
 		http.Error(w, "Forbidden", 403)
 		return
@@ -142,7 +152,7 @@ func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
 	defer cancel()
 	var m change
 	if r.Method == "POST" {
-		if decodeOne(r.Body, &m) != nil || m.Revision == nil || (r.Header.Get("X-Tianshi-Image") == "jpeg" && m.Kind != "theme") {
+		if decodeOne(r.Body, &m) != nil || m.Revision == nil || (r.Header.Get("X-Tianshi-Image") == "jpeg" && m.Kind != "theme" && m.Kind != "presentation") {
 			http.Error(w, "Invalid change", 400)
 			return
 		}
@@ -155,12 +165,31 @@ func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
 		http.Error(w, "Unavailable", 503)
 		return
 	}
+	if r.Method == "GET" && r.URL.Query().Get("view") == "monitors" {
+		if !admin {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		recent, err := s.RecentChecks(ctx, c)
+		if err != nil {
+			http.Error(w, "Readings unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(recent)
+		return
+	}
+	roles := c.permissions(issuer, actor)
+	if !admin && (len(roles) == 0 || r.Method == "POST" && (m.Kind != "presentation" || roles[m.ID] != "editor")) {
+		http.Error(w, "Forbidden", 403)
+		return
+	}
 	if r.Method == "POST" {
 		if *m.Revision != rev {
 			http.Error(w, "Reload before editing", 409)
 			return
 		}
-		if c.apply(m) != nil {
+		if c.applySite(m, issuer, admin, roles) != nil {
 			http.Error(w, "Invalid change", 400)
 			return
 		}
@@ -178,9 +207,14 @@ func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
 		}
 		rev++
 	}
+	if !admin {
+		c = c.scoped(roles)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
 		Revision int64
-		Config   Config
-	}{rev, c})
+		Config Config
+		Admin bool
+		Roles map[string]string
+	}{rev, c, admin, roles})
 }

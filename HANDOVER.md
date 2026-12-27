@@ -1,6 +1,25 @@
 # Tianshi development handover
 
-**Resume on review/tianshi-integration.** This branch incorporates the earlier collector and documentation. Read [the review brief](CLAUDE_REVIEW.md), compare against main and run [sandbox verification](deploy/README.md) in a clean development checkout. The command, migration and unit templates have not been tested together. No deployment has taken place.
+**Resume from main · 27 December 2026.** Development checkpoint for NSX-LLM-SANDBOX. No deployment. Earlier test evidence below predates this checkpoint.
+
+## What changed
+
+- Integrated the review branch with the Go collector, observation history, alert delivery, service groups, separate React builds, operator role templates and synthetic preview. Home uses a wide layout and service icons. Management keeps a collapsible sidebar and now uses a responsive two-column service editor with persistent actions.
+- Appearance includes presets, text and panel colours, font family, size, JPEG wallpaper, dimming and a preview. Status pages has per-site titles, notices, public labels, service selection and optional history. Root remains at / and additional pages use /status/slug/ with relative assets. Additional sites do not inherit global incidents.
+- Monitors shows recent readings, filters and pause/resume. A service still requires a separately approved registry target. Never use a user-entered service URL as a probe target.
+- Permissions stores exact Pocket ID issuer, subject, stable page ID and role in the revisioned configuration. Only installation administrators belong in Subjects. A subject listed there retains full access regardless of grants. Assign other subjects separately for each page. Viewers can inspect assigned settings. Editors can also change the title, theme and public notice. Only administrators control service assignments, addresses, publishing, grants, monitors and the private directory. Published pages remain public. The database-backed Home now requires an administrator session.
+- The preview is read-only. Check /manage/ on loopback port 8765 and / plus /status/studio/ on 8766. The demo has no real identity provider or storage.
+
+## Next steps in order
+
+1. From a fresh full clone on the sandbox, run python3 deploy/sync-sandbox.py as the workspace user to update the existing shared source folder. The helper checks tracked files against repository history, backs up changed files and leaves .git and extra files in place. Stop other edits during copying. Review any local differences manually. Rebuild frontend assets inside the shared folder after syncing.
+2. Run deploy/check-sandbox.sh in the clean clone with PGBIN and PYTHON set. Run go fmt ./... there and review the diff. Local TSX syntax transformation, Python parsing and whitespace checks ran here. The Go toolchain, TypeScript build, Chromium, PostgreSQL and end-to-end checks remain unverified for this revision.
+3. Review with Claude. Exercise two sites with different editors, a mixed viewer/editor, an unassigned account, revocation during an active session, forged writes, stale revisions, public projection, disabled sites, stale snapshots and wallpaper isolation. Check mobile, keyboard navigation and colour contrast. The browser store fixture still uses legacy administrator routes. Add end-to-end coverage of delegated Pocket ID sign-in and logout before rollout.
+4. Before starting sandbox workers provision /var/lib/tianshi/control owned by publisher with monitor group read/traverse and setgid mode 2750. The private core role needs SELECT on tianshi.observations. Test least privilege, control expiry after 90 seconds, unknown state, alert delivery and pause/resume with synthetic targets. Review configuration size limits and publication failure handling.
+5. Next product work includes site-specific incident timelines and maintenance, optional custom domain mapping with explicit host isolation, richer monitor setup within the approved registry and finer-grained permissions for other modules. Validate live Pocket ID, reverse proxy, TLS, weather and Proxmox separately. Require reviewed backups, rollback and migration rehearsal before any production change.
+
+## Earlier review history
+
 
 ## Sandbox progress
 

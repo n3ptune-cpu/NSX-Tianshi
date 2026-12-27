@@ -1,0 +1,199 @@
+package store
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+type Listing struct {
+	ServiceID, Label, Group string
+	History                 bool
+}
+
+type Site struct {
+	ID, Slug, Notice string
+	Enabled          bool
+	Theme            Theme
+	Listings         []Listing
+}
+
+type Grant struct {
+	ID, Issuer, Subject, SiteID, Role string
+}
+
+var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,47}$")
+
+func (c Config) validateSites(services map[string]bool) error {
+	ids, paths := map[string]bool{}, map[string]bool{}
+	for _, p := range c.Sites {
+		if !identifier.MatchString(p.ID) || p.ID == "default" || ids[p.ID] || !slugPattern.MatchString(p.Slug) ||
+			paths[p.Slug] || !text(p.Theme.Title, 320) || len(p.Notice) > 2000 {
+			return ErrInvalid
+		}
+		ids[p.ID], paths[p.Slug] = true, true
+		seen := map[string]bool{}
+		for _, x := range p.Listings {
+			if !services[x.ServiceID] || seen[x.ServiceID] || !text(x.Label, 120) || !text(x.Group, 100) {
+				return ErrInvalid
+			}
+			seen[x.ServiceID] = true
+		}
+	}
+	ids["default"] = true
+	grants := map[string]bool{}
+	pairs := map[[3]string]bool{}
+	for _, g := range c.Grants {
+		k := [3]string{g.Issuer, g.Subject, g.SiteID}
+		if grants[g.ID] || !identifier.MatchString(g.ID) || pairs[k] || !ids[g.SiteID] || !text(g.Issuer, 512) ||
+			!text(g.Subject, 512) || strings.TrimSpace(g.Subject) != g.Subject || (g.Role != "viewer" && g.Role != "editor") {
+			return ErrInvalid
+		}
+		grants[g.ID], pairs[k] = true, true
+	}
+	return nil
+}
+
+func validStyle(t Theme) bool {
+	for _, value := range []string{t.Panel, t.Ink} {
+		if value != "" && !colour.MatchString(value) {
+			return false
+		}
+	}
+	switch t.Font {
+	case "", "system", "sans", "serif", "mono", "humanist":
+	default:
+		return false
+	}
+	return (t.Size == 0 || t.Size >= 12 && t.Size <= 20) && utf8.RuneCountInString(t.Title) <= 80 &&
+		strings.IndexFunc(t.Title, unicode.IsControl) < 0
+}
+
+func (c Config) permissions(issuer, actor string) map[string]string {
+	out := map[string]string{}
+	for _, g := range c.Grants {
+		if g.Issuer == issuer && g.Subject == actor {
+			out[g.SiteID] = g.Role
+		}
+	}
+	return out
+}
+
+func (s *Store) Delegated(ctx context.Context, issuer, actor string) bool {
+	c, _, err := s.Load(ctx)
+	return err == nil && len(c.permissions(issuer, actor)) != 0
+}
+
+// Delegates receive only their presentation settings. Never return the private
+// inventory, monitor IDs, grants, other themes or the default page by accident.
+func (c Config) scoped(roles map[string]string) Config {
+	var out Config
+	if roles["default"] != "" {
+		out.Status = c.Status
+		out.DefaultNotice = c.DefaultNotice
+	}
+	for _, site := range c.Sites {
+		if roles[site.ID] != "" {
+			site.Listings = nil
+			out.Sites = append(out.Sites, site)
+		}
+	}
+	return out
+}
+
+func prepareImage(t *Theme, old Theme) error {
+	if t.WallpaperID != "custom" {
+		if t.Image != "" {
+			return ErrInvalid
+		}
+		return nil
+	}
+	if t.Image == "" {
+		if old.Image == "" {
+			return ErrInvalid
+		}
+		t.Image = old.Image
+		return nil
+	}
+	image, err := wallpaper(t.Image)
+	t.Image = image
+	return err
+}
+
+func (c *Config) applySite(m change, issuer string, admin bool, roles map[string]string) error {
+	if !admin && (m.Kind != "presentation" || roles[m.ID] != "editor") {
+		return ErrInvalid
+	}
+	parse := func(dst any) error { return decodeOne(strings.NewReader(string(m.Value)), dst) }
+	switch m.Kind {
+	case "monitor":
+		var x struct{ Paused bool }
+		if parse(&x) != nil {
+			return ErrInvalid
+		}
+		for i := range c.Services {
+			if c.Services[i].ID == m.ID {
+				c.Services[i].Paused = x.Paused
+				return nil
+			}
+		}
+	case "grant":
+		var g Grant
+		if parse(&g) != nil || issuer == "" {
+			return ErrInvalid
+		}
+		g.Issuer = issuer
+		return replace(&c.Grants, m.ID, g, func(g Grant) string { return g.ID })
+	case "revoke":
+		for i, g := range c.Grants {
+			if g.ID == m.ID {
+				c.Grants = append(c.Grants[:i], c.Grants[i+1:]...)
+				return nil
+			}
+		}
+	case "site":
+		var p Site
+		if parse(&p) != nil || !m.Approved || p.Theme.Image != "" {
+			return ErrInvalid
+		}
+		for _, old := range c.Sites {
+			if old.ID == m.ID {
+				p.Theme = old.Theme
+				p.Notice = old.Notice
+				break
+			}
+		}
+		return replace(&c.Sites, m.ID, p, func(p Site) string { return p.ID })
+	case "presentation":
+		var x struct {
+			Theme Theme
+			Notice string
+		}
+		if !m.Approved || parse(&x) != nil || len(x.Notice) > 2000 {
+			return ErrInvalid
+		}
+		var dest *Theme
+		var notice *string
+		if m.ID == "default" {
+			dest, notice = &c.Status, &c.DefaultNotice
+		} else {
+			for i := range c.Sites {
+				if c.Sites[i].ID == m.ID {
+					dest, notice = &c.Sites[i].Theme, &c.Sites[i].Notice
+				}
+			}
+		}
+		if dest == nil || prepareImage(&x.Theme, *dest) != nil {
+			return ErrInvalid
+		}
+		*dest, *notice = x.Theme, x.Notice
+		return nil
+	default:
+		if admin {
+			return c.apply(m)
+		}
+	}
+	return ErrInvalid
+}

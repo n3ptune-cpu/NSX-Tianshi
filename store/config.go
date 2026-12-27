@@ -16,6 +16,7 @@ type Group struct {
 	Hidden   bool
 }
 type Service struct {
+	Paused bool
 	Icon string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
 	ShowHome                              bool
@@ -23,6 +24,8 @@ type Service struct {
 	Published, ShareHistory               bool
 }
 type Theme struct {
+	Font, Panel, Ink string
+	Size int
 	Title string `json:",omitempty"`
 	Image              string `json:",omitempty"`
 	Background, Accent, WallpaperID string
@@ -38,6 +41,9 @@ type Event struct {
 	End                                 *time.Time
 }
 type Config struct {
+	Sites []Site
+	Grants []Grant
+	DefaultNotice string
 	HomeGroups, StatusGroups []Group
 	Services                 []Service
 	Home, Status, Management Theme
@@ -78,8 +84,12 @@ func (c Config) Validate() error {
 	if e != nil {
 		return e
 	}
-	for _, t := range []Theme{c.Home, c.Status, c.Management} {
-		if len(t.Image) > 512<<10 || (t.WallpaperID == "custom") != (t.Image != "") || t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
+	themes := []Theme{c.Home, c.Status, c.Management}
+	for _, page := range c.Sites {
+		themes = append(themes, page.Theme)
+	}
+	for _, t := range themes {
+		if !validStyle(t) || len(t.Image) > 512<<10 || (t.WallpaperID == "custom") != (t.Image != "") || t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
 			return ErrInvalid
 		}
 	}
@@ -104,6 +114,9 @@ func (c Config) Validate() error {
 		}
 		services[s.ID] = true
 		public[s.ID] = s.Published
+	}
+	if len(c.DefaultNotice) > 2000 || c.validateSites(services) != nil {
+		return ErrInvalid
 	}
 	ids := map[string]bool{}
 	for _, ev := range c.Events {
