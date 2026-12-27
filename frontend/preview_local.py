@@ -1,0 +1,108 @@
+"""Loopback-only visual review of built assets with fictional data, no backend."""
+import json
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+DIST = Path(__file__).resolve().parent / "dist"
+HOME, STATUS = 8765, 8766
+GROUPS = ["Infrastructure", "Services", "Quick links"]
+ITEMS = [
+    ("North", "Virtualisation host"), ("Harbour", "Network gateway"), ("Orchard", "Storage"),
+    ("Atlas", "Service status"), ("Iris", "Identity provider"), ("Quartz", "Private cloud"),
+    ("Documentation", "Operator handbook"), ("Calendar", "Maintenance windows"), ("Projects", "Repositories"),
+]
+CONFIG = {
+    "HomeGroups": [{"ID": str(i), "Name": name} for i, name in enumerate(GROUPS)],
+    "StatusGroups": [{"ID": "public", "Name": "Platform"}],
+    "Services": [
+        {"ID": str(i), "Name": name, "Description": desc, "HomeGroup": str(i // 3),
+         "ShowHome": True, "URL": "https://" + name.lower() + ".invalid",
+         "Published": 3 <= i < 6, "PublicLabel": name if 3 <= i < 6 else "",
+         "StatusGroup": "public" if 3 <= i < 6 else ""}
+        for i, (name, desc) in enumerate(ITEMS)
+    ],
+    "Home": {"WallpaperID": "lake", "Dimming": 55}, "Management": {}, "Status": {},
+    "Widgets": {"Weather": True, "City": "Example", "Proxmox": True}, "Events": [],
+}
+
+
+def directory():
+    return {
+        "Groups": [{"name": name, "links": [
+            {"name": s["Name"], "description": s["Description"], "url": s["URL"]}
+            for s in CONFIG["Services"] if s["HomeGroup"] == str(i)
+        ]} for i, name in enumerate(GROUPS)],
+        "Theme": CONFIG["Home"], "Widgets": CONFIG["Widgets"],
+        "Weather": {"Place": "Example", "Celsius": 16, "Stale": False, "Code": 1},
+        "Cluster": {"Nodes": 3, "CPU": 23, "RAM": 61, "RootDisk": 47},
+    }
+
+
+def status():
+    return {"generated_at": datetime.now(timezone.utc).isoformat(), "events": [],
+            "services": [
+                {"name": name, "group": "Platform", "state": state,
+                 "history": {"days": [-1, 100, 92] + [100] * 26 + [today],
+                             "latency": [-1] + [ms + (j % 5) * 4 for j in range(28)] + [ms], "ms": ms}}
+                for name, state, today, ms in [
+                    ("Atlas", "up", 100, 32), ("Iris", "degraded", 94, 186), ("Quartz", "up", 100, 51)
+                ]]}
+
+
+def assets(app, prefix="/"):
+    routes = {}
+    for filename, mime in [("index.html", "text/html"), ("app.js", "text/javascript"), ("app.css", "text/css")]:
+        body = (DIST / app / filename).read_bytes()
+        if filename == "index.html":
+            body = body.replace(b'<div id="root">', b'<aside id="demo">Sample data &middot; Read only</aside><div id="root">')
+        if filename == "app.css":
+            body += b'\n#demo{position:fixed;bottom:0;right:0;z-index:99;padding:4px 10px;background:#172038;color:white;font:12px system-ui;pointer-events:none}'
+        routes[prefix + ("" if filename == "index.html" else filename)] = (mime, body)
+    return routes
+
+
+class Preview(BaseHTTPRequestHandler):
+    def do_GET(self):
+        port = self.server.server_port
+        if self.headers.get("Host") != f"127.0.0.1:{port}":
+            return self.send_error(403)
+        if self.path in self.server.assets:
+            mime, body = self.server.assets[self.path]
+        elif self.path in self.server.fixtures:
+            mime = "application/json"
+            body = json.dumps(self.server.fixtures[self.path]()).encode()
+        else:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'none'")
+        if self.path == "/api/manage/config":
+            self.send_header("X-CSRF-Token", "fixture")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        self.send_error(405)
+
+
+def main():
+    with ThreadingHTTPServer(("127.0.0.1", HOME), Preview) as home, ThreadingHTTPServer(("127.0.0.1", STATUS), Preview) as report:
+        home.assets = assets("home") | assets("management", "/manage/")
+        home.fixtures = {"/api/directory": directory, "/api/manage/config": lambda: {"Revision": 1, "Config": CONFIG}}
+        report.assets = assets("status")
+        report.fixtures = {"/status.json": status}
+        Thread(target=report.serve_forever, daemon=True).start()
+        print("Read-only preview on 127.0.0.1 ports 8765 and 8766. Ctrl+C to stop.", flush=True)
+        try:
+            home.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            report.shutdown()
+
+
+if __name__ == "__main__":
+    main()

@@ -4,7 +4,7 @@
 
 ## Sandbox progress
 
-The VM operator reported a successful Go build and vet with VCS stamping disabled, race tests, ten collector runs, TestPostgres, frontend type checking and build, nine browser layout checks and both preview widths on the integration sources. TestBrowserStore completed the Python scenario but the final Go assertion expected six writes after three group actions were added. The updated assertion expects nine and checks group membership. Rerun TestBrowserStore before sign-off. Live integration, service startup and deployment remain unverified.
+The VM operator reported a successful Go build and vet with VCS stamping disabled, race tests, ten collector runs, TestPostgres, frontend type checking and build, nine browser layout checks and both preview widths on the integration sources. TestBrowserStore completed the Python scenario but the final Go assertion expected six writes after three group actions were added. The updated assertion expects nine and checks group membership. The VM operator reran TestBrowserStore with the race detector at 19d85a6. It passed in 24.89 seconds. Loopback TLS certificate warnings appeared during the test. The browser fixture ignores HTTPS errors, so this does not verify live TLS. Live integration, service startup and deployment remain unverified.
 
 ## Checkpoints
 
@@ -75,3 +75,7 @@ Target one unprivileged Debian guest with native systemd services. Reuse an exis
 ## End-of-session record
 
 Update this file with the exact branch and commit, changed behaviour, checks run and skipped, unresolved decisions and the next reproducible action. Record whether changes reached GitHub, the sandbox or a deployment separately. Keep raw test output and operational evidence private.
+
+## Local visual preview
+
+After building the frontend run `python3 frontend/preview_local.py`. Use 127.0.0.1:8765 for Home, /manage/ on the same origin for Management and 127.0.0.1:8766 for Status. Use SSH local forwarding when remote. This helper serves compiled assets with fictional data, rejects writes and never loads credentials. Home retains its external Google search action on Enter. Use only synthetic queries. Stop with Ctrl+C. Routing was checked using placeholder assets. Verify the actual builds on the VM.
