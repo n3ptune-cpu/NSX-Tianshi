@@ -2,6 +2,10 @@
 
 **Resume on review/tianshi-integration.** This branch incorporates the earlier collector and documentation. Read [the review brief](CLAUDE_REVIEW.md), compare against main and run [sandbox verification](deploy/README.md) in a clean development checkout. The command, migration and unit templates have not been tested together. No deployment has taken place.
 
+## Sandbox progress
+
+The VM operator reported a successful Go build and vet with VCS stamping disabled, race tests, ten collector runs, TestPostgres, frontend type checking and build, nine browser layout checks and both preview widths on the integration sources. TestBrowserStore completed the Python scenario but the final Go assertion expected six writes after three group actions were added. The updated assertion expects nine and checks group membership. Rerun TestBrowserStore before sign-off. Live integration, service startup and deployment remain unverified.
+
 ## Checkpoints
 
 | Source | What it establishes |

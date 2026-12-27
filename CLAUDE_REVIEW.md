@@ -30,6 +30,6 @@ Review branch **review/tianshi-integration** against **main** at 0edfb78. The br
 
 ## Verification record
 
-Local checks covered Git whitespace, shell and Python syntax, TSX parsing/transformation, selected JavaScript data-reader fixtures and unit syntax using a substitute executable. The integration branch has **not** passed a Go build, gofmt, race tests, PostgreSQL integration, TypeScript type checking, Chromium, real systemd startup or live networking. Earlier sandbox results predate these changes.
+Local checks covered Git whitespace, shell and Python syntax, TSX parsing/transformation, selected JavaScript data-reader fixtures and unit syntax using a substitute executable. The VM operator reported a successful Go build and vet with VCS stamping disabled, race tests, ten collector runs, TestPostgres, frontend type checking and build, nine browser layout checks and both preview widths on the integration sources. TestBrowserStore completed the Python scenario but the final Go assertion expected six writes after three group actions were added. The updated assertion expects nine and checks group membership. Rerun TestBrowserStore before sign-off. Live integration, service startup and deployment remain unverified.
 
 On the Dev VM use a separate unprivileged worktree. Record the exact SHA with git rev-parse HEAD. Run bash deploy/check-sandbox.sh. Compare failures with the baseline, format the Go changes, inspect the diff and repeat the tests. The script does not exercise live services or replace the manual checks above.

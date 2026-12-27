@@ -86,7 +86,21 @@ func TestBrowserStore(t *testing.T) {
 		t.Fatalf("%v: %s", err, out)
 	}
 	c, rev, err := database.Load(ctx)
-	if err != nil || rev != 6 || !c.Widgets.Compact || c.Home.Background != "#112233" || c.Management.Background != "#345678" || len(c.Services) != 1 || c.Services[0].Name != "Edited" {
-		t.Fatal("unexpected saved data", rev, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Four group changes, two service writes, two themes and one widget save.
+	// The conflicting edit in the second tab must not increment the revision.
+	if rev != 9 {
+		t.Fatalf("expected 9 committed changes, got %d", rev)
+	}
+	if len(c.HomeGroups) != 1 || c.HomeGroups[0].Name != "Storage" {
+		t.Fatal("expected Storage to be the only remaining home group")
+	}
+	if len(c.Services) != 1 || c.Services[0].Name != "Edited" || c.Services[0].HomeGroup != c.HomeGroups[0].ID {
+		t.Fatal("expected the edited service in Storage")
+	}
+	if !c.Widgets.Compact || !c.Widgets.Proxmox || c.Home.Background != "#112233" || c.Management.Background != "#345678" {
+		t.Fatal("unexpected saved widgets or themes")
 	}
 }
