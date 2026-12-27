@@ -7,7 +7,7 @@
 | Source | What it establishes |
 | --- | --- |
 | [Application checkpoint 0edfb78](https://github.com/n3ptune-cpu/NSX-Tianshi/commit/0edfb78ded74faebaca5b0855279e55545b95a5a) | Baseline on main at the time of this review. Includes the editor, access layer, database, widgets and status publishing. |
-| [Collector 7f768e4](https://github.com/n3ptune-cpu/NSX-Tianshi/commit/7f768e4bdb5e89170d8e9254ee1114f28499102f) | Separate branch `review/monitoring-collector`. Two Go files only. Compilation, race tests and integration are outstanding. |
+| [Collector 02b927f](https://github.com/n3ptune-cpu/NSX-Tianshi/commit/02b927fb7399a112ee8f5db54309bdbdfceeedd7) | Separate branch `review/monitoring-collector`. Two Go files only. Compilation, race tests and integration are outstanding. |
 | `review/directory-search` | Experimental changes to the old preview. No dependency on this branch for application development. |
 
 The earlier sandbox handover reports browser tests at three widths, a disposable PostgreSQL 17 cluster, a simulated HTTPS identity provider and Go race tests. Those results predate the collector. No live identity provider, proxy, firewall or deployment verification is recorded here.
@@ -49,8 +49,25 @@ Target one unprivileged Debian guest with native systemd services. Reuse an exis
 - [ ] Run formatting, unit and race checks on the collector branch. Exercise simultaneous readers, multiple services, duplicate starts, cancellation and restart. A callback that ignores cancellation can block shutdown.
 - [ ] Agree interval, timeout, failure threshold and retention limits. Current behaviour is immediate first check, degraded before the threshold, down at threshold and up on the next success. History is bounded in memory and disappears on restart.
 - [ ] Add an operator-controlled registry keyed by service ID. Editing a directory URL must never grant probe access. Define allowed destinations, protocols, ports, redirect handling and address validation. Exercise approved and rejected cases with local fixtures only.
-- [ ] Distinguish a failed service from a missing worker or invalid configuration. Review whether the boolean callback needs a separate unknown outcome. Bound aggregate concurrency and resource use.
+- [ ] Distinguish a failed service from a missing worker or invalid configuration. Verify the explicit Unknown outcome and size the concurrency limit under load.
 - [ ] Demonstrate the path from synthetic check through Collector.Readings, BuildFeed and StatusFromFiles to the browser. Confirm missing, late and future readings become unknown. Stop publishing and verify the whole feed expires after 120 seconds. Check that internal IDs and diagnostics stay private.
+
+#### Collector review checkpoint
+
+The callback now returns Healthy, Failed or Unknown. Unknown clears consecutive failures. Shutdown and restart clear the displayed state while retaining history on the same collector instance. No shutdown sample is added. The default cap is eight concurrent callbacks. RunLimited accepts a positive override. One scheduling goroutine still exists per approved service. A callback must honour cancellation.
+
+Added tests for startup, cancellation, capacity, restart, unknown results and BuildFeed privacy and freshness. These tests use synthetic functions only. No live probes or process startup are wired. The local diff check passed. The editing host lacks the Go toolchain, so formatting, compilation and race checks remain pending.
+
+Next, check out the collector commit above in an isolated Go 1.27 sandbox. Run the following from the repository root before implementing a network adapter.
+
+```sh
+go fmt ./...
+git diff --check
+go test -race -count=10 -run '^TestCollector' .
+go test -race ./...
+```
+
+Record failures and skipped integration tests separately. Follow [the sandbox checklist](REVIEW.md) from the documentation branch for the full suite.
 
 ### 2. Store measurements and build the status history
 
