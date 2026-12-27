@@ -79,3 +79,11 @@ Update this file with the exact branch and commit, changed behaviour, checks run
 ## Local visual preview
 
 After building the frontend run `python3 frontend/preview_local.py`. Use 127.0.0.1:8765 for Home, /manage/ on the same origin for Management and 127.0.0.1:8766 for Status. Use SSH local forwarding when remote. This helper serves compiled assets with fictional data, rejects writes and never loads credentials. Home retains its external Google search action on Enter. Use only synthetic queries. Stop with Ctrl+C. Routing was checked using placeholder assets. Verify the actual builds on the VM.
+
+## Interface review · review/tianshi-integration
+
+Management now separates names, group subtitles, visibility and actions. Home and Management share a local icon picker with 12 built-in glyphs, an initial fallback and PNG uploads limited to 128 × 128 and 16 KiB, re-encoded by the server. Review total configuration size when adding many images. Icons stay out of public snapshots.
+
+Appearance → Status → Edit sets the public header and browser tab title. Changes require public confirmation. A blank title restores Tianshi. The read-only preview uses the TIANSHI_PREVIEW_TITLE environment variable and synthetic icons. Restart it after rebuilding.
+
+Local checks cover TSX transformation, preview fixtures and stylesheet partitioning. Rebuild and rerun browser, Go and integration tests on the VM. Earlier passes predate these UI changes. Check long labels, mobile wrapping and contrast on custom backgrounds.

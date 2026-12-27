@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {mount,useFeed,useTheme,type Theme} from './shared'
-type Link={name:string,description:string,url:string}
+import {ServiceIcon} from './icons'
+type Link={icon?:string,name:string,description:string,url:string}
 type Group={name:string,links:Link[]}
 type DirectoryData={Groups:Group[],Theme?:Theme,Widgets?:{Weather:boolean,City:string,Compact:boolean,Proxmox:boolean},
  Weather?:{Place:string,Celsius:number,Code:number,Stale:boolean},Cluster?:{Nodes:number,CPU:number,RAM:number,RootDisk:number}}
@@ -10,7 +11,7 @@ function decode(raw:unknown){
   for(const g of x as Group[]){
     if(typeof g?.name!=='string'||!Array.isArray(g.links))throw Error()
     for(const l of g.links){
-      if(typeof l?.name!=='string'||typeof l.description!=='string'||typeof l.url!=='string')throw Error()
+      if((l?.icon!==undefined&&typeof l.icon!=='string')||typeof l?.name!=='string'||typeof l.description!=='string'||typeof l.url!=='string')throw Error()
       const url=new URL(l.url)
       if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error()
     }
@@ -38,8 +39,8 @@ function Directory(){
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
     <div className="grid">{groups?.map((g,i)=><section key={i}>
-      <h2>{g.name} · {g.links.length}</h2><div className="entries">{g.links.map((l,j)=>
-      <a key={j} href={l.url} rel="noreferrer" target="_blank">{l.name}<small>{l.description}</small></a>)}</div>
+      <h2>{g.name} <span className="count">{g.links.length}</span></h2><div className="entries">{g.links.map((l,j)=>
+      <a key={j} href={l.url} rel="noreferrer" target="_blank"><ServiceIcon icon={l.icon} name={l.name}/><span><strong>{l.name}</strong><small>{l.description}</small></span></a>)}</div>
     </section>)}</div>
   </main>
 }

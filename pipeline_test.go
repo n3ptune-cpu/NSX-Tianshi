@@ -92,11 +92,14 @@ func TestHistoryOptIn(t *testing.T) {
 		StatusGroups: []store.Group{{ID: "pub", Name: "Status"}},
 		Services: []store.Service{{ID: "hidden_id", Name: "hidden_name", URL: "https://host.invalid",
 			HomeGroup: "home", StatusGroup: "pub", Published: true, PublicLabel: "Example"}}}
+	c.Status.Title = "Example Network"
+	c.Services[0].Icon = "Shield"
 	h := map[string]store.History{"hidden_id": {Days: make([]int, 30), MS: 15}}
 	for _, share := range []bool{false, true} {
 		c.Services[0].ShareHistory = share
 		raw, err := buildFeed(c, nil, time.Now(), time.Minute, h)
 		if err != nil || !json.Valid(raw) || bytes.Contains(raw, []byte("hidden")) ||
+			bytes.Contains(raw, []byte("Shield")) || !bytes.Contains(raw, []byte(`"title":"Example Network"`)) ||
 			bytes.Contains(raw, []byte("history")) != share {
 			t.Fatal(string(raw), err)
 		}

@@ -8,6 +8,7 @@ import (
 )
 
 type link struct {
+	Icon string `json:"icon,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	URL         string `json:"url"`
@@ -26,7 +27,7 @@ func directory(c Config) []section {
 	lists := map[string][]link{}
 	for _, s := range c.Services {
 		if s.ShowHome {
-			lists[s.HomeGroup] = append(lists[s.HomeGroup], link{s.Name, s.Description, s.URL})
+			lists[s.HomeGroup] = append(lists[s.HomeGroup], link{Name: s.Name, Description: s.Description, URL: s.URL, Icon: s.Icon})
 		}
 	}
 	out := []section{}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"image"
 	"image/jpeg"
+	"image/png"
 	"testing"
 )
 
@@ -65,5 +66,42 @@ func TestWallpaper(t *testing.T) {
 	data, decodeErr := base64.StdEncoding.DecodeString(encoded)
 	if err != nil || decodeErr != nil || bytes.Contains(data, []byte("discard-me")) || len(data) == 0 {
 		t.Fatal("failed to re-encode")
+	}
+}
+
+func TestStatusTitleReview(t *testing.T) {
+	c := fixture()
+	m := change{Kind: "theme", ID: "Status", Value: json.RawMessage(`{"Title":"Example Network"}`)}
+	if c.apply(m) == nil || c.Status.Title != "" {
+		t.Fatal("unapproved title change")
+	}
+	m.Approved = true
+	if c.apply(m) != nil || c.Status.Title != "Example Network" || c.Validate() != nil {
+		t.Fatal("failed to set title")
+	}
+	c.Status.Title = string(bytes.Repeat([]byte("X"), 81))
+	if c.Validate() == nil {
+		t.Fatal("oversized title accepted")
+	}
+}
+
+func TestHomeIcons(t *testing.T) {
+	for _, raw := range []string{"https://example.invalid/icon.png", "png:invalid", "<svg/>"} {
+		if _, err := normalizeIcon(raw); err == nil {
+			t.Fatal("invalid icon accepted")
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 32, 32))); err != nil {
+		t.Fatal(err)
+	}
+	icon, err := normalizeIcon("png:" + base64.StdEncoding.EncodeToString(b.Bytes()))
+	if err != nil || icon == "" {
+		t.Fatal("PNG icon rejected")
+	}
+	c := fixture()
+	c.Services[0].Icon = "Server"
+	if directory(c)[0].Links[0].Icon != "Server" {
+		t.Fatal("missing directory icon")
 	}
 }

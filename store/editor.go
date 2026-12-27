@@ -59,6 +59,11 @@ func (c *Config) apply(m change) error {
 		if parse(&x) != nil || (x.Published && !m.Approved) || (x.ShareHistory && !x.Published) {
 			return ErrInvalid
 		}
+		icon, err := normalizeIcon(x.Icon)
+		if err != nil {
+			return err
+		}
+		x.Icon = icon
 		return replace(&c.Services, m.ID, x, func(v Service) string { return v.ID })
 	case "home-group", "status-group":
 		var x Group
@@ -93,6 +98,9 @@ func (c *Config) apply(m change) error {
 		case "Management":
 			dest = &c.Management
 		default:
+			return ErrInvalid
+		}
+		if t.Title != dest.Title && !m.Approved {
 			return ErrInvalid
 		}
 		if t.WallpaperID == "custom" {

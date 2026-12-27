@@ -34,6 +34,7 @@ type publicAppearance struct {
 	WallpaperID string
 }
 type publicFeed struct {
+	Title string `json:"title,omitempty"`
 	Generated time.Time        `json:"generated_at"`
 	Services  []publicRow      `json:"services"`
 	Events    []publicEvent    `json:"events"`
@@ -50,7 +51,7 @@ func buildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	feed := publicFeed{Generated: now.UTC(), Services: []publicRow{}, Events: []publicEvent{},
+	feed := publicFeed{Title: strings.TrimSpace(c.Status.Title), Generated: now.UTC(), Services: []publicRow{}, Events: []publicEvent{},
 		Theme: publicAppearance{Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming}}
 	if c.Status.WallpaperID == "lake" || c.Status.WallpaperID == "flat" {
 		feed.Theme.WallpaperID = c.Status.WallpaperID

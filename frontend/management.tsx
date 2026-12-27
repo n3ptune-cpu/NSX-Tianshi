@@ -1,6 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react'
 import {mount,useTheme} from './shared'
-type Item={ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
+import {IconPicker,ServiceIcon} from './icons'
+type Item={Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
@@ -39,12 +40,12 @@ function Management(){
    const f=new FormData(e.currentTarget),str=(k:string)=>String(f.get(k)??'').trim()
    const ID=draft.ID
    let Value:object
-   if(page===0)Value={ID,Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),
+   if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),
      Published:f.has('Published'),ShareHistory:f.has('Published')&&f.has('ShareHistory'),PublicLabel:str('PublicLabel'),StatusGroup:str('StatusGroup')}
    else if(page<3)Value={ID,Name:str('Name'),Hidden:f.has('Hidden')}
    else if(page===3)Value={ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
-   else if(page===4)Value={WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming'))}
+   else if(page===4)Value={Title:ID==='Status'?str('Title'):'',WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming'))}
    else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact')}
    let image=''
    const upload=f.get('Image')
@@ -65,12 +66,12 @@ function Management(){
      }else if(!draft.Image){notify('Select a JPEG first.');return}
    }
    const publicChange=(page===0&&f.has('Published'))||page===2||page===3||
-     (page===4&&ID==='Status'&&str('WallpaperID')==='custom')
+     (page===4&&ID==='Status'&&(str('WallpaperID')==='custom'||str('Title')!==(draft.Title||'')))
    if(publicChange){
      const details=page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
        f.has('ShareHistory')?'30 days of history and response times':'Current status only']:
        page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[str('Title'),str('Message'),str('Start'),str('End')]:
-       ['Status wallpaper',upload instanceof File&&upload.size?upload.name:'Existing image']
+       [str('Title')||'Tianshi',str('WallpaperID'),upload instanceof File&&upload.size?upload.name:'']
      if(!confirm(['Approve for public display?',...details].join('\n')))return
    }
    await submit(kinds[page],ID,Value,publicChange,!!image)
@@ -112,7 +113,7 @@ function Management(){
  const input=(key:keyof Item,label:string,required=true)=><label>{label}<input name={key} required={required} defaultValue={String(draft?.[key]??'')}/></label>
  const check=(key:keyof Item,label:string)=><label><input type="checkbox" name={key} defaultChecked={!!draft?.[key]}/> {label}</label>
  const opts=(items:Item[])=>items.map(x=><option key={x.ID} value={x.ID}>{x.Name}</option>)
- return <main className="workspace"><aside aria-label="Workspace">
+ return <main className="workspace"><aside aria-label="Workspace"><div className="brand"><span aria-hidden="true">✦</span> Tianshi</div>
  {titles.map((title,i)=><button key={title} aria-pressed={i===page&&!group} disabled={busy||!!draft} onClick={()=>jump(i)}>{title}</button>)}
  <h2>Home</h2>{homes.map(h=><button key={h.ID} disabled={busy||!!draft} aria-pressed={group===h.ID} onClick={()=>jump(0,h.ID)}>{h.Name}</button>)}
  </aside><section className="work"><div className="row"><h1>{homes.find(g=>g.ID===group)?.Name??titles[page]}</h1>
@@ -132,6 +133,7 @@ function Management(){
  {input('URL','Service URL')}{input('Description','Description',false)}
  <label>Home group<select name="HomeGroup" required defaultValue={draft.HomeGroup||group}>{opts(homes)}</select></label>
  {check('ShowHome','Show on Home')}
+ <IconPicker initial={draft.Icon} name={draft.Name}/>
  <h2>Public visibility</h2>
  {input('PublicLabel','Public name',false)}
  <label>Status group<select name="StatusGroup" defaultValue={draft.StatusGroup??''}><option value="">No group</option>{opts(statuses)}</select></label>
@@ -149,6 +151,7 @@ function Management(){
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
  {page===4&&<>
+ {draft.ID==='Status'&&<label>Public status page title<input name="Title" maxLength={80} defaultValue={draft.Title||''} placeholder="Tianshi"/><small>Appears on the public page and browser tab. Leave blank for Tianshi.</small></label>}
  <label>Wallpaper<select name="WallpaperID" defaultValue={draft.WallpaperID||(draft.ID==='Home'?'lake':'flat')}><option value="flat">Solid colour</option><option value="lake">Moonlit lake</option><option value="custom">Custom JPEG</option></select></label>
  <label>Custom JPEG · up to 384 KiB and 2560 × 1600<input type="file" name="Image" accept="image/jpeg"/></label>
  <small>Select Custom JPEG above to use the file. Saving a built-in background removes the custom image.</small>
@@ -159,12 +162,13 @@ function Management(){
  {page===5&&<>{check('Compact','Compact rows')}{check('Weather','Weather')}{input('City','City',false)}{check('Proxmox','Proxmox cluster')}</>}
  <div className="row"><button type="button" onClick={()=>{edit(undefined);notify('')}}>Cancel</button><button>Save changes</button></div>
  </fieldset></form>:<>
- <div className="row"><input type="search" aria-label="Search services" placeholder="Search…" value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
+ <div className="row tools"><input type="search" aria-label="Search services" placeholder="Search…" value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}>Add {['service','home group','status group','event'][page]}</button>)}</div>
- <div className="scroll" key={start}>{rows.slice(start,start+10).map(x=>
- <article key={x.ID}><div><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??'')+(x.Published?' · Public':' · Private'):
+ <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+10).map(x=>
+ <article key={x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
  page===3?utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
+ {page===0&&<span className={x.Published?'visibility shared':'visibility'}>{x.Published?'Public':'Private'}</span>}
  <button disabled={busy} onClick={()=>{edit(x);notify('')}}>Edit</button>
  {(page===1||page===2)&&actions(x)}</article>)}</div>
  <div className="row"><small>{rows.length?start+1:0}–{Math.min(start+10,rows.length)} of {rows.length}</small>

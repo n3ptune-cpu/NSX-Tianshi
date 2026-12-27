@@ -32,6 +32,7 @@ with sync_playwright() as pw:
     button("Add service")
     p.fill('[name="Name"]',"Original")
     p.fill('[name="URL"]',"https://example.invalid")
+    button("Server")
     p.check('[name="ShowHome"]')
     save()
     p.reload()
@@ -71,5 +72,6 @@ with sync_playwright() as pw:
     p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(17, 34, 51)'")
     p.locator(".directory.compact").wait_for()
     p.get_by_text("Readings unavailable").wait_for()
+    assert p.locator(".directory .serviceIcon svg").count()==1
     assert session.request.get(origin+"/api/manage/config").status==401
     browser.close()

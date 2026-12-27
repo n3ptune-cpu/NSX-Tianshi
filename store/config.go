@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Group struct {
@@ -14,12 +16,14 @@ type Group struct {
 	Hidden   bool
 }
 type Service struct {
+	Icon string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
 	ShowHome                              bool
 	PublicLabel, StatusGroup              string
 	Published, ShareHistory               bool
 }
 type Theme struct {
+	Title string `json:",omitempty"`
 	Image              string `json:",omitempty"`
 	Background, Accent, WallpaperID string
 	Dimming                         int
@@ -62,6 +66,10 @@ func groups(list []Group) (map[string]bool, error) {
 	return ids, nil
 }
 func (c Config) Validate() error {
+	if c.Home.Title != "" || c.Management.Title != "" || utf8.RuneCountInString(c.Status.Title) > 80 ||
+		strings.IndexFunc(c.Status.Title, unicode.IsControl) >= 0 {
+		return ErrInvalid
+	}
 	home, e := groups(c.HomeGroups)
 	if e != nil {
 		return e

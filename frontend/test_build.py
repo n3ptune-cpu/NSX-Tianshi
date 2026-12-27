@@ -41,7 +41,7 @@ with sync_playwright() as pw:
                     visit({"generated_at":stamp.isoformat(),"services":[{"name":"<b>Test</b>","state":"up"}]},expected)
                     assert "<b>Test</b>" in p.inner_text("article")
                 now=datetime.now(timezone.utc)
-                visit({"generated_at":(now-timedelta(seconds=1)).isoformat(),"theme":{"Background":"#123456","WallpaperID":"flat"},
+                visit({"generated_at":(now-timedelta(seconds=1)).isoformat(),"title":"Northstar","theme":{"Background":"#123456","WallpaperID":"flat"},
                        "services":[{"name":"Cloud","group":"Files","state":"up","history":{"days":[-1]*29+[75],"ms":42,"latency":[-1]*29+[42]}}],
                        "events":[{"kind":"incident","title":"Sync delays","message":"Checking <b>storage</b>","scope":"Cloud",
                                   "start":(now-timedelta(hours=1)).isoformat()},
@@ -51,16 +51,19 @@ with sync_playwright() as pw:
                 assert p.locator(".bars i").count()==30
                 assert p.locator(".latency meter").count()==1
                 assert "75% successful today" in p.inner_text("main")
+                assert p.locator("header strong").inner_text()=="Northstar"
+                assert p.title()=="Northstar · Service status"
                 assert "Scheduled" in p.inner_text("main")
                 p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(18, 52, 86)'")
                 visit({}, "Status unavailable")
                 assert not any(path.startswith("/api") for path in calls)
             elif app == "home":
-                link = {"name":"North","url":"https://north.invalid","description":"Example"}
+                link = {"icon":"Server","name":"North","url":"https://north.invalid","description":"Example"}
                 visit([{"name":"Hosts","links":[link]}], "Example")
                 visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True},
                        "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
                        "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")
+                assert p.locator(".entries .serviceIcon svg").count()==1
                 assert p.locator("meter").count()==3
                 assert "Example City" in p.inner_text("main")
                 p.fill("input","missing")
@@ -71,6 +74,9 @@ with sync_playwright() as pw:
             else:
                 visit({"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
                                    for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
+                row=p.locator(".inventory article").first
+                assert row.locator(".identity small").bounding_box()["y"] > row.locator(".identity strong").bounding_box()["y"]
+                assert row.locator(".visibility").inner_text()=="Private"
                 p.get_by_text("Next", exact=True).click()
                 p.get_by_text("11–20 of 150").wait_for()
                 p.fill("input","Service 149")

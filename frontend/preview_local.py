@@ -1,5 +1,6 @@
 """Loopback-only visual review of built assets with fictional data, no backend."""
 import json
+import os
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,17 +14,19 @@ ITEMS = [
     ("Atlas", "Service status"), ("Iris", "Identity provider"), ("Quartz", "Private cloud"),
     ("Documentation", "Operator handbook"), ("Calendar", "Maintenance windows"), ("Projects", "Repositories"),
 ]
+ICONS = ["Server", "Network", "Storage", "Activity", "Shield", "Cloud", "Book", "Calendar", "Code"]
+TITLE = os.getenv("TIANSHI_PREVIEW_TITLE", "Northstar")[:80]
 CONFIG = {
     "HomeGroups": [{"ID": str(i), "Name": name} for i, name in enumerate(GROUPS)],
     "StatusGroups": [{"ID": "public", "Name": "Platform"}],
     "Services": [
-        {"ID": str(i), "Name": name, "Description": desc, "HomeGroup": str(i // 3),
+        {"ID": str(i), "Icon": ICONS[i], "Name": name, "Description": desc, "HomeGroup": str(i // 3),
          "ShowHome": True, "URL": "https://" + name.lower() + ".invalid",
          "Published": 3 <= i < 6, "PublicLabel": name if 3 <= i < 6 else "",
          "StatusGroup": "public" if 3 <= i < 6 else ""}
         for i, (name, desc) in enumerate(ITEMS)
     ],
-    "Home": {"WallpaperID": "lake", "Dimming": 55}, "Management": {}, "Status": {},
+    "Home": {"WallpaperID": "lake", "Dimming": 55}, "Management": {}, "Status": {"Title": TITLE},
     "Widgets": {"Weather": True, "City": "Example", "Proxmox": True}, "Events": [],
 }
 
@@ -31,7 +34,7 @@ CONFIG = {
 def directory():
     return {
         "Groups": [{"name": name, "links": [
-            {"name": s["Name"], "description": s["Description"], "url": s["URL"]}
+            {"icon": s["Icon"], "name": s["Name"], "description": s["Description"], "url": s["URL"]}
             for s in CONFIG["Services"] if s["HomeGroup"] == str(i)
         ]} for i, name in enumerate(GROUPS)],
         "Theme": CONFIG["Home"], "Widgets": CONFIG["Widgets"],
@@ -41,7 +44,7 @@ def directory():
 
 
 def status():
-    return {"generated_at": datetime.now(timezone.utc).isoformat(), "events": [],
+    return {"title": TITLE, "generated_at": datetime.now(timezone.utc).isoformat(), "events": [],
             "services": [
                 {"name": name, "group": "Platform", "state": state,
                  "history": {"days": [-1, 100, 92] + [100] * 26 + [today],

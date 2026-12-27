@@ -4,10 +4,11 @@ const labels={up:'Operational',down:'Outage',degraded:'Degraded',unknown:'Unknow
 type State=keyof typeof labels
 type Entry={history?:{days:number[],ms:number,latency?:number[]},name:string,state:State,group?:string}
 type Notice={kind:'maintenance'|'incident',start:string,end?:string,title:string,message:string,scope?:string}
-type Feed={events?:Notice[],theme?:Theme,generated_at:string,services:Entry[]}
+type Feed={title?:string,events?:Notice[],theme?:Theme,generated_at:string,services:Entry[]}
 function decode(x:unknown){
   const feed=x as Feed
-  if(typeof feed?.generated_at!=='string'||!Number.isFinite(Date.parse(feed.generated_at))||
+  if((feed?.title!==undefined&&(typeof feed.title!=='string'||Array.from(feed.title).length>80))||
+    typeof feed?.generated_at!=='string'||!Number.isFinite(Date.parse(feed.generated_at))||
     !Array.isArray(feed.services)||feed.services.some(s=>typeof s?.name!=='string'||!s.name.trim()||
       typeof s.state!=='string'||!Object.hasOwn(labels,s.state)||(s.group!==undefined&&typeof s.group!=='string'))) throw Error()
   if(feed.events!==undefined&&(!Array.isArray(feed.events)||feed.events.some(e=>
@@ -24,6 +25,8 @@ function decode(x:unknown){
 }
 function Status(){
   const {data,failed}=useFeed('/status.json',decode,30000)
+  const title=data?.title?.trim()||'Tianshi'
+  useEffect(()=>{document.title=title+' · Service status'},[title])
   useTheme(data?.theme,'#0a1c24','#78e5c4')
   const [,tick]=useState(0)
   useEffect(()=>{
@@ -49,7 +52,7 @@ function Status(){
     if(!groups.has(key))groups.set(key,[])
     groups.get(key)!.push(s)
   }
-  return <main className="report"><header><strong>Tianshi</strong><small>Service status</small></header>
+  return <main className="report"><header><strong>{title}</strong><small>Service status</small></header>
     <h1 role="status">{summary}</h1>
     {data&&<small>Last snapshot · {new Date(data.generated_at).toUTCString()}</small>}
     {Array.from(groups,([group,items])=><section key={group}><h2>{group}</h2>
