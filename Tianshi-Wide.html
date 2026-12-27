@@ -1,0 +1,120 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Tianshi • Home preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f7ff;background:#09152c;font:16px/1.5 "Segoe UI",system-ui,sans-serif;--line:#c7cfff38;--accent:#ead1ff;--green:#80efcf}body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 86% 0%,#7758aa80,transparent 58%),radial-gradient(ellipse at 0 90%,#28688a80,transparent 65%),linear-gradient(150deg,#102440,#10132d)}main{width:min(1120px,90%);margin:auto;padding:30px 0}header,nav,.row,article,footer{display:flex;align-items:center;gap:14px}header,footer,.row{justify-content:space-between;flex-wrap:wrap}header,footer{padding:15px 0;border-bottom:1px solid var(--line)}header strong{font:700 23px Tahoma,sans-serif;letter-spacing:-1px}em{color:var(--accent);font-style:normal}nav{gap:4px}button,input,select{font:inherit;color:inherit;background:#101b35;border:1px solid var(--line);border-radius:10px;padding:10px 14px;max-width:100%}button{cursor:pointer}button:hover,button[aria-pressed=true]{background:#e5d6ff;color:#261f45}nav button{background:none;border-color:transparent;font-size:14px}h1{font:700 clamp(42px,6vw,76px)/1.07 Tahoma,sans-serif;letter-spacing:-.055em;margin:8px 0 24px}h2{font-size:16px;color:var(--accent);margin:24px 0 12px}small,footer,p{color:#c3cee7;font-size:14px}small{display:block}.eyebrow{letter-spacing:2px;text-transform:uppercase;font-size:12px;color:var(--accent);margin-top:54px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:26px;margin:12px 0 54px}article,.service{padding:17px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}article div{flex:1;min-width:0}i{font-style:normal;display:grid;place-items:center;width:42px;height:42px;border-radius:13px;font-size:21px;background:#bedcff19;color:#c0e8ff;border:1px solid #c5dfff29}article:nth-child(odd) i{color:#ecd1ff;background:#c396ff20}b{color:var(--green);font-weight:500;font-size:14px}#query{width:100%;padding:14px 18px;background:#09183180}input::placeholder{color:#c2cbe0}.panel{background:#0b153287;padding:clamp(16px,3vw,34px);border:1px solid var(--line);border-radius:18px;margin:20px 0 40px}.bars{display:flex;gap:3px;margin:13px 0 4px}.bars span{flex:1;height:30px;border-radius:3px;background:#76dcca}.bars span.warn{background:#ffc486}footer{border-top:1px solid var(--line);border-bottom:0}dialog{background:#172440;color:white;border:1px solid var(--line);border-radius:18px;width:min(410px,94%);padding:26px}dialog::backdrop{background:#050a1cc9}label{display:block;margin:14px 0}label input[type=text],select{display:block;width:100%;margin-top:5px}form .row{margin-top:24px}#notice{color:#ffdaa4}button:focus-visible,input:focus-visible{outline:3px solid #e6bfff}@media(max-width:600px){header{justify-content:center}nav button{padding:9px}main{padding-top:6px}.eyebrow{margin-top:32px}.grid{gap:4px}.bars{gap:2px}}
+</style>
+<style>
+body:before{display:none}body{background:#0b1528;--accent:#ead1ff;--shade:.64}
+#scene,#veil{position:fixed;inset:0;pointer-events:none;z-index:-1;background:center/cover}
+#veil{background:rgba(5,13,30,var(--shade))}
+main{padding-top:12px}header strong{letter-spacing:-.7px}nav button[aria-pressed=true]{color:var(--accent);border-radius:0;border-bottom:2px solid;background:none}
+button{border-radius:6px}button:hover{background:#e2e8ff}#options{background:none;color:var(--accent)}
+.eyebrow{margin-top:32px}h1{font-size:clamp(34px,4vw,48px)}
+#find{display:flex;align-items:stretch;margin:26px 0 16px;gap:8px}#query{min-width:0;background:#06132570;border-radius:6px}#google{white-space:nowrap;background:#10213e;color:white}
+#google:hover{border-color:white}#widgets{display:flex;flex-wrap:wrap;gap:20px;padding:18px 0;border-block:1px solid var(--line);align-items:center}
+#widgets aside{flex:1 1 270px}#widgets section{flex:2 1 420px;min-width:0}#widgets select,#widgets button{padding:5px 8px;font-size:14px;background:#10213e;color:white}
+#reading{font-size:19px}#reading svg{vertical-align:middle;margin-right:8px}#reading small{font-size:13px}#meters{display:flex;gap:18px;margin-top:12px}#meters label{flex:1;margin:0;font:14px system-ui}
+meter{width:100%;display:block;height:12px;appearance:none;background:transparent}meter::-webkit-meter-bar{background:#c9ddfa26;border:0;height:5px}meter::-webkit-meter-optimum-value{background:var(--accent)}
+.grid{gap:34px;margin-bottom:32px}article{padding:13px 0}article i{border:0;background:none!important;width:26px;font:600 16px Tahoma,sans-serif;color:var(--accent)!important}
+h2{font-size:17px;margin-top:15px}footer{font-size:13px}dialog{max-height:90dvh;overflow:auto}#prefs label{font-size:14px}#prefs input[type=file]{font-size:13px;width:100%}input[type=color]{padding:2px;width:54px;height:32px}input{accent-color:#b9a2ff}a{color:inherit}#prefs h2{margin-bottom:4px}#prefs hr{border:0;border-top:1px solid var(--line)}
+@media(max-width:680px){#widgets{gap:14px}.grid{gap:8px}header{justify-content:space-between}nav{order:3;width:100%;justify-content:space-between}#query{padding:12px 8px}#google{padding:8px;font-size:14px}#meters{gap:12px}#meters label{font-size:13px}}
+#widgets{border-top:none;gap:24px;padding:26px 0}#widgets aside{flex:0 1 248px}#widgets section{flex:1 1 310px}#find{margin:0;flex:2 1 310px;position:relative}#find kbd{position:absolute;right:13px;top:14px;color:#cfdaea;pointer-events:none}#query{padding-right:34px}#meters{margin-top:5px;gap:8px}#reading{font-size:16px}#widgets small{font-size:12px}#meters label{white-space:nowrap}#widgets section{font-size:15px}#meters label:last-child{flex:1.32}@media(max-width:750px){#widgets{gap:15px}#widgets aside{flex-basis:100%}#find kbd{display:none}#query{padding-right:8px}}
+</style>
+<style>
+main:has(.grid){width:calc(100% - clamp(24px,4vw,96px));padding:0 0 8px}
+main:has(.grid) header{padding:7px 0}
+#widgets{padding:12px 0;gap:16px}
+.grid{gap:clamp(14px,1.5vw,36px);margin:0 0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+.grid section{min-width:0}
+.grid h2{display:flex;align-items:baseline;justify-content:space-between;margin:10px 0 6px}
+.grid h2 small{font-weight:400;font-variant-numeric:tabular-nums}
+.entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));column-gap:18px}
+.entries article{gap:9px;padding:6px 3px;line-height:1.24;font-size:15px;min-height:48px}
+.entries article:hover{background:#ffffff0b}
+.entries small{font-size:13px;margin-top:1px}
+.entries i{font-size:13px;flex-shrink:0}
+.entries b{font-size:11px}
+@media(min-width:810px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid section:only-child{grid-column:1/-1}}
+@media(max-width:809px){.grid section:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:600px){main:has(.grid) header{gap:6px}#widgets{gap:10px}#widgets aside{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}#widgets aside>small{font-size:11px}.entries article{min-height:50px}}
+</style><div id=scene></div><div id=veil></div>
+<dialog id=prefs aria-labelledby=prefTitle><strong id=prefTitle>Appearance & widgets</strong>
+<h2>Wallpaper</h2><select aria-label="Wallpaper" id=wall><option value=lake>Moonlit lake</option><option value=flat>Solid colour</option><option value=file>My image</option></select>
+<label>Choose a local image<input type=file accept="image/png,image/jpeg,image/webp" id=photo></label><small>PNG, JPEG or WebP up to 5 MB. Stays on this device for this session.</small>
+<label class=row>Background<input type=color id=bg></label><label class=row>Accent<input type=color id=tint></label><label class=row>Darken wallpaper<input type=range min=30 max=95 id=dim></label>
+<hr><h2>Home widgets</h2><label><input id=met type=checkbox> Weather</label><label>Town or city<input type=text id=town maxlength=70 placeholder="Colchester"></label><small>Home automatically requests weather from Open-Meteo every five minutes. The first matching location is shown.</small>
+<label><input id=pve type=checkbox> Proxmox cluster utilisation</label><small>One cluster connection · Sample readings in this preview. The API token belongs on the server.</small>
+<p id=feedback role=status></p><div class=row><button id=defaults>Defaults</button><button id=done>Done</button></div></dialog><main><header><strong><em>NSX</em> / Tianshi</strong><nav><button>Home</button><button>Status</button><button>Management</button></nav></header>
+<section id=view></section><footer>Design preview · Sample hosts · Changes last until reload<button id=reset>Reset demo</button></footer></main>
+<dialog><form><strong id=title></strong><label>Private name<input type=text required maxlength=44 id=nm pattern=".*\S.*"></label><label>Category<select id=cat></select></label><label>Show on homepage <input type=checkbox id=home></label><label>List on public status <input type=checkbox id=pub></label><label id=label>Public display name<input type=text maxlength=44 id=alias pattern=".*\S.*"></label><small>Only your public display name appears on Status. New services start with no readings.</small><div class=row><button type=button id=cancel>Cancel</button><button>Save changes</button></div></form></dialog>
+<script>
+const $=s=>document.querySelector(s),v=$('#view'),dialog=$('dialog:not(#prefs)'),groups=['Infrastructure','Services','Quick links'],icons=['◈','◎','◇','✧','◉','⌘','↗','↗','↗'];
+const seed=[['North','Virtualisation host',0],['Harbour','Network gateway',0],['Orchard','Storage cluster',0],['Atlas','Service dashboard',1,'Dashboard'],['Iris','Identity provider',1,'Sign-in'],['Quartz','Private cloud',1,'Cloud storage'],['Documentation','Operator handbook',2],['Calendar','Maintenance windows',2],['Projects','Source repositories',2],...[["East","Compute node",0],["West","Compute node",0],["Bridge","Edge router",0],["Beacon","Wi-Fi controller",0],["Glacier","Backup server",0],["Switchboard","Core switch",0],["Outpost","Remote console",0],["Relay","Reverse proxy",0],["Vault","Archive storage",0],["Forge","Build host",0],["Horizon","Virtual desktop",0],["Delta","Development sandbox",0],["Grove","DNS filtering",1],["Library","Media server",1],["Courier","Notification relay",1],["Compass","Search engine",1],["Mirror","Package cache",1],["Notebook","Shared notes",1],["Studio","Photo library",1],["Signal","Metrics",1],["Keyring","Password manager",1],["Canvas","Whiteboard",1],["Chronicle","Log viewer",1],["Stream","Remote streaming",1],["Dashboard","Cloud provider",2],["Mail","Inbox",2],["Bookmarks","Saved pages",2],["Network map","Topology",2],["Tickets","Support queue",2],["Domains","Registrar",2],["Community","Forums",2],["Release notes","Changelog",2],["Tasks","Project board",2],["Certificates","Expiry calendar",2],["Inventory","Equipment list",2],["Runbooks","Recovery procedures",2]]].map(([name,desc,cat,label],id)=>({name,desc,cat,label,id,home:true}));
+let data=structuredClone(seed),page=0,edit;
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const nav=[...document.querySelectorAll('nav button')];nav.forEach((b,i)=>b.onclick=()=>show(i));
+$('#reset').onclick=()=>{data=structuredClone(seed);show(page)};
+function show(i){if(i!==0)stopWeather();page=i;nav.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));v.innerHTML=i===0?'':'<div class=eyebrow>'+['Private directory','Public preview','Private workspace'][i]+'</div>';
+if(i===0){v.innerHTML+='<div id=widgets></div><div class=grid></div>';widgets();$('#query').oninput=filter;$('#query').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();const q=e.target.value.trim();if(q)window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer')}};filter()}
+if(i===1){const rows=data.filter(x=>x.label),unknown=rows.some(x=>x.id>=9);
+v.innerHTML+='<h1>'+(!rows.length?'No public services':unknown?'Some checks pending':'All systems operational')+'</h1><p>Simulated history · Last 30 days</p><div class=panel>'+rows.map(x=>'<div class=service><div class=row><strong>'+esc(x.label)+'</strong>'+(x.id>=9?'<small>No readings</small>':'<b>● Operational</b>')+'</div>'+(x.id>=9?'':'<div class=bars aria-hidden=true>'+Array.from({length:30},(_,j)=>'<span class="'+(x.id===4&&j===19?'warn':'')+'"></span>').join('')+'</div><small>'+(x.id===4?'One interruption · 10 days ago · Resolved':'No interruptions')+'</small>')+'</div>').join('')+'</div>'}
+if(i===2){v.innerHTML+='<div class=row><h1>Services</h1><button id=options>Appearance & widgets</button><button id=add>+ Add service</button></div><p>Edit homepage visibility and public names. Changes last until reload.</p><div class=panel>'+data.map(x=>'<article><div><strong>'+esc(x.name)+'</strong><small>'+groups[x.cat]+(x.home?' · Home':'')+(x.label?' · Public as '+esc(x.label):' · Private')+'</small></div><button data-id='+x.id+'>Edit</button></article>').join('')+'</div>';$('#options').onclick=()=>prefs.showModal();$('#add').onclick=()=>openForm();v.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openForm(data[+b.dataset.id]))}}
+function filter(){let q=$('#query').value.trim().toLowerCase();$('.grid').innerHTML=groups.map((g,i)=>{let a=data.filter(x=>x.home&&x.cat===i&&(x.name+' '+x.desc).toLowerCase().includes(q));return a.length?'<section><h2>'+g+' <small>'+a.length+'</small></h2><div class=entries>'+a.map(x=>'<article><i>'+ esc(x.name.slice(0,2).toUpperCase())+'</i><div>'+esc(x.name)+'<small>'+x.desc+'</small></div>'+(x.id<6?'<b aria-label="Operational">●</b>':'')+'</article>').join('')+'</div></section>':''}).join('')||'<p>No matching services</p>'}
+$('#cat').innerHTML=groups.map(g=>'<option>'+g+'</option>').join('');
+function openForm(x){edit=x||{name:'',desc:'New entry',id:data.length,cat:1,home:true};$('#title').textContent=x?'Edit service':'Add service';$('#nm').value=edit.name;$('#cat').selectedIndex=edit.cat;$('#home').checked=edit.home;$('#pub').checked=!!edit.label;$('#alias').value=edit.label||'';sync();dialog.showModal()}
+function sync(){$('#label').hidden=$('#alias').disabled=!$('#pub').checked;$('#alias').required=$('#pub').checked}
+$('#pub').onchange=sync;$('#cancel').onclick=()=>dialog.close();
+$('form').onsubmit=e=>{e.preventDefault();data[edit.id]={...edit,name:$('#nm').value.trim(),cat:$('#cat').selectedIndex,home:$('#home').checked,label:$('#pub').checked?$('#alias').value.trim():''};dialog.close();show(2)};
+const scene='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 950" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#12274d"/><stop offset=".56" stop-color="#7766aa"/><stop offset=".72" stop-color="#eab3bf"/><stop offset="1" stop-color="#254365"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffefe0"/><stop offset="1" stop-color="#ffbbdd" stop-opacity="0"/></radialGradient></defs><path fill="url(#sky)" d="M0 0h1600v950H0z"/><circle fill="url(#glow)" cx="1240" cy="292" r="290"/><circle fill="#fff5ec" cx="1240" cy="292" r="102"/>'+Array.from({length:104},(_,n)=>'<circle cx="'+n*379%1600+'" cy="'+(n*n*17)%490+'" r="'+(n%3*.55+.6)+'" fill="white" opacity=".65"/>').join('')+'<path fill="#655891" d="M0 400L342 610 550 505 694 588 899 510 1040 550 1394 398 1600 455V680H0Z"/><path fill="#334774" d="M0 421L262 555 407 532 815 680H0ZM930 680L1190 575 1395 536 1600 355V680Z"/><path fill="#1e3657" d="M0 500L380 668 700 718 0 890ZM1600 493L1310 667 1130 700 1600 814Z"/><path fill="#102640" d="M0 680L340 812 920 950H0ZM1600 718L1030 950H1600Z"/></svg>';
+const defaults={wall:'lake',bg:'#162441',tint:'#ead1ff',dim:'63',met:true,pve:true,town:'Colchester'};
+let photo='',weather=null,active=0;
+const prefs=$('#prefs'),fields=Object.keys(defaults);
+function apply(){
+ const wall=$('#wall').value;
+ $('#scene').style.backgroundImage=wall==='lake'?'url("data:image/svg+xml,'+encodeURIComponent(scene)+'")':wall==='file'&&photo?'url('+photo+')':'none';
+ document.body.style.backgroundColor=$('#bg').value;
+ document.body.style.setProperty('--accent',$('#tint').value);
+ document.body.style.setProperty('--shade',wall==='flat'?0:$('#dim').value/100);
+}
+function restore(){for(const k of fields)$('#'+k)[typeof defaults[k]==='boolean'?'checked':'value']=defaults[k];apply()}
+restore();prefs.oninput=e=>{if(['town','met'].includes(e.target.id))stopWeather();apply()};
+$('#defaults').onclick=()=>{stopWeather();restore();weather=null;$('#feedback').textContent='Defaults restored'};
+$('#done').onclick=()=>prefs.close();prefs.onclose=()=>{if(page===0)show(0)};
+$('#photo').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(!['image/jpeg','image/webp','image/png'].includes(f.type)||f.size>5242880){$('#feedback').textContent='Choose a supported image under 5 MB';return}
+ const src=URL.createObjectURL(f),im=new Image();im.src=src;
+ try{await im.decode();if(photo)URL.revokeObjectURL(photo);photo=src;$('#wall').value='file';apply();$('#feedback').textContent='Image applied'}catch{URL.revokeObjectURL(src);$('#feedback').textContent='Cannot read image'}
+};
+function metrics(){
+ const sample={cpu:34,ram:62,disk:47};
+ const paint=x=>{$('#meters').innerHTML=['cpu','ram','disk'].map((k,i)=>'<label>'+['CPU','RAM','Root disk'][i]+' '+x[k]+'%<meter max=100 value='+x[k]+'></meter></label>').join('')};
+ paint(sample)
+}
+function drawWeather(){
+ const town=$('#town').value.trim(),r=weather?.town===town?weather:null;
+ $('#reading').innerHTML='<svg width="32" height="27" viewBox="0 0 36 28" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 24a7 7 0 1 1 0-14 10 10 0 0 1 19 3 5.5 5.5 0 0 1 0 11Z"/></svg>'+(r?esc(r.line):town?'Loading weather…':'Weather')+'<small>'+esc(r?r.caption:(town||'Choose a city'))+'</small>'
+}
+let timer=null,busy=false,locationCache=null,epoch=0;
+function stopWeather(){clearInterval(timer);timer=null;epoch++;busy=false}
+async function updateWeather(){
+ if(!$('#met').checked||timer===null||busy)return;
+ const token=epoch;busy=true;
+ const town=$('#town').value.trim();if(!town){busy=false;return}
+ const get=async url=>{const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)});if(!res.ok)throw Error();return res.json()};
+ try{const loc=locationCache?.town===town?locationCache.loc:(await get('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(town))).results?.[0];
+ if(!loc)throw Error();if(token!==epoch)return;locationCache={town,loc};
+ const c=(await get('https://api.open-meteo.com/v1/forecast?latitude='+Number(loc.latitude)+'&longitude='+Number(loc.longitude)+'&current=temperature_2m,weather_code&timezone=auto')).current;
+ if(token!==epoch)return;if(!Number.isFinite(c.temperature_2m))throw Error();
+ const n=c.weather_code,desc=n===0?'Clear':n<=3?'Cloudy':n<=48?'Fog':n<=67?'Rain':n<=77?'Snow':n<=82?'Showers':n<=86?'Snow showers':'Thunderstorms';
+ weather={town,good:true,line:c.temperature_2m+'°C · '+desc,caption:loc.name+', '+loc.country_code+' · '+c.time.replace('T',' ')}
+ }catch{if(token!==epoch)return;weather=weather?.town===town&&weather.good?{...weather,caption:weather.caption.replace(' · Stale','')+' · Stale'}:{town,line:'Weather unavailable',caption:town+' · Retrying in 5 min'}}
+ busy=false;if($('#reading'))drawWeather()
+}
+function widgets(){
+ const w=$('#widgets'),m=$('#met').checked,p=$('#pve').checked;
+ w.innerHTML='<div id=find><input type=search autocomplete=off id=query aria-label="Filter services or press Enter to search Google" placeholder="Search Google or filter services…"><kbd>↵</kbd></div>'+(m?'<aside><div id=reading aria-live=polite></div><small><a target=_blank rel="noreferrer" href="https://open-meteo.com/">Open-Meteo</a> · GeoNames</small></aside>':'')+(p?'<section><strong>Proxmox cluster</strong> <small style="display:inline">3 nodes · Sample</small><div id=meters></div></section>':'');
+ if(m){drawWeather();if(timer===null&&$('#town').value.trim()){timer=setInterval(updateWeather,300000);updateWeather()}}
+ if(p)metrics()
+}
+show(0)
+</script></html>

@@ -1,0 +1,46 @@
+import {useState} from 'react'
+import {mount,useFeed,useTheme,type Theme} from './shared'
+type Link={name:string,description:string,url:string}
+type Group={name:string,links:Link[]}
+type DirectoryData={Groups:Group[],Theme?:Theme,Widgets?:{Weather:boolean,City:string,Compact:boolean,Proxmox:boolean},
+ Weather?:{Place:string,Celsius:number,Code:number,Stale:boolean},Cluster?:{Nodes:number,CPU:number,RAM:number,RootDisk:number}}
+function decode(raw:unknown){
+  const x=Array.isArray(raw)?raw:(raw as DirectoryData)?.Groups
+  if(!Array.isArray(x))throw Error()
+  for(const g of x as Group[]){
+    if(typeof g?.name!=='string'||!Array.isArray(g.links))throw Error()
+    for(const l of g.links){
+      if(typeof l?.name!=='string'||typeof l.description!=='string'||typeof l.url!=='string')throw Error()
+      const url=new URL(l.url)
+      if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error()
+    }
+  }
+  return (Array.isArray(raw)?{Groups:x}:raw) as DirectoryData
+}
+function Directory(){
+  const {data,failed}=useFeed('/api/directory',decode,60000)
+  const [query,search]=useState('')
+  useTheme(data?.Theme,'#162441','#ead1ff',true)
+  const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
+  const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
+    [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  )})).filter(g=>g.links.length)
+  return <main className={w?.Compact?'directory compact':'directory'}>
+    <header><strong>Tianshi</strong><small>Home</small></header>
+    <div className="toolbar"><input type="search" autoComplete="off" placeholder="Search Google or filter services…"
+      aria-label="Filter services or press Enter to search Google" value={query} onChange={e=>search(e.target.value)}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim())
+        window.open('https://www.google.com/search?q='+encodeURIComponent(query.trim()),'_blank','noopener,noreferrer')}}/>
+    {w?.Weather&&<section><strong>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
+      <small>{weather?.Stale?'Last known · ':''}<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · GeoNames</small></section>}
+    {w?.Proxmox&&<section><strong>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
+      <div className="metrics">{(['CPU','RAM','RootDisk'] as const).map(k=><label key={k}>{k==='RootDisk'?'Root disk':k} {cluster[k]}%<meter max={100} value={cluster[k]}/></label>)}</div></>:<small>Readings unavailable</small>}</section>}
+    </div>
+    {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
+    <div className="grid">{groups?.map((g,i)=><section key={i}>
+      <h2>{g.name} · {g.links.length}</h2><div className="entries">{g.links.map((l,j)=>
+      <a key={j} href={l.url} rel="noreferrer" target="_blank">{l.name}<small>{l.description}</small></a>)}</div>
+    </section>)}</div>
+  </main>
+}
+mount(<Directory/>)

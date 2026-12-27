@@ -1,0 +1,169 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var bin = flag.String("pgbin", "", "directory containing PostgreSQL binaries for isolated integration tests")
+
+func fixture() Config {
+	end := time.Now().UTC().Truncate(time.Second).Add(time.Hour)
+	return Config{HomeGroups: []Group{{ID: "infra", Name: "Infrastructure"}}, StatusGroups: []Group{{ID: "core", Name: "Core"}},
+		Services: []Service{{ID: "test", Name: "Private host", HomeGroup: "infra", URL: "https://example.invalid", ShowHome: true, PublicLabel: "Example", Published: true, StatusGroup: "core"}},
+		Home:     Theme{Accent: "#112233", WallpaperID: "lake"}, Management: Theme{Background: "#446688"}, Status: Theme{Dimming: 75},
+		Widgets: Widgets{City: "Example", Weather: true, Proxmox: true},
+		Events:  []Event{{ID: "a", Kind: "maintenance", Title: "Test", Message: "Scheduled", ServiceID: "test", Start: end.Add(-time.Hour), End: &end}}}
+}
+func TestValidate(t *testing.T) {
+	c := fixture()
+	if c.Validate() != nil {
+		t.Fatal("valid sample")
+	}
+	for _, bad := range []func(*Config){
+		func(c *Config) { c.Services[0].PublicLabel = "" },
+		func(c *Config) { c.Services[0].URL = "https://name:secret@example.invalid" },
+		func(c *Config) { c.Services[0].URL = "javascript:alert(0)" },
+		func(c *Config) { c.Services[0].HomeGroup = "missing" },
+		func(c *Config) { c.HomeGroups = append(c.HomeGroups, c.HomeGroups[0]) },
+		func(c *Config) { c.Events[0].End = nil },
+		func(c *Config) { c.Home.Background = "url(test)" },
+	} {
+		c := fixture()
+		bad(&c)
+		if c.Validate() == nil {
+			t.Error("invalid sample")
+		}
+	}
+	if _, err := Open(context.Background(), "localhost", "test", "test"); !errors.Is(err, ErrInvalid) {
+		t.Error("accepted network host")
+	}
+}
+func TestPostgres(t *testing.T) {
+	if *bin == "" {
+		t.Skip("use -args -pgbin /path/to/bin")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	u, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp("", "tianshi-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	// Some portable builds omit shared library aliases. Keep any links in
+	// the disposable test directory, never in the installation.
+	lib := filepath.Join(filepath.Dir(*bin), "lib")
+	for _, file := range []string{"libpq.so.5.17", "libicudata.so.60.2", "libicui18n.so.60.2", "libicuuc.so.60.2"} {
+		src := filepath.Join(lib, file)
+		if _, e := os.Stat(src); e == nil {
+			if e = os.Symlink(src, filepath.Join(dir, file[:len(file)-len(filepath.Ext(file))])); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
+	run := func(name string, args ...string) {
+		cmd := exec.Command(filepath.Join(*bin, name), args...)
+		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+dir+":"+lib)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	db := filepath.Join(dir, "db")
+	run("initdb", "-D", db, "--auth-local=peer", "--auth-host=reject", "--no-locale", "-E", "UTF8")
+	run("pg_ctl", "-D", db, "-l", filepath.Join(dir, "pg.log"), "-o", "-c listen_addresses= -k "+dir, "-w", "start")
+	defer run("pg_ctl", "-D", db, "-m", "fast", "-w", "stop")
+	open := func() *Store {
+		s, e := Open(ctx, dir, u.Username, "postgres")
+		if e != nil {
+			t.Fatal(e)
+		}
+		return s
+	}
+	s := open()
+	defer func() { s.Close() }()
+	for range 2 {
+		if e := s.Migrate(ctx); e != nil {
+			t.Fatal(e)
+		}
+	}
+	var tcp string
+	if e := s.pool.QueryRow(ctx, "show listen_addresses").Scan(&tcp); e != nil || tcp != "" {
+		t.Fatal("TCP enabled", e)
+	}
+	c := fixture()
+	if err = s.Save(ctx, c, 0, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s = open()
+	got, rev, e := s.Load(ctx)
+	if e != nil || rev != 1 || got.Home != c.Home || got.Widgets != c.Widgets || got.Services[0] != c.Services[0] || !got.Events[0].End.Equal(*c.Events[0].End) {
+		t.Fatal("persistence", e)
+	}
+	result := make(chan error, 2)
+	for range 2 {
+		go func() { result <- s.Save(ctx, c, 1, "owner") }()
+	}
+	a, b := <-result, <-result
+	if !(a == nil && errors.Is(b, ErrConflict) || b == nil && errors.Is(a, ErrConflict)) {
+		t.Fatal(a, b)
+	}
+	if _, err = s.pool.Exec(ctx, "ALTER TABLE tianshi.audit ADD CONSTRAINT stop_test CHECK(revision<3)"); err != nil {
+		t.Fatal(err)
+	}
+	if s.Save(ctx, c, 2, "owner") == nil {
+		t.Fatal("save should fail")
+	}
+	_, rev, err = s.Load(ctx)
+	if err != nil || rev != 2 {
+		t.Fatal("failed rollback", rev, err)
+	}
+	var count int
+	if err = s.pool.QueryRow(ctx, "SELECT count(*) FROM tianshi.audit WHERE actor='owner'").Scan(&count); err != nil || count != 2 {
+		t.Fatal(count, err)
+	}
+
+	if _, err = s.pool.Exec(ctx, "ALTER TABLE tianshi.audit DROP CONSTRAINT stop_test"); err != nil {
+		t.Fatal(err)
+	}
+	send := func(body string, status int) {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/api/manage/config", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		s.Editor(w, r, "verified-subject")
+		if w.Code != status {
+			t.Fatalf("expected %d got %d: %s", status, w.Code, w.Body.String())
+		}
+	}
+	send(`{"Revision":2,"Kind":"home-group","ID":"g2","Value":{"ID":"g2","Name":"Storage"},"Actor":"forged"}`, 400)
+	send(`{"Revision":2,"Kind":"home-group","ID":"g2","Value":{"ID":"g2","Name":"Storage"}}`, 200)
+	send(`{"Revision":2,"Kind":"home-group","ID":"g2","Value":{"ID":"g2","Name":"Old"}}`, 409)
+	send(`{"Revision":3,"Kind":"service","ID":"s2","Value":{"ID":"s2","Name":"Sample","HomeGroup":"g2","URL":"javascript:1"}}`, 422)
+	send(`{"Revision":3,"Kind":"service","ID":"s2","Value":{"ID":"s2","Name":"Sample","HomeGroup":"g2","ShowHome":true,"URL":"https://storage.invalid"}}`, 200)
+	send(`{"Revision":4,"Kind":"theme","ID":"Status","Value":{"Accent":"#123456"}}`, 200)
+	send(`{"Revision":5,"Kind":"widgets","ID":"Home","Value":{"Compact":true}}`, 200)
+	send(`{"Revision":6,"Kind":"event","ID":"evt","Value":{"ID":"evt","Kind":"incident","Title":"Outage","Message":"Investigating","Start":"2026-12-27T09:00:00Z"}}`, 200)
+	s.Close()
+	s = open()
+	got, rev, e = s.Load(ctx)
+	if e != nil || rev != 7 || len(directory(got)) != 2 || got.Status.Accent != "#123456" || !got.Widgets.Compact || len(got.Events) != 2 || got.Services[1].Published {
+		t.Fatal("editor persistence", e)
+	}
+	if err = s.pool.QueryRow(ctx, "SELECT count(*) FROM tianshi.audit WHERE actor='verified-subject'").Scan(&count); err != nil || count != 5 {
+		t.Fatal("invalid editor audit")
+	}
+}

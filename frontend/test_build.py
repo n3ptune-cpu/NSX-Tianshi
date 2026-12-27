@@ -1,0 +1,80 @@
+"""Offline browser checks. Run after npm run build."""
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).parent / "dist"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    for width in (360, 1280, 1920):
+        for app in ("status", "home", "management"):
+            p = browser.new_page(viewport={"width":width,"height":850})
+            p.set_default_timeout(3000)
+            errors = []
+            p.on("pageerror", lambda e: errors.append(str(e)))
+            calls = []
+            endpoint = {"home":"/api/directory", "management":"/api/manage/config",
+                        "status":"/status.json"}[app]
+            def handle(route):
+                url = urlparse(route.request.url)
+                calls.append(url.path)
+                if url.hostname != "preview.invalid":
+                    errors.append("external request")
+                    return route.abort()
+                if url.path in ("/", "/app.js", "/app.css"):
+                    return route.fulfill(path=root / app / (url.path[1:] or "index.html"))
+                if url.path != endpoint:
+                    errors.append(url.path)
+                    return route.abort()
+                route.fulfill(status=code, json=payload, headers={"X-CSRF-Token":"fixture"})
+            p.route("**/*", handle)
+            def visit(body, expected, status=200):
+                global payload, code
+                payload, code = body, status
+                p.goto("https://preview.invalid/")
+                p.get_by_text(expected, exact=True).first.wait_for()
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            if app == "status":
+                for seconds, expected in [(0,"Operational"),(180,"Unknown"),(-60,"Unknown")]:
+                    stamp = datetime.now(timezone.utc)-timedelta(seconds=seconds)
+                    visit({"generated_at":stamp.isoformat(),"services":[{"name":"<b>Test</b>","state":"up"}]},expected)
+                    assert "<b>Test</b>" in p.inner_text("article")
+                now=datetime.now(timezone.utc)
+                visit({"generated_at":(now-timedelta(seconds=1)).isoformat(),"theme":{"Background":"#123456","WallpaperID":"flat"},
+                       "services":[{"name":"Cloud","group":"Files","state":"up"}],
+                       "events":[{"kind":"incident","title":"Sync delays","message":"Checking <b>storage</b>","scope":"Cloud",
+                                  "start":(now-timedelta(hours=1)).isoformat()},
+                                 {"kind":"maintenance","title":"Upgrade","message":"Planned","start":(now+timedelta(days=1)).isoformat(),
+                                  "end":(now+timedelta(days=2)).isoformat()}]}, "Incident in progress")
+                p.get_by_text("Checking <b>storage</b>").wait_for()
+                assert "Scheduled" in p.inner_text("main")
+                p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(18, 52, 86)'")
+                visit({}, "Status unavailable")
+                assert not any(path.startswith("/api") for path in calls)
+            elif app == "home":
+                link = {"name":"North","url":"https://north.invalid","description":"Example"}
+                visit([{"name":"Hosts","links":[link]}], "Example")
+                visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True},
+                       "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
+                       "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")
+                assert p.locator("meter").count()==3
+                assert "Example City" in p.inner_text("main")
+                p.fill("input","missing")
+                p.get_by_text("No matching services").wait_for()
+                link["url"]="javascript:void(0)"
+                visit([{"name":"Hosts","links":[link]}],"Directory unavailable")
+                visit([], "Directory unavailable",403)
+            else:
+                visit({"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
+                                   for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
+                p.get_by_text("Next", exact=True).click()
+                p.get_by_text("11–20 of 150").wait_for()
+                p.fill("input","Service 149")
+                p.get_by_text("1–1 of 1").wait_for()
+                visit({}, "Sign in with Pocket ID",401)
+                assert not p.locator("article").count()
+            assert not errors, errors
+            print(width, app, "passed", flush=True)
+            p.close()
+    browser.close()

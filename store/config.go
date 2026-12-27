@@ -1,0 +1,107 @@
+// Package store holds operator configuration, never credentials or probe results.
+package store
+
+import (
+	"errors"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+type Group struct {
+	ID, Name string
+	Hidden   bool
+}
+type Service struct {
+	ID, Name, Description, URL, HomeGroup string
+	ShowHome                              bool
+	PublicLabel, StatusGroup              string
+	Published                             bool
+}
+type Theme struct {
+	Background, Accent, WallpaperID string
+	Dimming                         int
+}
+type Widgets struct {
+	City                      string
+	Weather, Proxmox, Compact bool
+}
+type Event struct {
+	ID, Kind, Title, Message, ServiceID string
+	Start                               time.Time
+	End                                 *time.Time
+}
+type Config struct {
+	HomeGroups, StatusGroups []Group
+	Services                 []Service
+	Home, Status, Management Theme
+	Widgets                  Widgets
+	Events                   []Event
+}
+
+var identifier = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
+var colour = regexp.MustCompile("^#[a-fA-F0-9]{6}$")
+var ErrInvalid = errors.New("invalid configuration")
+
+func text(s string, n int) bool {
+	return len(s) <= n && strings.TrimSpace(s) != "" && !strings.ContainsRune(s, 0)
+}
+func groups(list []Group) (map[string]bool, error) {
+	ids := map[string]bool{}
+	labels := map[string]bool{}
+	for _, g := range list {
+		name := strings.ToLower(strings.TrimSpace(g.Name))
+		if !identifier.MatchString(g.ID) || ids[g.ID] || labels[name] || !text(g.Name, 100) {
+			return nil, ErrInvalid
+		}
+		labels[name] = true
+		ids[g.ID] = true
+	}
+	return ids, nil
+}
+func (c Config) Validate() error {
+	home, e := groups(c.HomeGroups)
+	if e != nil {
+		return e
+	}
+	status, e := groups(c.StatusGroups)
+	if e != nil {
+		return e
+	}
+	for _, t := range []Theme{c.Home, c.Status, c.Management} {
+		if t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
+			return ErrInvalid
+		}
+	}
+	if len(c.Widgets.City) > 120 || c.Widgets.Weather && !text(c.Widgets.City, 120) {
+		return ErrInvalid
+	}
+	services := map[string]bool{}
+	public := map[string]bool{}
+	for _, s := range c.Services {
+		if !identifier.MatchString(s.ID) || services[s.ID] || !text(s.Name, 120) || len(s.Description) > 500 || !home[s.HomeGroup] {
+			return ErrInvalid
+		}
+		u, err := url.Parse(s.URL)
+		if err != nil || len(s.URL) > 2048 || u.Hostname() == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
+			return ErrInvalid
+		}
+		if s.StatusGroup != "" && !status[s.StatusGroup] {
+			return ErrInvalid
+		}
+		if s.Published && (!status[s.StatusGroup] || !text(s.PublicLabel, 120)) {
+			return ErrInvalid
+		}
+		services[s.ID] = true
+		public[s.ID] = s.Published
+	}
+	ids := map[string]bool{}
+	for _, ev := range c.Events {
+		if !identifier.MatchString(ev.ID) || ids[ev.ID] || !text(ev.Title, 180) || !text(ev.Message, 2000) || ev.Start.IsZero() || ev.Kind != "incident" && ev.Kind != "maintenance" || ev.Kind == "maintenance" && ev.End == nil || ev.End != nil && !ev.End.After(ev.Start) || ev.ServiceID != "" && !public[ev.ServiceID] {
+			return ErrInvalid
+		}
+		ids[ev.ID] = true
+	}
+	return nil
+}

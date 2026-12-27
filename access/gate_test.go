@@ -1,0 +1,137 @@
+package access
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"testing"
+	"time"
+)
+
+type fake struct{ state, nonce, verifier string }
+
+func (f *fake) start(_ context.Context, s, n, v string) (string, error) {
+	f.state = s
+	f.nonce = n
+	f.verifier = v
+	return "https://id.example/login", nil
+}
+func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, error) {
+	if f.nonce != n || f.verifier != v || n == "" || v == "" {
+		return "", time.Time{}, invalid
+	}
+	return code, time.Now().Add(time.Hour), nil
+}
+func TestPrivate(t *testing.T) {
+	c := Config{Origin: "https://private.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Subjects: []string{"owner"}, Proxies: []netip.Addr{netip.MustParseAddr("198.51.100.1")}}
+	f := new(fake)
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
+	g, err := newGate(c, Routes{ok, ok, ok, ok, func(w http.ResponseWriter, r *http.Request, subject string) {
+		if subject != "owner" {
+			t.Error("wrong actor")
+		}
+		w.WriteHeader(200)
+	}}, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(r *http.Request, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatalf("%s: got %d expected %d", r.URL.Path, w.Code, status)
+		}
+		return w
+	}
+	req := func(path string, cookie *http.Cookie) *http.Request {
+		r := httptest.NewRequest("GET", c.Origin+path, nil)
+		r.RemoteAddr = "192.0.2.25:3456"
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		return r
+	}
+	send(req("/", nil), 200)
+	send(req("/api/directory", nil), 200)
+	send(req("/manage/", nil), 303)
+	send(req("/manage/app.js", nil), 401)
+	send(req("/api/manage/services", nil), 401)
+	send(req("/socket.io/", nil), 404)
+	send(req("/manage/%2e%2e/app.js", nil), 404)
+	r := req("/", nil)
+	r.Host = "status.example"
+	send(r, 403)
+	r = req("/", nil)
+	r.RemoteAddr = "203.0.113.1:123"
+	r.Header.Set("X-Real-IP", "192.0.2.10")
+	r.Header.Set("X-Forwarded-For", "192.0.2.10")
+	send(r, 403)
+	r.RemoteAddr = "198.51.100.1:123"
+	send(r, 200)
+	r.Header.Add("X-Real-IP", "192.0.2.11")
+	send(r, 403)
+	r.Header.Del("X-Real-IP")
+	send(r, 403)
+	r = req("/", nil)
+	r.TLS = nil
+	send(r, 403)
+	start := func() *http.Cookie { return send(req("/auth/login", nil), 303).Result().Cookies()[0] }
+	cb := func(code string) *http.Request { return req("/auth/callback?state="+f.state+"&code="+code, nil) }
+	flow := start()
+	send(cb("owner"), 403)
+	send(req("/auth/callback?state=wrong&code=owner", flow), 403)
+	r = cb("other")
+	r.AddCookie(flow)
+	send(r, 403)
+	flow = start()
+	r = cb("owner")
+	r.AddCookie(flow)
+	w := send(r, 303)
+	send(r, 403)
+	var sid *http.Cookie
+	for _, k := range w.Result().Cookies() {
+		if k.Name == sessionCookie {
+			sid = k
+		}
+	}
+	if sid == nil || !sid.Secure || !sid.HttpOnly || sid.Domain != "" || sid.Path != "/" || sid.SameSite != http.SameSiteLaxMode {
+		t.Fatal("unsafe cookie")
+	}
+	send(req("/manage/", sid), 200)
+	send(req("/api/manage/config", nil), 401)
+	edit := req("/api/manage/config", sid)
+	token := send(edit, 200).Header().Get("X-CSRF-Token")
+	if token == "" {
+		t.Fatal("missing CSRF token")
+	}
+	edit.Method = "POST"
+	edit.Header.Set("Origin", c.Origin)
+	send(edit, 403)
+	edit.Header.Set("X-CSRF-Token", token)
+	edit.Header.Set("Origin", "https://other.invalid")
+	send(edit, 403)
+	edit.Header.Set("Origin", c.Origin)
+	send(edit, 415)
+	edit.Header.Set("Content-Type", "application/json")
+	send(edit, 200)
+	edit.Header.Set("X-CSRF-Token", "wrong")
+	send(edit, 403)
+	send(req("/api/manage/services", sid), 200)
+	r = req("/api/manage/services", sid)
+	r.RemoteAddr = "203.0.113.2:1"
+	send(r, 403)
+	r = req("/auth/logout", sid)
+	r.Method = "POST"
+	send(r, 403)
+	r.Header.Set("Origin", c.Origin)
+	send(r, 303)
+	send(req("/api/manage/services", sid), 401)
+	g.sessions[sid.Value] = session{"owner", time.Now().Add(-time.Minute)}
+	send(req("/api/manage/services", sid), 401)
+	c.Subjects = nil
+	if _, err := newGate(c, Routes{}, f); err == nil {
+		t.Fatal("missing subjects")
+	}
+}

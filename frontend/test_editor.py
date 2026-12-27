@@ -1,0 +1,66 @@
+"""Invoked only by the disposable loopback browser test."""
+import sys
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+origin = sys.argv[1]
+assert urlparse(origin).hostname == "127.0.0.1"
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    session = browser.new_context(ignore_https_errors=True)
+    session.set_default_timeout(3500)
+    p = session.new_page()
+    p.goto(origin+"/manage/")
+    def button(name):
+        p.get_by_role("button", name=name, exact=True).click()
+    def save():
+        button("Save changes")
+        p.get_by_text("Saved",exact=True).wait_for()
+    button("Home groups")
+    button("Add home group")
+    p.fill('[name="Name"]',"Storage")
+    save()
+    button("All services")
+    button("Add service")
+    p.fill('[name="Name"]',"Original")
+    p.fill('[name="URL"]',"https://example.invalid")
+    p.check('[name="ShowHome"]')
+    save()
+    p.reload()
+    p.get_by_text("Original",exact=True).wait_for()
+    second=session.new_page()
+    second.goto(origin+"/manage/")
+    second.get_by_text("Edit",exact=True).click()
+    button("Edit")
+    p.fill('[name="Name"]',"Edited")
+    save()
+    second.fill('[name="Name"]',"Conflicting")
+    second.get_by_text("Save changes",exact=True).click()
+    second.get_by_text("Another editor saved",exact=False).wait_for()
+    assert second.input_value('[name="Name"]')=="Conflicting"
+    button("Appearance")
+    p.locator("article").filter(has_text="Management").get_by_text("Edit").click()
+    p.select_option('[name="WallpaperID"]',"flat")
+    p.fill('[name="Background"]',"#345678")
+    save()
+    p.reload()
+    p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(52, 86, 120)'")
+    button("Appearance")
+    p.locator("article").filter(has_text="Home").get_by_text("Edit").click()
+    p.select_option('[name="WallpaperID"]',"flat")
+    p.fill('[name="Background"]',"#112233")
+    save()
+    button("Widgets")
+    button("Edit")
+    p.check('[name="Compact"]')
+    p.check('[name="Proxmox"]')
+    save()
+    with p.expect_response(lambda r:r.url.endswith("/auth/logout")) as logout:
+        button("Sign out")
+    assert logout.value.status==303, logout.value.status
+    p.wait_for_url(origin+"/")
+    p.locator('.directory a').filter(has_text='Edited').wait_for()
+    p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(17, 34, 51)'")
+    p.locator(".directory.compact").wait_for()
+    p.get_by_text("Readings unavailable").wait_for()
+    assert session.request.get(origin+"/api/manage/config").status==401
+    browser.close()

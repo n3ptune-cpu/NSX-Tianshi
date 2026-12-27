@@ -1,0 +1,95 @@
+package access
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"sync"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+)
+
+type pocket struct {
+	config   Config
+	client   *http.Client
+	mu       sync.Mutex
+	provider *oidc.Provider
+	oauth    *oauth2.Config
+}
+
+// New requires a dedicated confidential OIDC client and an explicit
+// issuer-scoped subject list. No discovery traffic until the first login.
+func New(c Config, routes Routes) (http.Handler, error) {
+	if !httpsOrigin(c.Issuer) || c.ClientID == "" || c.ClientSecret == "" {
+		return nil, invalid
+	}
+	client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	g, err := newGate(c, routes, &pocket{config: c, client: client})
+	if err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+func (p *pocket) discover(ctx context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.provider != nil {
+		return nil
+	}
+	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, p.client), p.config.Issuer)
+	if err != nil {
+		return err
+	}
+	var discovery struct {
+		Keys string `json:"jwks_uri"`
+	}
+	if provider.Claims(&discovery) != nil {
+		return invalid
+	}
+	endpoint := provider.Endpoint()
+	for _, raw := range []string{endpoint.AuthURL, endpoint.TokenURL, discovery.Keys} {
+		u, err := url.Parse(raw)
+		if err != nil || u.User != nil || u.Scheme+"://"+u.Host != p.config.Issuer || u.Fragment != "" {
+			return invalid
+		}
+	}
+	p.oauth = &oauth2.Config{ClientID: p.config.ClientID, ClientSecret: p.config.ClientSecret,
+		RedirectURL: p.config.Origin + "/auth/callback", Endpoint: endpoint, Scopes: []string{oidc.ScopeOpenID}}
+	p.provider = provider
+	return nil
+}
+func (p *pocket) start(ctx context.Context, state, nonce, verifier string) (string, error) {
+	if err := p.discover(ctx); err != nil {
+		return "", err
+	}
+	return p.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
+}
+func (p *pocket) finish(ctx context.Context, code, nonce, verifier string) (string, time.Time, error) {
+	if err := p.discover(ctx); err != nil {
+		return "", time.Time{}, err
+	}
+	ctx = oidc.ClientContext(ctx, p.client)
+	tok, err := p.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		return "", time.Time{}, errors.New("exchange failed")
+	}
+	raw, ok := tok.Extra("id_token").(string)
+	if !ok {
+		return "", time.Time{}, invalid
+	}
+	token, err := p.provider.Verifier(&oidc.Config{ClientID: p.config.ClientID}).Verify(ctx, raw)
+	if err != nil || token.Issuer != p.config.Issuer || token.Nonce != nonce || nonce == "" || len(token.Audience) != 1 || token.Subject == "" {
+		return "", time.Time{}, invalid
+	}
+	var claims struct {
+		Party string `json:"azp"`
+	}
+	if token.Claims(&claims) != nil || claims.Party != "" && claims.Party != p.config.ClientID {
+		return "", time.Time{}, invalid
+	}
+	return token.Subject, token.Expiry, nil
+}

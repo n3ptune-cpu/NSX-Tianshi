@@ -1,0 +1,29 @@
+# Tianshi frontend milestone 1
+
+The approved Tianshi-Groups.html prototype is a design reference only. Never serve it in production. It combines privileged and public screens. The React and TypeScript implementation uses separate entry points and plain CSS.
+
+## Reproduce
+
+From frontend/ run npm ci --ignore-scripts, then npm run build. Run python test_build.py in a Playwright environment with Chromium. From the repository root run go test ./... and the existing preview test. Keep package-lock.json. Do not commit node_modules or dist.
+
+## Contracts
+
+- dist/status consumes GET /status.json every 30 seconds. Supply PublicHandler with the status directory only and an immutable snapshot from Publish. No request should trigger probes. Choose a publisher interval comfortably below 120 seconds. Coordinate clocks and test late snapshots.
+- dist/home expects GET /api/directory returning an array of {name, links:[{name, description, url}]}. Only return entries approved for Home. Enforce source restrictions before serving HTML and data.
+- dist/management loads GET /api/manage/config, including X-CSRF-Token in the response headers. A save posts one typed change with the current revision and CSRF header. PrivateHandler connects both compiled private views to the gate and store. There is no public management route.
+
+## Editor checks
+
+With compiled assets present, run go test -race -v ./access -args -pgbin /path/to/postgresql/bin -browserpython /path/to/playwright/python from the repository root. This uses a disposable, socket-only PostgreSQL cluster, a loopback TLS server and a test-only identity. The separate OIDC test uses a local signing key. Run the store integration tests separately as documented in store/README.md.
+
+## Remaining work
+
+This is a sandbox implementation. No production service or real OIDC client is configured. The editor stores page preferences, widgets, group visibility, services and UTC events. Home and Management consume independent themes. Status reads only the generated feed. Appearance currently supports solid colours and the built-in lake wallpaper. Editing a theme replaces its wallpaper selection. Arbitrary image uploads are not implemented. Complete public-label review, monitor history, group reordering, deletion safeguards and image handling before release. Validate the real proxy paths and least-privilege grants independently.
+
+## Runtime wiring
+
+Use StartPrivate with a cancellable service context to run widget polling. The weather widget sends the configured city to Open-Meteo and selects its first result. Polling is shared, with a five-minute weather interval and a one-minute cluster interval. An absent operator-supplied ClusterSource gives an unavailable reading. Keep endpoint, CA and credential out of the web configuration. Tests use synthetic data.
+
+On the private side, RunPublisher writes status.json atomically every 30 seconds. Supply an immutable copy of results keyed by service ID. With nil results checks stay unknown. Use a dedicated, group-inheriting snapshot directory. Mount it read-only for the public process and use StatusFromFiles with the separate public build. Files use mode 0640. No shared access to the project root or PostgreSQL. Monitor publisher errors. Service startup, process supervision and mounts still need deployment wiring.
+
+Status group names, display names, global notices and notices for visible services are deliberately public. Treat event text as publishable content. Never type confidential information in those fields. The projection limits fields and cannot classify sensitive free text.
