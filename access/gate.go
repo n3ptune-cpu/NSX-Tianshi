@@ -242,7 +242,11 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "JSON required", 415)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+		limit := int64(32 << 10)
+		if r.Header.Get("X-Tianshi-Image") == "jpeg" {
+			limit = 540 << 10
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 	default:
 		http.Error(w, "Method not allowed", 405)
 		return

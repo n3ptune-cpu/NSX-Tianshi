@@ -26,7 +26,7 @@ export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
   return {data,failed}
 }
 
-export type Theme={Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number}
+export type Theme={Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number}
 export function useTheme(t:Theme|undefined,background:string,accent:string,lake=false){
   useEffect(()=>{
     const colour=(s:string|undefined,fallback:string)=>s&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
@@ -35,7 +35,12 @@ export function useTheme(t:Theme|undefined,background:string,accent:string,lake=
     const body=document.body
     body.dataset.theme='active'
     body.dataset.wall=image?'lake':'flat'
-    const light=!image&&[1,3,5].reduce((a,k,i)=>a+parseInt(bg.slice(k,k+2),16)*[.21,.72,.07][i],0)>148
+    const custom=t?.WallpaperID==='custom'&&t.Image&&t.Image.length<=524288&&/^[a-zA-Z0-9+/]+={0,2}$/.test(t.Image)
+    if(custom){
+      body.dataset.wall='custom'
+      body.style.setProperty('--photo','url("data:image/jpeg;base64,'+t?.Image+'")')
+    }else body.style.removeProperty('--photo')
+    const light=!custom&&!image&&[1,3,5].reduce((a,k,i)=>a+parseInt(bg.slice(k,k+2),16)*[.21,.72,.07][i],0)>148
     body.dataset.light=light?'yes':'no'
     body.style.setProperty('--bg',bg)
     body.style.setProperty('--ink',light?'#132340':'#f1f7ff')

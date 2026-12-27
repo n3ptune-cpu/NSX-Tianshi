@@ -1,6 +1,6 @@
 # Tianshi development handover
 
-**Resume with the monitoring collector review.** Work in an isolated development environment. The repository has library code and browser builds, but no complete production startup or migration procedure.
+**Resume on review/tianshi-integration.** This branch incorporates the earlier collector and documentation. Read [the review brief](CLAUDE_REVIEW.md), compare against main and run [sandbox verification](deploy/README.md) in a clean development checkout. The command, migration and unit templates have not been tested together. No deployment has taken place.
 
 ## Checkpoints
 
@@ -16,7 +16,7 @@ The earlier sandbox handover reports browser tests at three widths, a disposable
 
 1. Inspect the existing checkout before pulling. Record `git status --short --branch`, `git log -1 --oneline` and `git diff --stat`. Check staged and untracked work too. Preserve local changes privately. The original source was uploaded as a snapshot, so the VM may have different history.
 2. Compare the sandbox against the application checkpoint in a separate checkout. Reconcile missing source or tests individually. Exclude credentials, environment files, deployment data, logs and build output. Never overwrite the original working tree to resolve a mismatch.
-3. Run the [baseline checks](REVIEW.md) on main. Repeat on the collector branch in a separate worktree. Record commit IDs, tool versions, actual passes, skips and failures. Separate pre-existing failures from new regressions.
+3. Run the [baseline checks](REVIEW.md) on main. Repeat on this integration branch in a separate worktree. Record commit IDs, tool versions, actual passes, skips and failures. Separate pre-existing failures from new regressions.
 4. Review the collector and complete milestone 1 below before connecting any network checks. Keep release changes separate from development.
 
 ## Where the application lives
@@ -24,11 +24,11 @@ The earlier sandbox handover reports browser tests at three widths, a disposable
 | Area | Implemented in source | Still open |
 | --- | --- | --- |
 | Home | [Directory](frontend/home.tsx), search, groups, compact mode, page theme and [widgets](widgets.go) | Compare layout and interactions to the approved reference. Test unavailable and stale providers. |
-| Management | [Editor](frontend/management.tsx), [typed changes](store/editor.go), group visibility, services, UTC events, themes and widgets | Group ordering, membership workflow, safe deletion and publication review |
+| Management | [Editor](frontend/management.tsx), [typed changes](store/editor.go), group visibility, services, UTC events, themes and widgets | Test ordering, moves, empty-group deletion, JPEG handling and public confirmation |
 | Private access | [Gate and OIDC](access/README.md), source restrictions, approved accounts, session and CSRF checks | Real issuer and proxy verification, session restart behaviour in the deployed topology |
-| Storage | [PostgreSQL](store/README.md), revisioned configuration, transactional audit records | Restricted runtime grants, history schema, retention and restore rehearsal |
+| Storage | [PostgreSQL](store/README.md), revisioned configuration, transactional audit records | Verify v2 migration, history retention, runtime grants and restore rehearsal |
 | Public status | [Projection and atomic publisher](publish.go), [read-only handler](public.go), [reader](frontend/status.tsx), events and expiry | Reviewed public text, measured history, service startup and read-only mounts |
-| Monitoring and alerts | Collector branch only, with injected check functions | Actual probes, private results transport, persistence, alert delivery and supervision |
+| Monitoring and alerts | Pinned probes, private handoff, observation store, transactional outbox and webhook | End-to-end tests, grants, workload limits and live configuration |
 
 ## Design and trust boundaries
 
@@ -38,59 +38,35 @@ Target one unprivileged Debian guest with native systemd services. Reuse an exis
 
 - Home requires an approved source. Management additionally requires explicit issuer and subject approval through Pocket ID. Keep authentication in the application. No default administrator or fallback password.
 - PostgreSQL uses local Unix sockets and peer authentication only. Separate migration ownership from runtime permissions. Keep the monitor and public process away from the database.
-- The private publisher needs configuration and readings. Decide how it receives the minimum data before assigning service permissions. The current Go callback is in-process. Separate processes need a restricted local interface.
+- The private publisher needs configuration and readings. Decide how it receives the minimum data before assigning service permissions. The runtime uses a private measurements file. Review access controls and integrity before enabling it.
 - The public listener receives only the status build and read-only generated snapshot. No management routes, credentials, private assets or request-triggered checks.
 - Review proxy, guest firewall, same-bridge traffic, IPv4, IPv6 and tailnet permissions independently. Keep real topology, addresses and incident details private.
 
-## Remaining milestones
+## Remaining acceptance checks
 
-### 1. Validate the collector and connect approved checks
+### 1. Collector and publisher
 
-- [ ] Run formatting, unit and race checks on the collector branch. Exercise simultaneous readers, multiple services, duplicate starts, cancellation and restart. A callback that ignores cancellation can block shutdown.
-- [ ] Agree interval, timeout, failure threshold and retention limits. Current behaviour is immediate first check, degraded before the threshold, down at threshold and up on the next success. History is bounded in memory and disappears on restart.
-- [ ] Add an operator-controlled registry keyed by service ID. Editing a directory URL must never grant probe access. Define allowed destinations, protocols, ports, redirect handling and address validation. Exercise approved and rejected cases with local fixtures only.
-- [ ] Distinguish a failed service from a missing worker or invalid configuration. Verify the explicit Unknown outcome and size the concurrency limit under load.
-- [ ] Demonstrate the path from synthetic check through Collector.Readings, BuildFeed and StatusFromFiles to the browser. Confirm missing, late and future readings become unknown. Stop publishing and verify the whole feed expires after 120 seconds. Check that internal IDs and diagnostics stay private.
+- [ ] Run the concurrency suite repeatedly. Exercise deadline, cancellation, restart, duplicate-start and read-copy behaviour.
+- [ ] Verify approved HTTP and HTTPS endpoints with synthetic fixtures and independent egress restrictions. Check pinned addresses, certificates, redirect refusal, polling rates and rejection of unapproved destinations.
+- [ ] Test the handoff through Ingest, StatusFromFiles and the compiled browser. Stop the worker and publisher separately. Record the observed expiry times.
 
-#### Collector review checkpoint
+### 2. History and notifications
 
-The callback now returns Healthy, Failed or Unknown. Unknown clears consecutive failures. Shutdown and restart clear the displayed state while retaining history on the same collector instance. No shutdown sample is added. The default cap is eight concurrent callbacks. RunLimited accepts a positive override. One scheduling goroutine still exists per approved service. A callback must honour cancellation.
+- [ ] Rehearse fresh and v1 migrations, grants, duplicate observations, stale inputs, UTC rollover, retention and recovery from backup.
+- [ ] Check the opt-in chart and latency graph using known time series. Measure 30-day query cost under representative load.
+- [ ] Simulate a webhook receiver. Verify maintenance, failure thresholds, recovery, exhausted retries, duplicate delivery and restart with pending events.
 
-Added tests for startup, cancellation, capacity, restart, unknown results and BuildFeed privacy and freshness. These tests use synthetic functions only. No live probes or process startup are wired. The local diff check passed. The editing host lacks the Go toolchain, so formatting, compilation and race checks remain pending.
+### 3. Management and visual acceptance
 
-Next, check out the collector commit above in an isolated Go 1.27 sandbox. Run the following from the repository root before implementing a network adapter.
+- [ ] Exercise the group editor, simultaneous changes and safe deletion for both group types. Verify persisted order and membership after reload.
+- [ ] Verify public confirmation, text rendering and history visibility, including formerly hidden groups. Review existing public fields before importing any past configuration.
+- [ ] Test malformed and oversized JPEGs, metadata removal, replacement, old image removal and separate page themes. Check configuration and snapshot size.
+- [ ] Compare all three builds with the approved reference on mobile and desktop. Review keyboard focus, contrast and long strings. The history view uses a fixed 30-day window. Visual parity has not been signed off.
 
-```sh
-go fmt ./...
-git diff --check
-go test -race -count=10 -run '^TestCollector' .
-go test -race ./...
-```
+### 4. Operations
 
-Record failures and skipped integration tests separately. Follow [the sandbox checklist](REVIEW.md) from the documentation branch for the full suite.
-
-### 2. Store measurements and build the status history
-
-- [ ] Keep observations outside the revisioned configuration document. Design a migration, indexes, retention, deduplication and a restricted write path. Test restart, delayed samples, database outages and rollback.
-- [ ] Define how gaps, maintenance, degraded states and partial windows affect uptime. Test known sample sequences before displaying a percentage. Show insufficient data explicitly.
-- [ ] Replace simulated history bars with reviewed aggregates. Test hidden groups, unpublished services and stale data across all time ranges. Never publish raw diagnostics.
-
-### 3. Deliver notifications
-
-- [ ] Choose providers and recipients privately. Define outage and recovery transitions, maintenance suppression, deduplication, bounded retries and restart behaviour.
-- [ ] Test with a fake receiver. Verify one alert per transition, no duplicate storms after restart and no credentials in logs or payloads. Keep delivery failures independent of monitoring.
-
-### 4. Finish the editor and public content controls
-
-- [ ] Add move up/down and membership actions for both group types. Preserve stable IDs, ordering and visibility after reload. Reject stale revisions and audit each change.
-- [ ] Prevent deletion of populated or final required groups. Validate references on the server and test concurrent edits.
-- [ ] Review public labels, group names and event text. Require explicit approval and invalidate approval when reviewed content changes. Test direct API writes as well as the UI. Existing validation and a publication flag alone do not demonstrate this workflow.
-- [ ] Compare all three builds with the reference at mobile and desktop widths. Check keyboard navigation, loading, empty and unavailable states. Document remaining differences. Keep custom uploads disabled until file validation, storage isolation and deletion are designed.
-
-### 5. Prepare a controlled release
-
-- [ ] Add executable entry points, configuration validation, service supervision, restricted filesystem access and shutdown handling. Document startup dependencies and failure behaviour.
-- [ ] Complete the [release checks](REVIEW.md). Rehearse backup and restoration, test in parallel with the existing services and arrange independent review before cutover.
+- [ ] Verify role isolation, proxy client certificates, Pocket ID, service supervision, widget permissions, read-only mounts and all [release checks](REVIEW.md).
+- [ ] Arrange independent review, backup restoration and parallel testing before controlled migration. Keep infrastructure details private.
 
 ## End-of-session record
 

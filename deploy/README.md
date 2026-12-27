@@ -1,0 +1,66 @@
+# Sandbox runtime and review guide
+
+These are unverified templates. Do not copy them onto a live host. The test suite uses a disposable database and synthetic identities. It never needs a real registry, webhook, token or issuer.
+
+## First verification
+
+From an isolated checkout of `review/tianshi-integration`, run `bash deploy/check-sandbox.sh` as a non-root user. Set PGBIN to the PostgreSQL 17 binary directory and PYTHON to the Playwright interpreter if necessary. The script installs locked frontend dependencies inside this checkout, builds all three frontends, compiles the command, runs vet, race and browser suites, and requires explicit passes from the database and editor tests. It lists Go formatting differences without rewriting the checkout. See [REVIEW.md](../REVIEW.md) for individual commands.
+
+Check the complete Git diff before changing the sandbox. Never assume a previous checkout was fully pushed. The script does not install units, configure services or perform a production migration.
+
+## Service layout
+
+Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The template expects the binary at /usr/local/bin/tianshi. Use a separate unprivileged user and group named tianshi-ROLE per instance. The template and each instance's role.conf belong together. Dropping the instance directories loses restrictions. Verify effective properties in the sandbox before trialling any network access.
+
+| Instance | Inputs | Outputs |
+| --- | --- | --- |
+| migrate | Owner role over local PostgreSQL socket | Schema v2, one shot |
+| core | Restricted application role, Home and Management assets, proxy credentials, Pocket ID | Private HTTPS, revisioned edits, widget cache |
+| monitor | Operator-approved targets only | Private measurements.json, no database |
+| publisher | Measurements and restricted database role | History, alert queue and sanitised status.json |
+| notify | Outbox-only role and one approved HTTPS webhook | Delivery and retry state |
+| status | Read-only status assets and feed | Loopback HTTP for a local TLS proxy, no database |
+
+Stage each frontend/dist subdirectory under /usr/share/tianshi with its original name. Restrict each reader to its own assets. Pre-create distinct directories with setgid permissions 2750. Use monitor as owner of /var/lib/tianshi/measurements with publisher as reader group. Use publisher as owner of /var/lib/tianshi/feed with status as reader group. Files are replaced atomically with mode 0640. Restrict parent traversal. Do not share either directory with a web document root. Use read-only mounts for consumers. Validate all modes and mount restrictions from each service account.
+
+## Private settings
+
+Each instance reads only its own root-managed /etc/tianshi/ROLE.json via systemd LoadCredential. Never place real values in Git. These field names match cmd/tianshi/main.go. All database consumers need Socket (absolute Unix socket directory), Database and Role. Configure peer mappings and disable PostgreSQL TCP. Disable any service that lacks its approvals.
+
+- **core** needs Listen (literal IP and port), Access with Origin, Issuer, ClientID, ClientSecret, Subjects, Allowed and Proxies as described in [private access](../access/README.md). Provide a dedicated proxy client CA in proxy-ca.pem and the core server certificate and private key in core.pem and core.key. NGINX must present a client certificate, verify the upstream, preserve Host and replace X-Real-IP. The new core command requires TLS 1.3 and a client certificate. Test compatibility before changing existing routes. Optional Cluster fields are Origin, Credential and ExpectedNodes. Use the system trust store. Never send live credentials during tests.
+- **status** needs Listen on loopback. A remote proxy needs a separately reviewed transport or a local ingress proxy. Never expose the private origin through the public host.
+- **monitor** needs Threshold, Parallelism (1–32) and Targets. Each entry has ID, URL and Address. ID is the stable service ID. Address is a literal pinned IP and port. The port must match the URL. No redirects, user credentials or query strings. HTTP and HTTPS GET checks accept only 2xx. Use HTTPS wherever possible. Select explicit low-impact health endpoints. Do not generate this list from dashboard URLs. The registry protects against editing the dashboard to redirect checks. It cannot replace independent egress filtering or approval of each IP, port and path.
+- **notify** needs Webhook (HTTPS), Endpoint (literal IP and port) and Token. Only send to a trusted receiver approved for internal service IDs. The payload contains service, checked and down. Deduplicate by service and checked. Protect the Bearer token and suppress request logging. No provider is configured by default.
+
+Synthetic registry format for review only. The reserved address is illustrative and should not be contacted.
+
+```json
+{"Threshold":3,"Parallelism":2,"Targets":[{"ID":"sample","URL":"https://health.invalid/ready","Address":"192.0.2.1:443"}]}
+```
+
+## PostgreSQL review
+
+Run migration once under the schema owner against a disposable database first. Check empty, v1, repeated v2 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
+
+```sql
+GRANT USAGE ON SCHEMA tianshi TO tianshi_publisher, tianshi_notify;
+GRANT SELECT ON tianshi.config TO tianshi_publisher;
+GRANT SELECT, INSERT, DELETE ON tianshi.observations TO tianshi_publisher;
+GRANT SELECT, INSERT, UPDATE ON tianshi.alert_state TO tianshi_publisher;
+GRANT INSERT ON tianshi.outbox TO tianshi_publisher;
+GRANT SELECT, DELETE, UPDATE (attempts, retry_at) ON tianshi.outbox TO tianshi_notify;
+```
+
+The publisher can currently read the whole configuration document, including private URLs. Review a narrower projection before production. Neither monitor nor status should be mapped to any role. Verify that notify cannot read configuration, history or audit data. Run only one publisher and one notifier. Keep production credentials and test credentials separate.
+
+## Behaviour and failure checks
+
+1. The monitor schedules every 30 seconds with a five-second timeout. At most five targets per parallel slot are accepted to leave scheduling headroom. It exports the last eight samples per service every five seconds. A new monitor clears the handoff. Graceful shutdown removes the file. A crash leaves the last file until freshness expiry.
+2. The publisher reads every 30 seconds. Missing or invalid input yields unknown live states. A sample expires after 90 seconds. An unavailable database stops fresh publication. The browser expires the whole snapshot at 120 seconds. Exercise all three failures separately.
+3. PostgreSQL deduplicates by service and timestamp. History retains approximately 31 days. The report shows 30 UTC days. A daily percentage is the floored successful fraction of observed checks. Degraded and down count against it. Unknown and missing periods have no weight. Maintenance remains visible. Latency includes failed attempts. This metric cannot establish time-based availability. Test UTC boundaries, incomplete days, delayed checks, retention cost and report query time at expected load.
+4. Alerts use the latest confirmed up or down state. Unknown and degraded do not transition it. Maintenance suppresses transitions until the next eligible observation. An outage persisting after maintenance can then alert. The notifier claims one event at a time, retries with exponential delay and leaves exhausted rows for review after five attempts. A crash after delivery can cause duplicates. Review dead-letter retention, retry ordering and provider-specific payloads.
+5. The handoff can lose observations during a long publisher outage. Test restart, delayed handoffs, duplicate records and queue recovery. Reconcile recovered observations against the original sample timestamps. Never infer successful service from missing data.
+
+## Rollback rehearsal
+
+Preserve the previous package, configuration, isolated database backup and routing state privately. Verify a restore in a fresh guest before rollout. Stop delivery and ingestion during rollback. Restore routing to the previously verified service. Reconcile queued alerts and configuration writes before restoring data. There is no automated downgrade. A v1 binary can silently drop new fields when saving configuration, so avoid running mixed versions. Finish the [release checklist](../REVIEW.md) and obtain independent review before any migration.

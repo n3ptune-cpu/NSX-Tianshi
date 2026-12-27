@@ -14,6 +14,10 @@ body[data-light=yes] :is(.up,.down,.degraded,h2){color:color-mix(in srgb,current
 body[data-light=yes] :is(header,article,.entries a){border-color:#121c3b4a}
 .report details{border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
 .report summary{cursor:pointer}.report p{white-space:pre-wrap}
+body[data-wall=custom]{background-image:linear-gradient(rgb(6 13 30 / var(--dim)),rgb(6 13 30 / var(--dim))),var(--photo);background-size:cover;background-position:center;background-attachment:fixed}
+.trend{flex:1 0 100%;min-width:0}.bars{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;margin:6px 0}
+.bars i{height:24px;border-radius:3px;background:#a5b1ca55}.bars .good{background:#62d5b3}.bars .mixed{background:#faca83}.bars .bad{background:#fb828d}
+.latency meter{flex:1;min-width:40px}.trend summary{cursor:pointer;font-size:13px}
 body:has(.directory){min-height:100dvh}
 .toolbar{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0}
 .toolbar input[type=search]{flex:2 1 270px;min-width:0;margin:0}
@@ -32,3 +36,5 @@ aside{padding:18px 12px;border-right:1px solid var(--line);overflow:auto}body[da
 .editor textarea{background:#101b35;color:inherit;padding:12px;min-height:100px;font:inherit}
 .work{min-width:0}.work input[type=search]{flex:1;min-width:90px}aside button{overflow-wrap:anywhere}
 button:disabled{opacity:.6;cursor:default}
+
+.groupTools{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.groupTools details{flex-basis:100%}.groupTools summary{cursor:pointer;color:var(--accent)}

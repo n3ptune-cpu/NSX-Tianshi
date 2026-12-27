@@ -18,8 +18,8 @@ Open the runtime pool under the restricted role. Wire http.HandlerFunc(db.Direct
 
 ## Data model
 
-A revisioned JSONB document keeps ordered groups, services, display preferences and event definitions together. This first version is for small installations, with a 4 MiB limit. It does not store observation history, image bytes, secrets or session tokens. Wallpaper IDs reference assets to be implemented separately.
+A revisioned JSONB document keeps ordered groups, services, display preferences and event definitions together. This first version is for small installations, with a 4 MiB limit. Themes can include a bounded, server-reencoded JPEG. Observations, alert state and pending deliveries live in separate schema v2 tables. No monitor credentials or session tokens belong in the configuration. See [the runtime guide](../deploy/README.md) for role grants and retention.
 
 Save compares the expected revision and inserts an audit row in the same transaction. The caller must take actor from the verified session. The audit row records revision, actor, timestamp and action only. It is not a full diff or an off-host audit log. Back up the database independently.
 
-PrivateHandler wires the store into the IP and session gate. Only POST /api/manage/config accepts changes. Each change includes a revision, kind, ID and typed value. The gate supplies the actor. A 409 requires a fresh read before retrying. Public-label approval, least-privilege testing and backup restoration are still needed before deployment. No credentials or monitoring targets belong in this document.
+PrivateHandler wires the store into the IP and session gate. Only POST /api/manage/config accepts changes. Each change includes a revision, kind, ID and typed value. The gate supplies the actor. A 409 requires a fresh read before retrying. Public changes require an explicit Approved flag. Review previously published text before import. Least-privilege testing and backup restoration are still needed before deployment. No credentials or monitoring targets belong in this document.

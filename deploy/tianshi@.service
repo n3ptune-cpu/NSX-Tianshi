@@ -1,0 +1,24 @@
+[Unit]
+Description=Tianshi %i (sandbox)
+After=network.target postgresql.service
+
+[Service]
+Type=exec
+User=tianshi-%i
+Group=tianshi-%i
+LoadCredential=settings:/etc/tianshi/%i.json
+ExecStart=/usr/local/bin/tianshi %i
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0027

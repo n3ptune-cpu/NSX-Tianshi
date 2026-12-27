@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {mount,useFeed,useTheme,type Theme} from './shared'
 const labels={up:'Operational',down:'Outage',degraded:'Degraded',unknown:'Unknown'}
 type State=keyof typeof labels
-type Entry={name:string,state:State,group?:string}
+type Entry={history?:{days:number[],ms:number,latency?:number[]},name:string,state:State,group?:string}
 type Notice={kind:'maintenance'|'incident',start:string,end?:string,title:string,message:string,scope?:string}
 type Feed={events?:Notice[],theme?:Theme,generated_at:string,services:Entry[]}
 function decode(x:unknown){
@@ -14,6 +14,12 @@ function decode(x:unknown){
     !e||!['maintenance','incident'].includes(e.kind)||typeof e.title!=='string'||typeof e.message!=='string'||
     (e.scope!==undefined&&typeof e.scope!=='string')||!Number.isFinite(Date.parse(e.start))||
     (e.end!==undefined&&!(Date.parse(e.end)>Date.parse(e.start)))||(e.kind==='maintenance'&&!e.end))))throw Error()
+  for(const s of feed.services){
+    const h=s.history
+    if(h!==undefined&&(!h||!Array.isArray(h.days)||h.days.length!==30||
+      (h.latency!==undefined&&(!Array.isArray(h.latency)||h.latency.length!==30||h.latency.some(v=>!Number.isInteger(v)||v< -1||v>60000)))||
+      h.days.some(p=>!Number.isInteger(p)||p< -1||p>100)||!Number.isInteger(h.ms)||h.ms<0||h.ms>60000))throw Error()
+  }
   return feed
 }
 function Status(){
@@ -48,7 +54,22 @@ function Status(){
     {data&&<small>Last snapshot · {new Date(data.generated_at).toUTCString()}</small>}
     {Array.from(groups,([group,items])=><section key={group}><h2>{group}</h2>
       {items.map((s,i)=>{const state=stale?'unknown':s.state
-        return <article key={i}><strong>{s.name}</strong><span className={state}>{labels[state]}</span></article>})}
+        return <article key={i}><strong>{s.name}</strong><span className={state}>{labels[state]}</span>
+        {!stale&&s.history&&<div className="trend">
+          <div className="bars" aria-hidden="true">{s.history.days.map((p,j)=>{
+            const day=new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)
+            return <i key={j} title={day+' · '+(p<0?'No checks':p+'% successful')} className={p<0?'gap':p===100?'good':p===0?'bad':'mixed'}/>
+          })}</div>
+          <small>30 days · UTC · {s.history.days[29]<0?'No checks today':s.history.days[29]+'% successful today · '+s.history.ms+' ms average'}</small>
+          {s.history.latency&&<details><summary>Daily response time</summary>
+          <div className="latency">{s.history.latency.map((ms,j)=>
+            <div className="row" key={j}><small>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)}</small>
+            {ms>=0?<><meter aria-label="Average response time in milliseconds" min={0} max={Math.max(1,...s.history!.latency!)} value={ms}/><small>{ms} ms</small></>:<small>No samples</small>}</div>)}</div>
+          </details>}
+          <details><summary>Daily check results</summary>
+          {s.history.days.map((p,j)=><small key={j}>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)} · {p<0?'No checks':p+'% successful'}</small>)}
+          </details>
+        </div>}</article>})}
     </section>)}
     <section><h2>Incidents &amp; maintenance</h2>
       {!events.length&&<small>{!data||stale?'Current notices unavailable':'No published events'}</small>}

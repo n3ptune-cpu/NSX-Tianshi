@@ -156,7 +156,8 @@ func TestPostgres(t *testing.T) {
 	send(`{"Revision":3,"Kind":"service","ID":"s2","Value":{"ID":"s2","Name":"Sample","HomeGroup":"g2","ShowHome":true,"URL":"https://storage.invalid"}}`, 200)
 	send(`{"Revision":4,"Kind":"theme","ID":"Status","Value":{"Accent":"#123456"}}`, 200)
 	send(`{"Revision":5,"Kind":"widgets","ID":"Home","Value":{"Compact":true}}`, 200)
-	send(`{"Revision":6,"Kind":"event","ID":"evt","Value":{"ID":"evt","Kind":"incident","Title":"Outage","Message":"Investigating","Start":"2026-12-27T09:00:00Z"}}`, 200)
+	send(`{"Revision":6,"Kind":"event","ID":"evt","Value":{"ID":"evt","Kind":"incident","Title":"Outage","Message":"Investigating","Start":"2026-12-27T09:00:00Z"}}`, 400)
+	send(`{"Revision":6,"Approved":true,"Kind":"event","ID":"evt","Value":{"ID":"evt","Kind":"incident","Title":"Outage","Message":"Investigating","Start":"2026-12-27T09:00:00Z"}}`, 200)
 	s.Close()
 	s = open()
 	got, rev, e = s.Load(ctx)
@@ -165,5 +166,34 @@ func TestPostgres(t *testing.T) {
 	}
 	if err = s.pool.QueryRow(ctx, "SELECT count(*) FROM tianshi.audit WHERE actor='verified-subject'").Scan(&count); err != nil || count != 5 {
 		t.Fatal("invalid editor audit")
+	}
+
+	now := time.Now().UTC()
+	got.Events = nil
+	samples := []Observation{
+		{"test", now.Add(-time.Minute), "down", 50},
+		{"test", now, "up", 10},
+	}
+	for range 2 {
+		if err := s.Record(ctx, got, samples, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hist, err := s.Histories(ctx, now)
+	if err != nil || len(hist["test"].Days) != 30 || hist["test"].Days[29] < 0 {
+		t.Fatal("history unavailable", err)
+	}
+	var sent []bool
+	for range 3 {
+		_, err := s.Deliver(ctx, func(_ context.Context, a Alert) error {
+			sent = append(sent, a.Down)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sent) != 2 || !sent[0] || sent[1] {
+		t.Fatal("incorrect alert sequence", sent)
 	}
 }

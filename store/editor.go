@@ -11,6 +11,7 @@ import (
 )
 
 type change struct {
+	Approved bool
 	Revision *int64
 	Kind     string
 	ID       string
@@ -47,9 +48,15 @@ func (c *Config) apply(m change) error {
 	}
 	parse := func(x any) error { return decodeOne(bytes.NewReader(m.Value), x) }
 	switch m.Kind {
+	case "home-action", "status-action":
+		var x struct{ Action, Service string }
+		if parse(&x) != nil || (m.Kind == "status-action" && x.Action == "move" && !m.Approved) {
+			return ErrInvalid
+		}
+		return c.groupAction(m.ID, m.Kind, x.Action, x.Service)
 	case "service":
 		var x Service
-		if parse(&x) != nil {
+		if parse(&x) != nil || (x.Published && !m.Approved) || (x.ShareHistory && !x.Published) {
 			return ErrInvalid
 		}
 		return replace(&c.Services, m.ID, x, func(v Service) string { return v.ID })
@@ -60,24 +67,55 @@ func (c *Config) apply(m change) error {
 		}
 		groups := &c.HomeGroups
 		if m.Kind == "status-group" {
+			if !m.Approved {
+				return ErrInvalid
+			}
 			groups = &c.StatusGroups
 		}
 		return replace(groups, m.ID, x, func(v Group) string { return v.ID })
 	case "event":
 		var x Event
-		if parse(&x) != nil {
+		if !m.Approved || parse(&x) != nil {
 			return ErrInvalid
 		}
 		return replace(&c.Events, m.ID, x, func(v Event) string { return v.ID })
 	case "theme":
+		var t Theme
+		if parse(&t) != nil {
+			return ErrInvalid
+		}
+		var dest *Theme
 		switch m.ID {
 		case "Home":
-			return parse(&c.Home)
+			dest = &c.Home
 		case "Status":
-			return parse(&c.Status)
+			dest = &c.Status
 		case "Management":
-			return parse(&c.Management)
+			dest = &c.Management
+		default:
+			return ErrInvalid
 		}
+		if t.WallpaperID == "custom" {
+			if m.ID == "Status" && !m.Approved {
+				return ErrInvalid
+			}
+			if t.Image == "" {
+				t.Image = dest.Image
+				if t.Image == "" {
+					return ErrInvalid
+				}
+			} else {
+				image, err := wallpaper(t.Image)
+				if err != nil {
+					return err
+				}
+				t.Image = image
+			}
+		} else if t.Image != "" {
+			return ErrInvalid
+		}
+		*dest = t
+		return nil
 	case "widgets":
 		if m.ID == "Home" {
 			return parse(&c.Widgets)
@@ -96,7 +134,7 @@ func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
 	defer cancel()
 	var m change
 	if r.Method == "POST" {
-		if decodeOne(r.Body, &m) != nil || m.Revision == nil {
+		if decodeOne(r.Body, &m) != nil || m.Revision == nil || (r.Header.Get("X-Tianshi-Image") == "jpeg" && m.Kind != "theme") {
 			http.Error(w, "Invalid change", 400)
 			return
 		}

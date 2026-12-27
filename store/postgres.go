@@ -69,8 +69,12 @@ func (s *Store) Migrate(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, "SELECT coalesce(max(version),0) FROM tianshi.migrations").Scan(&v); err != nil {
 			return err
 		}
-		if v == 1 {
+		if v == 2 {
 			return nil
+		}
+		if v == 1 {
+			_, err := tx.Exec(ctx, historySchema)
+			return err
 		}
 		if v != 0 {
 			return errors.New("unsupported schema version")
@@ -85,6 +89,9 @@ func (s *Store) Migrate(ctx context.Context) error {
  changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  action text NOT NULL CHECK(action='config.save'));
  INSERT INTO tianshi.migrations(version) VALUES(1)`)
+		if err == nil {
+			_, err = tx.Exec(ctx, historySchema)
+		}
 		return err
 	})
 }

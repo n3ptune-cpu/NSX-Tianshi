@@ -42,12 +42,15 @@ with sync_playwright() as pw:
                     assert "<b>Test</b>" in p.inner_text("article")
                 now=datetime.now(timezone.utc)
                 visit({"generated_at":(now-timedelta(seconds=1)).isoformat(),"theme":{"Background":"#123456","WallpaperID":"flat"},
-                       "services":[{"name":"Cloud","group":"Files","state":"up"}],
+                       "services":[{"name":"Cloud","group":"Files","state":"up","history":{"days":[-1]*29+[75],"ms":42,"latency":[-1]*29+[42]}}],
                        "events":[{"kind":"incident","title":"Sync delays","message":"Checking <b>storage</b>","scope":"Cloud",
                                   "start":(now-timedelta(hours=1)).isoformat()},
                                  {"kind":"maintenance","title":"Upgrade","message":"Planned","start":(now+timedelta(days=1)).isoformat(),
                                   "end":(now+timedelta(days=2)).isoformat()}]}, "Incident in progress")
                 p.get_by_text("Checking <b>storage</b>").wait_for()
+                assert p.locator(".bars i").count()==30
+                assert p.locator(".latency meter").count()==1
+                assert "75% successful today" in p.inner_text("main")
                 assert "Scheduled" in p.inner_text("main")
                 p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(18, 52, 86)'")
                 visit({}, "Status unavailable")

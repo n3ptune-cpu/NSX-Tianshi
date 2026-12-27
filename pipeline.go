@@ -1,0 +1,123 @@
+package snapshot
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"time"
+	"syscall"
+
+	"tianshi/store"
+)
+
+// Write only measurements into a private, dedicated handoff directory.
+// Never expose this file or mount this directory on the public process.
+func (c *Collector) Export(dir string) error {
+	c.mu.RLock()
+	var samples []store.Observation
+	for id, series := range c.series {
+		for _, x := range series.samples {
+			samples = append(samples, store.Observation{ID: id, Checked: x.Checked, State: x.state, MS: int(x.Elapsed.Milliseconds())})
+		}
+	}
+	c.mu.RUnlock()
+	raw, err := json.Marshal(samples)
+	if err != nil {
+		return err
+	}
+	return atomicFile(filepath.Join(dir, "measurements.json"), raw)
+}
+
+func readSamples(dir string) ([]store.Observation, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	f, err := root.OpenFile("measurements.json", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errPolicy
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	var samples []store.Observation
+	if err != nil || len(raw) >= 1<<20 || json.Unmarshal(raw, &samples) != nil || len(samples) > 4096 {
+		return nil, errPolicy
+	}
+	for _, x := range samples {
+		if !monitorID.MatchString(x.ID) || x.MS < 0 || x.MS > 60000 {
+			return nil, errPolicy
+		}
+		switch x.State {
+		case "up", "down", "degraded", "unknown":
+		default:
+			return nil, errPolicy
+		}
+	}
+	return samples, nil
+}
+
+func Ingest(ctx context.Context, db *store.Store, privateDir, publicDir string) error {
+	cfg, _, err := db.Load(ctx)
+	if err != nil {
+		return err
+	}
+	samples, inputErr := readSamples(privateDir)
+	now := time.Now().UTC()
+	if err := db.Record(ctx, cfg, samples, now); err != nil {
+		return err
+	}
+	readings := map[string]Monitor{}
+	for _, x := range samples {
+		if !x.Checked.After(now) && x.Checked.After(readings[x.ID].Checked) {
+			readings[x.ID] = Monitor{Checked: x.Checked, State: x.State}
+		}
+	}
+	history, err := db.Histories(ctx, now)
+	if err != nil {
+		return err
+	}
+	raw, err := buildFeed(cfg, readings, now, 90*time.Second, history)
+	if err != nil {
+		return err
+	}
+	return errors.Join(inputErr, atomicFile(filepath.Join(publicDir, "status.json"), raw))
+}
+
+func Webhook(raw string, endpoint netip.AddrPort, token string) (func(context.Context, store.Alert) error, error) {
+	client, err := approvedClient(raw, endpoint, true)
+	if err != nil || token == "" {
+		return nil, errPolicy
+	}
+	return func(ctx context.Context, a store.Alert) error {
+		payload, err := json.Marshal(a)
+		if err != nil {
+			return err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, bytes.NewReader(payload))
+		if err != nil {
+			return errPolicy
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := client.Do(req)
+		if err != nil {
+			return errors.New("notification transport failed")
+		}
+		res.Body.Close()
+		if res.StatusCode < 200 || res.StatusCode >= 300 {
+			return errors.New("notification rejected")
+		}
+		return nil
+	}, nil
+}

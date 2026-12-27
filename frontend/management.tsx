@@ -1,6 +1,6 @@
 import {useEffect,useState,type FormEvent} from 'react'
 import {mount,useTheme} from './shared'
-type Item={ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
+type Item={ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
@@ -40,22 +40,74 @@ function Management(){
    const ID=draft.ID
    let Value:object
    if(page===0)Value={ID,Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),
-     Published:f.has('Published'),PublicLabel:str('PublicLabel'),StatusGroup:str('StatusGroup')}
+     Published:f.has('Published'),ShareHistory:f.has('Published')&&f.has('ShareHistory'),PublicLabel:str('PublicLabel'),StatusGroup:str('StatusGroup')}
    else if(page<3)Value={ID,Name:str('Name'),Hidden:f.has('Hidden')}
    else if(page===3)Value={ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
    else if(page===4)Value={WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming'))}
    else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact')}
+   let image=''
+   const upload=f.get('Image')
+   if(upload instanceof File&&upload.size&&str('WallpaperID')!=='custom'){
+     notify('Select Custom JPEG to apply the selected file.');return
+   }
+   if(page===4 && str('WallpaperID')==='custom'){
+     const file=f.get('Image')
+     if(file instanceof File&&file.size){
+       if(file.type!=='image/jpeg'||file.size>384*1024){notify('Use a JPEG up to 384 KiB.');return}
+       try{
+         const bytes=new Uint8Array(await file.arrayBuffer())
+         let binary=''
+         for(const byte of bytes)binary+=String.fromCharCode(byte)
+         image=btoa(binary)
+       }catch{notify('Unable to read the selected image.');return}
+       Value={...Value,Image:image}
+     }else if(!draft.Image){notify('Select a JPEG first.');return}
+   }
+   const publicChange=(page===0&&f.has('Published'))||page===2||page===3||
+     (page===4&&ID==='Status'&&str('WallpaperID')==='custom')
+   if(publicChange){
+     const details=page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
+       f.has('ShareHistory')?'30 days of history and response times':'Current status only']:
+       page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[str('Title'),str('Message'),str('Start'),str('End')]:
+       ['Status wallpaper',upload instanceof File&&upload.size?upload.name:'Existing image']
+     if(!confirm(['Approve for public display?',...details].join('\n')))return
+   }
+   await submit(kinds[page],ID,Value,publicChange,!!image)
+ }
+ async function submit(Kind:string,ID:string,Value:object,Approved=false,image=false){
+   if(busy)return
    lock(true);notify('')
    try{
-     const res=await fetch(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
-       body:JSON.stringify({Revision:rev,Kind:kinds[page],ID,Value})})
+     const res=await fetch(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,...(image?{'X-Tianshi-Image':'jpeg'}:{})},
+       body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
      if(res.status===401||res.status===403){configure(undefined);notify('Please sign in again.');return}
      if(res.status===422||res.status===400){notify('Check the fields and group assignments. Published services need a public name and group.');return}
      if(!res.ok)throw Error()
      accept(await res.json());edit(undefined);search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
+ }
+ function actions(x:Item){
+   const status=page===2,list=status?statuses:homes,index=list.findIndex(v=>v.ID===x.ID)
+   const member=(s:Item)=>(status?s.StatusGroup:s.HomeGroup)===x.ID
+   const members=services.filter(member)
+   function apply(Action:string,Service=''){
+     if(Action==='delete'&&!confirm('Delete empty group '+x.Name+'?'))return
+     const approval=status&&Action==='move'
+     if(approval&&!confirm('Approve this status group assignment? Published services may become visible.'))return
+     void submit(status?'status-action':'home-action',x.ID,{Action,Service},approval)
+   }
+   return <div className="groupTools">
+     <button disabled={busy||index===0||!!q} onClick={()=>apply('up')}>Move up</button>
+     <button disabled={busy||index===list.length-1||!!q} onClick={()=>apply('down')}>Move down</button>
+     <button disabled={busy||!!members.length||list.length===1} onClick={()=>apply('delete')}>Delete empty group</button>
+     <details><summary>Members ({members.length})</summary>
+     {members.map(s=><small key={s.ID}>{s.Name}</small>)}
+     {services.filter(s=>!member(s)).map(s=><div key={s.ID} className="row">{s.Name}
+       <button disabled={busy} onClick={()=>apply('move',s.ID)}>Move here</button></div>)}
+     </details>
+   </div>
  }
  const input=(key:keyof Item,label:string,required=true)=><label>{label}<input name={key} required={required} defaultValue={String(draft?.[key]??'')}/></label>
  const check=(key:keyof Item,label:string)=><label><input type="checkbox" name={key} defaultChecked={!!draft?.[key]}/> {label}</label>
@@ -84,6 +136,7 @@ function Management(){
  {input('PublicLabel','Public name',false)}
  <label>Status group<select name="StatusGroup" defaultValue={draft.StatusGroup??''}><option value="">No group</option>{opts(statuses)}</select></label>
  {check('Published','Publish on the status page')}
+ {check('ShareHistory','Include the last 30 days of check history and average latency on the public page')}
  </>}
  {(page===1||page===2)&&check('Hidden','Hide this group')}
  {page===3&&<>
@@ -96,7 +149,9 @@ function Management(){
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
  {page===4&&<>
- <label>Wallpaper<select name="WallpaperID" defaultValue={draft.WallpaperID||(draft.ID==='Home'?'lake':'flat')}><option value="flat">Solid colour</option><option value="lake">Moonlit lake</option></select></label>
+ <label>Wallpaper<select name="WallpaperID" defaultValue={draft.WallpaperID||(draft.ID==='Home'?'lake':'flat')}><option value="flat">Solid colour</option><option value="lake">Moonlit lake</option><option value="custom">Custom JPEG</option></select></label>
+ <label>Custom JPEG · up to 384 KiB and 2560 × 1600<input type="file" name="Image" accept="image/jpeg"/></label>
+ <small>Select Custom JPEG above to use the file. Saving a built-in background removes the custom image.</small>
  <label>Background<input type="color" name="Background" defaultValue={draft.Background||'#162441'}/></label>
  <label>Accent<input type="color" name="Accent" defaultValue={draft.Accent||'#ead1ff'}/></label>
  <label>Wallpaper dimming (%)<input type="number" min="0" max="100" required name="Dimming" defaultValue={draft.WallpaperID?draft.Dimming:60}/></label>
@@ -106,11 +161,12 @@ function Management(){
  </fieldset></form>:<>
  <div className="row"><input type="search" aria-label="Search services" placeholder="Search…" value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
- <button onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}>Add {['service','home group','status group','event'][page]}</button>)}</div>
+ <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}>Add {['service','home group','status group','event'][page]}</button>)}</div>
  <div className="scroll" key={start}>{rows.slice(start,start+10).map(x=>
  <article key={x.ID}><div><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??'')+(x.Published?' · Public':' · Private'):
  page===3?utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
- <button onClick={()=>{edit(x);notify('')}}>Edit</button></article>)}</div>
+ <button disabled={busy} onClick={()=>{edit(x);notify('')}}>Edit</button>
+ {(page===1||page===2)&&actions(x)}</article>)}</div>
  <div className="row"><small>{rows.length?start+1:0}–{Math.min(start+10,rows.length)} of {rows.length}</small>
  <button disabled={!start} onClick={()=>skip(start-10)}>Previous</button>
  <button disabled={start+10>=rows.length} onClick={()=>skip(start+10)}>Next</button></div></>}

@@ -29,7 +29,7 @@ function Directory(){
     <header><strong>Tianshi</strong><small>Home</small></header>
     <div className="toolbar"><input type="search" autoComplete="off" placeholder="Search Google or filter services…"
       aria-label="Filter services or press Enter to search Google" value={query} onChange={e=>search(e.target.value)}
-      onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim())
+      onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)search('');if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim())
         window.open('https://www.google.com/search?q='+encodeURIComponent(query.trim()),'_blank','noopener,noreferrer')}}/>
     {w?.Weather&&<section><strong>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
       <small>{weather?.Stale?'Last known · ':''}<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · GeoNames</small></section>}

@@ -21,11 +21,13 @@ type publicEvent struct {
 	End     *time.Time `json:"end,omitempty"`
 }
 type publicRow struct {
+	History *store.History `json:"history,omitempty"`
 	Name  string `json:"name"`
 	Group string `json:"group"`
 	State string `json:"state"`
 }
 type publicAppearance struct {
+	Image        string `json:",omitempty"`
 	Background  string
 	Accent      string
 	Dimming     int
@@ -41,6 +43,10 @@ type publicFeed struct {
 // BuildFeed runs on the private side. Results are indexed by internal service ID.
 // Labels come only from the reviewed publication config, never from probe data.
 func BuildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl time.Duration) ([]byte, error) {
+	return buildFeed(c, results, now, ttl, nil)
+}
+
+func buildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl time.Duration, histories map[string]store.History) ([]byte, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
@@ -48,6 +54,10 @@ func BuildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 		Theme: publicAppearance{Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming}}
 	if c.Status.WallpaperID == "lake" || c.Status.WallpaperID == "flat" {
 		feed.Theme.WallpaperID = c.Status.WallpaperID
+	}
+	if c.Status.WallpaperID == "custom" {
+		feed.Theme.WallpaperID = "custom"
+		feed.Theme.Image = c.Status.Image
 	}
 	names := map[string]string{}
 	byGroup := map[string][]publicRow{}
@@ -63,7 +73,11 @@ func BuildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 				state = m.State
 			}
 		}
-		byGroup[s.StatusGroup] = append(byGroup[s.StatusGroup], publicRow{Name: strings.TrimSpace(s.PublicLabel), State: state})
+		row := publicRow{Name: strings.TrimSpace(s.PublicLabel), State: state}
+		if h, ok := histories[s.ID]; ok && s.ShareHistory {
+			row.History = &h
+		}
+		byGroup[s.StatusGroup] = append(byGroup[s.StatusGroup], row)
 	}
 	visible := map[string]bool{}
 	for _, g := range c.StatusGroups {
@@ -111,7 +125,11 @@ func PublishFile(ctx context.Context, db ConfigReader, dir string, results map[s
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".snapshot-*")
+	return atomicFile(filepath.Join(dir, "status.json"), raw)
+}
+
+func atomicFile(path string, raw []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".snapshot-*")
 	if err != nil {
 		return err
 	}
@@ -125,7 +143,7 @@ func PublishFile(ctx context.Context, db ConfigReader, dir string, results map[s
 	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), filepath.Join(dir, "status.json"))
+	return os.Rename(f.Name(), path)
 }
 
 // RunPublisher belongs in the private worker. Readings must be a point-in-time

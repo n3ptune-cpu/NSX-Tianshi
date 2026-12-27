@@ -17,9 +17,10 @@ type Service struct {
 	ID, Name, Description, URL, HomeGroup string
 	ShowHome                              bool
 	PublicLabel, StatusGroup              string
-	Published                             bool
+	Published, ShareHistory               bool
 }
 type Theme struct {
+	Image              string `json:",omitempty"`
 	Background, Accent, WallpaperID string
 	Dimming                         int
 }
@@ -70,7 +71,7 @@ func (c Config) Validate() error {
 		return e
 	}
 	for _, t := range []Theme{c.Home, c.Status, c.Management} {
-		if t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
+		if len(t.Image) > 512<<10 || (t.WallpaperID == "custom") != (t.Image != "") || t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
 			return ErrInvalid
 		}
 	}

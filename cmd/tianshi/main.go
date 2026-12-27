@@ -1,0 +1,195 @@
+// Command tianshi runs exactly one role with a private per-role JSON credential.
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	app "tianshi"
+	"tianshi/access"
+	"tianshi/store"
+)
+
+type settings struct {
+	Socket, Role, Database string
+	Listen                 netip.AddrPort
+	Access                 access.Config
+	Cluster                *app.ClusterSource
+	Targets                []app.Target
+	Webhook, Token         string
+	Endpoint               netip.AddrPort
+	Threshold, Parallelism int
+}
+
+var invalid = errors.New("invalid settings")
+
+const (
+	measurements = "/var/lib/tianshi/measurements"
+	feed         = "/var/lib/tianshi/feed"
+	assets       = "/usr/share/tianshi/"
+)
+
+func main() {
+	if len(os.Args) != 2 || os.Getenv("CREDENTIALS_DIRECTORY") == "" {
+		log.Fatal("expected one role and a systemd settings credential")
+	}
+	f, err := os.Open(filepath.Join(os.Getenv("CREDENTIALS_DIRECTORY"), "settings"))
+	if err != nil {
+		log.Fatal("missing settings")
+	}
+	var s settings
+	d := json.NewDecoder(f)
+	d.DisallowUnknownFields()
+	if d.Decode(&s) != nil || d.Decode(new(any)) != io.EOF {
+		log.Fatal("invalid settings")
+	}
+	f.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1], s); err != nil && ctx.Err() == nil {
+		log.Fatal("service failed, check role settings and dependencies")
+	}
+}
+
+func run(ctx context.Context, role string, s settings) error {
+	switch role {
+	case "status":
+		h, err := app.StatusFromFiles(os.DirFS(assets+"status"), os.DirFS(feed))
+		if err != nil {
+			return err
+		}
+		return serve(ctx, s.Listen, h, false)
+	case "monitor":
+		registry, err := app.Registry(s.Targets)
+		if err != nil || s.Parallelism < 1 || s.Parallelism > 32 || s.Threshold < 1 || len(s.Targets) > 5*s.Parallelism {
+			return invalid
+		}
+		c, err := app.NewCollector(registry, 5*time.Second, s.Threshold, 8)
+		if err != nil {
+			return err
+		}
+		if err := c.Export(measurements); err != nil {
+			return err
+		}
+		done := make(chan error, 1)
+		go func() { done <- c.RunLimited(ctx, 30*time.Second, s.Parallelism) }()
+		tick := time.NewTicker(5 * time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case err := <-done:
+				if removeErr := os.Remove(filepath.Join(measurements, "measurements.json")); removeErr != nil {
+					log.Print("failed to clear handoff")
+				}
+				return err
+			case <-tick.C:
+				if c.Export(measurements) != nil {
+					log.Print("measurement handoff failed")
+				}
+			}
+		}
+	case "core", "publisher", "notify", "migrate":
+	default:
+		return invalid
+	}
+	db, err := store.Open(ctx, s.Socket, s.Role, s.Database)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	switch role {
+	case "migrate":
+		return db.Migrate(ctx)
+	case "core":
+		if len(s.Access.Proxies) == 0 {
+			return invalid
+		}
+		h, err := app.StartPrivate(ctx, s.Access, os.DirFS(assets+"home"), os.DirFS(assets+"management"), db, s.Cluster)
+		if err != nil {
+			return err
+		}
+		return serve(ctx, s.Listen, h, true)
+	case "publisher":
+		var nextPrune time.Time
+		return repeat(ctx, 30*time.Second, func() error {
+			if time.Now().After(nextPrune) {
+				if db.Prune(ctx) == nil {
+					nextPrune = time.Now().Add(time.Hour)
+				} else {
+					log.Print("history retention failed")
+				}
+			}
+			return app.Ingest(ctx, db, measurements, feed)
+		})
+	case "notify":
+		send, err := app.Webhook(s.Webhook, s.Endpoint, s.Token)
+		if err != nil {
+			return err
+		}
+		return repeat(ctx, 2*time.Second, func() error {
+			_, err := db.Deliver(ctx, send)
+			return err
+		})
+	}
+	return invalid
+}
+
+func repeat(ctx context.Context, interval time.Duration, action func() error) error {
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		if action() != nil && ctx.Err() == nil {
+			log.Print("background operation failed")
+		}
+		select {
+		case <-ctx.Done():
+		case <-tick.C:
+		}
+	}
+	return ctx.Err()
+}
+
+// Status uses a local proxy. Private traffic requires a dedicated proxy client CA.
+func serve(ctx context.Context, addr netip.AddrPort, h http.Handler, private bool) error {
+	if !addr.IsValid() || addr.Addr().IsUnspecified() || addr.Port() == 0 || (!private && !addr.Addr().IsLoopback()) {
+		return invalid
+	}
+	srv := &http.Server{Addr: addr.String(), Handler: h, ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 15 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: time.Minute,
+		ErrorLog: log.New(io.Discard, "", 0)}
+	done := make(chan error, 1)
+	if private {
+		dir := os.Getenv("CREDENTIALS_DIRECTORY")
+		pem, err := os.ReadFile(filepath.Join(dir, "proxy-ca"))
+		roots := x509.NewCertPool()
+		if err != nil || !roots.AppendCertsFromPEM(pem) {
+			return invalid
+		}
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS13, ClientCAs: roots, ClientAuth: tls.RequireAndVerifyClientCert}
+		go func() {
+			done <- srv.ListenAndServeTLS(filepath.Join(dir, "server-cert"), filepath.Join(dir, "server-key"))
+		}()
+	} else {
+		go func() { done <- srv.ListenAndServe() }()
+	}
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	}
+}

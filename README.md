@@ -8,6 +8,8 @@ Named for the Tianshi of Arknights: Endfield. Unofficial and unaffiliated. Relea
 
 ## Start here
 
+**Integration review branch.** Read the [review brief](CLAUDE_REVIEW.md) and [runtime guide](deploy/README.md) first. This branch has uncompiled Go changes and a database migration. Keep it isolated from production.
+
 - [Development handover and roadmap](HANDOVER.md) records the current checkpoint, outstanding decisions and next implementation steps.
 - [Sandbox testing and release checks](REVIEW.md) covers the build, skipped integration tests, review evidence and rollback.
 - [Frontend](frontend/HANDOVER.md), [private access](access/README.md) and [database](store/README.md) describe the component contracts.
