@@ -32,8 +32,10 @@ type Theme struct {
 	Dimming                         int
 }
 type Widgets struct {
-	City                      string
-	Weather, Proxmox, Compact bool
+	City                                            string
+	Weather, Proxmox, Compact                       bool
+	Clock, Hour12, SameTab, Alphabetical, HideIcons bool
+	Columns                                         int
 }
 type Event struct {
 	ID, Kind, Title, Message string
@@ -104,6 +106,9 @@ func (c Config) Validate() error {
 		if !validStyle(t) || len(t.Image) > 512<<10 || (t.WallpaperID == "custom") != (t.Image != "") || t.Dimming < 0 || t.Dimming > 100 || t.Background != "" && !colour.MatchString(t.Background) || t.Accent != "" && !colour.MatchString(t.Accent) || t.WallpaperID != "" && !identifier.MatchString(t.WallpaperID) {
 			return ErrInvalid
 		}
+	}
+	if c.Widgets.Columns < 0 || c.Widgets.Columns > 6 {
+		return ErrInvalid
 	}
 	if len(c.Widgets.City) > 120 || c.Widgets.Weather && !text(c.Widgets.City, 120) {
 		return ErrInvalid

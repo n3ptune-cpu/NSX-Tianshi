@@ -27,6 +27,8 @@ with sync_playwright() as pw:
                     return route.abort()
                 if url.path in ("/", "/app.js", "/app.css"):
                     return route.fulfill(path=root / app / (url.path[1:] or "index.html"))
+                if app=="management" and url.query=="view=monitors":
+                    return route.fulfill(json={"149":[{"State":"up","Checked":datetime.now(timezone.utc).isoformat(),"MS":21}]},headers={"X-Tianshi-Exhausted":"0"})
                 if url.path != endpoint:
                     errors.append(url.path)
                     return route.abort()
@@ -60,13 +62,20 @@ with sync_playwright() as pw:
                 assert p.locator("header strong").inner_text()=="Northstar"
                 assert p.title()=="Northstar · Service status"
                 assert "Scheduled" in p.inner_text("main")
+                assert p.locator(".statusTools").evaluate("el=>getComputedStyle(el).display")=="flex"
+                p.locator(".stateFilters .down").click()
+                assert not p.locator("article").count()
+                assert "Incident in progress" in p.inner_text(".health")
+                p.get_by_text("Clear filters").click()
+                p.fill("input","files")
+                assert p.locator("article").count()==1
                 p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(18, 52, 86)'")
                 visit({}, "Status unavailable")
                 assert not any(path.startswith("/api") for path in calls)
             elif app == "home":
                 link = {"icon":"Server","name":"North","url":"https://north.invalid","description":"Example"}
                 visit([{"name":"Hosts","links":[link]}], "Example")
-                visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True},
+                visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True,"Columns":3,"Clock":True,"SameTab":True},
                        "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
                        "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")
                 bounds = p.locator(".directory").bounding_box()
@@ -76,6 +85,14 @@ with sync_playwright() as pw:
                 assert p.locator(".entries .serviceIcon svg").count()==1
                 assert p.locator("meter").count()==3
                 assert "Example City" in p.inner_text("main")
+                assert p.locator(".homeMeta time").count()==1
+                assert p.locator(".grid").evaluate("el=>getComputedStyle(el).gridTemplateColumns.split(' ').length")==(1 if width==360 else 3)
+                assert p.locator(".groupToggle").bounding_box()["width"]>=p.locator(".grid section").bounding_box()["width"]-3
+                assert p.locator(".entries a").get_attribute("target")=="_self"
+                p.locator(".groupToggle").click()
+                assert not p.locator(".entries").count()
+                p.fill("input","North")
+                assert p.locator(".entries a").count()==1
                 p.fill("input","missing")
                 p.get_by_text("No matching services").wait_for()
                 link["icon"]="proxmox.svg"
@@ -105,10 +122,22 @@ with sync_playwright() as pw:
                 row=p.locator(".inventory article").first
                 assert row.locator(".identity small").bounding_box()["y"] > row.locator(".identity strong").bounding_box()["y"]
                 assert row.locator(".visibility").inner_text()=="Private"
+                p.select_option('[aria-label="Filter services"]',"public")
+                p.get_by_text("1–1 of 1").wait_for()
+                p.select_option('[aria-label="Filter services"]',"all")
+                p.select_option('[aria-label="Rows per page"]',"25")
+                p.get_by_text("1–25 of 150").wait_for()
+                p.select_option('[aria-label="Rows per page"]',"10")
                 p.get_by_text("Next", exact=True).click()
                 p.get_by_text("11–20 of 150").wait_for()
                 p.fill("input","Service 149")
                 p.get_by_text("1–1 of 1").wait_for()
+                p.get_by_role("button",name="Monitor Service 149",exact=True).click()
+                p.locator(".monitors h2").filter(has_text="Service 149").wait_for()
+                assert p.locator(".monitorFilters button").count()==6
+                p.locator(".miniTrend .up").wait_for(state="attached")
+                p.locator(".monitorFilters .up").click()
+                assert p.locator(".monitorName").count()==1
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")

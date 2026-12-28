@@ -1,5 +1,7 @@
 # Tianshi development handover
 
+Home layout and clock options live under Management → Widgets → Home widgets → Edit. Group collapse is temporary and search opens matches. From All services use the Home, public, private and paused filters or open a monitor directly. Status search and state filters affect only the service list. Health totals and notices always reflect the whole page.
+
 See [ROADMAP.md](ROADMAP.md) for the full release checklist. The latest local branch extends the checkpoint below. Responders can create and update page-wide notices in the incident timeline on assigned pages. Only administrators edit service-specific events. Additional page and responder maintenance does not suppress installation alerts. Unpublish everywhere also removes draft listings. No rollout has taken place.
 
 **28 December 2026 · sandbox changes based on 84400944.** No production deployment. Home and its directory are accessible to every allowlisted client, including delegated users. Keep the network boundary in mind before granting proxy or VPN access. Management still requires Pocket ID. The full inventory is administrator-only.

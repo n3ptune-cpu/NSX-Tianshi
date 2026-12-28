@@ -51,6 +51,20 @@ input::placeholder{color:var(--muted)}
 .trend summary{color:var(--muted)}.trend summary:hover{color:inherit}
 .trend summary svg{margin:0 6px}.latency meter{flex:1;min-width:32px}
 .report p{white-space:pre-wrap;margin-top:12px}
+.statusTools,.stateFilters{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.statusTools,.noResults{margin-bottom:18px}
+.stateFilters{gap:4px}
+.stateFilters button{font-variant-numeric:tabular-nums;border:1px solid transparent;background:transparent;padding:7px 9px;border-radius:6px}
+.stateFilters button[aria-pressed=true]{background:var(--raised);border-color:var(--line)}
+.statusTools .searchbox{flex:1 1 220px}
+.report section,.health{border-radius:10px}
+.report section>h2{border-radius:9px 9px 0 0}
+
+.report .count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
+.report .bars i{height:20px;border-radius:3px}
+.report .stateFilters button[aria-pressed=true]{box-shadow:inset 0 -2px currentColor}
+.report .trend details{margin-top:5px}
+.report .trend details summary:hover{color:var(--accent)}
 body:has(.directory){min-height:100dvh}
 .directory{width:calc(100% - clamp(24px, 4vw, 96px));padding:clamp(6px,1.5vh,20px) 0 68px}
 .directory header{padding:14px 0}
@@ -74,6 +88,23 @@ body:has(.directory){min-height:100dvh}
 .entries a>.mark{color:var(--muted);margin-left:auto}
 .entries a:hover>.mark{color:var(--accent)}
 .compact .entries small{display:none}.compact .entries a{padding:6px 12px}.compact .serviceIcon{width:26px;height:26px}
+.homeMeta{display:flex;align-items:center;gap:12px}
+.homeMeta{flex-wrap:wrap}
+.homeMeta{font-size:13px;font-variant-numeric:tabular-nums}
+.homeMeta a{color:var(--accent);padding:4px 8px}
+.grid h2{padding:0}
+.grid .groupToggle{width:100%;text-align:left;justify-content:flex-start;background:transparent;border:0;padding:12px 16px;font:inherit;opacity:1}
+.directory.compact .groupToggle{padding-block:8px}
+.grid[data-columns="1"]{--cols:1}.grid[data-columns="2"]{--cols:2}.grid[data-columns="3"]{--cols:3}
+.grid[data-columns="4"]{--cols:4}.grid[data-columns="5"]{--cols:5}.grid[data-columns="6"]{--cols:6}
+.grid[data-columns]:not([data-columns="0"]){grid-template-columns:repeat(min(var(--cols),var(--max,6)),minmax(0,1fr))}
+.grid[data-columns]:not([data-columns="0"]) .entries{grid-template-columns:1fr}
+@media(max-width:1500px){.grid{--max:5}}
+@media(max-width:1260px){.grid{--max:4}}
+@media(max-width:1020px){.grid{--max:3}}
+@media(max-width:760px){.grid{--max:2}}
+@media(max-width:510px){.grid{--max:1}}
+.grid section,.toolbar{border-radius:10px}
 .workspace{display:grid;grid-template-columns:264px minmax(0,1fr);height:100dvh;width:100%}
 .workspace.rail{grid-template-columns:64px minmax(0,1fr)}
 .sidebar,.workspace dialog{background:var(--panel);backdrop-filter:blur(14px);border:0;border-right:1px solid var(--line);padding:0;color:inherit;overflow-y:auto}
@@ -179,3 +210,22 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .workspace .siteLine{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding-block:8px;border-bottom:1px solid var(--line)}
 .workspace .inventory button:focus-visible,.workspace nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 @media(min-width:961px){.workspace .inventory article{padding-block:9px}.workspace .inventory .visibility{width:clamp(7rem,15vw,16rem)}}
+
+.workspace .resultCount{display:inline}
+.miniTrend{display:flex;align-items:center}
+.monitorFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.monitors section:first-child .monitorFilters button{flex-direction:column-reverse;padding:6px 2px;gap:0;margin:0;font-size:12px;text-transform:capitalize}
+.monitorFilters b{font-size:18px;font-weight:600}
+.monitorName{text-align:left;min-width:0;overflow-wrap:anywhere}
+.miniTrend{margin-top:5px;gap:2px}
+.miniTrend i{border-radius:1px;background:currentColor;height:9px;width:4px}
+.preferences small{margin:-6px 0 18px}
+.workspace .inspect{background:transparent;color:var(--muted);border:0}
+.workspace .rowLimit,.workspace .audience{width:auto;font-size:13px}
+@media(max-width:760px){
+ .inventory .inspect{grid-area:3/2;justify-self:start;padding:2px 0;font-size:12px}
+ .workspace .tools .searchbox{flex-basis:100%}
+ .workspace .rowLimit{padding:5px}
+ .workspace .work>.row{gap:6px}
+ .workspace .work>.row button{padding:7px}
+}

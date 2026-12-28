@@ -24,6 +24,7 @@ function decode(x:unknown){
   return feed
 }
 function Status(){
+  const [query,search]=useState(''),[filter,select]=useState<State|'all'>('all')
   const {data,failed,clock}=useFeed('./status.json',decode,30000)
   const title=data?.title?.trim()||'Tianshi'
   useEffect(()=>{document.title=title+' · Service status'},[title])
@@ -49,9 +50,13 @@ function Status(){
     rows.some(s=>s.state==='unknown')?'Some checks pending':'All systems operational'
   const level=!data||stale?'unknown':active.some(e=>e.kind==='incident')||rows.some(s=>s.state==='down')?'down':
     active.length||rows.some(s=>s.state==='degraded')?'degraded':rows.length&&rows.every(s=>s.state==='up')?'up':'unknown'
+  const counts={up:0,down:0,degraded:0,unknown:0}
+  for(const s of rows)counts[stale?'unknown':s.state]++
   const groups=new Map<string,Entry[]>()
   for(const s of rows){
     const key=s.group||'Services'
+    if(filter!=='all'&&filter!==(stale?'unknown':s.state))continue
+    if(!(key+' '+s.name).toLowerCase().includes(query.trim().toLowerCase()))continue
     if(!groups.has(key))groups.set(key,[])
     groups.get(key)!.push(s)
   }
@@ -60,7 +65,13 @@ function Status(){
     {data&&<small>Last snapshot · {new Date(data.generated_at).toUTCString()}</small>}
     </div>
     {!stale&&data?.notice&&<p className="notice">{data.notice}</p>}
-    {Array.from(groups,([group,items])=><section key={group}><h2><Mark kind="server"/>{group}</h2>
+    {rows.length>0&&<div className="statusTools">
+      <div className="stateFilters">{(['all','up','degraded','down','unknown'] as const).map(k=><button key={k} className={k} aria-pressed={filter===k} onClick={()=>select(k)}>
+      <b>{k==='all'?rows.length:counts[k]}</b>{k==='all'?'All services':k==='down'?'Outages':labels[k]}</button>)}</div>
+      <div className="searchbox"><Mark kind="search"/><input type="search" aria-label="Find a service or group" placeholder="Find a service or group…" value={query} onChange={e=>search(e.target.value)}/></div>
+    </div>}
+    {!!rows.length&&!groups.size&&<div className="row noResults">No matching services<button onClick={()=>{search('');select('all')}}>Clear filters</button></div>}
+    {Array.from(groups,([group,items])=><section key={group}><h2><Mark kind="server"/>{group}<span className="count">{items.length}</span></h2>
       {items.map((s,i)=>{const state=stale?'unknown':s.state
         return <article key={i}><strong>{s.name}</strong><span className={state}><Mark kind={state}/>{labels[state]}</span>
         {!stale&&s.history&&<div className="trend">

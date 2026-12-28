@@ -62,6 +62,9 @@ with sync_playwright() as pw:
     button("Widgets")
     button("Edit")
     p.check('[name="Compact"]')
+    p.check('[name="Clock"]')
+    p.check('[name="SameTab"]')
+    p.select_option('[name="Columns"]',"3")
     p.check('[name="Proxmox"]')
     save()
     with p.expect_response(lambda r:r.url.endswith("/auth/logout")) as logout:
@@ -71,6 +74,9 @@ with sync_playwright() as pw:
     p.locator('.directory a').filter(has_text='Edited').wait_for()
     p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(17, 34, 51)'")
     p.locator(".directory.compact").wait_for()
+    p.locator(".homeMeta time").wait_for()
+    assert p.locator(".grid").get_attribute("data-columns")=="3"
+    assert p.locator(".entries a").first.get_attribute("target")=="_self"
     p.get_by_text("Readings unavailable").wait_for()
     assert p.locator(".directory .serviceIcon svg").count()==1
     assert session.request.get(origin+"/api/manage/config").status==401

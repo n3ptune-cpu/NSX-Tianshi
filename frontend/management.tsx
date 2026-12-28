@@ -5,7 +5,7 @@ import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
 export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
- Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
+ Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
 type Config={Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
 const endpoint='/api/manage/config'
 const titles=['All services','Home groups','Status groups','Incidents & maintenance','Appearance','Widgets','Status pages','Monitors','Permissions']
@@ -37,6 +37,7 @@ function Management(){
  const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({})
  const [cfg,configure]=useState<Config>(),[rev,version]=useState(0),[csrf,token]=useState('')
  const [page,go]=useState(0),[offset,skip]=useState(0),[q,search]=useState(''),[group,filter]=useState('')
+ const [limit,resize]=useState(10),[audience,show]=useState('all'),[monitor,inspect]=useState('')
  const [draft,edit]=useState<Item>(),[message,notify]=useState(''),[busy,lock]=useState(false)
  function accept(body:{Revision:number,Config:Config,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
@@ -78,9 +79,9 @@ function Management(){
    go(4);edit({...site.Theme,ID:site.ID,Name:site.Theme.Title||'Status',Site:site,Notice:site.Notice});notify('')
  }
  function cancel(){if(draft?.Site||(!admin&&page!==3))go(6);edit(undefined);notify('')}
- const rows=pages[page].filter(x=>(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,page===3?pageName(x.SiteID):'',...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
- const start=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/10)*10))
- function jump(n:number,g='',key:typeof scope='HomeGroup'){drawer.current?.close();setScope(key);go(n);skip(0);search('');filter(g);edit(undefined);notify('')}
+ const rows=pages[page].filter(x=>(page!==0||audience==='all'||(audience==='home'?x.ShowHome:audience==='paused'?x.Paused:audience==='public'?publicPages(x).length>0:!publicPages(x).length))&&(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,page===3?pageName(x.SiteID):'',...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+ const start=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/limit)*limit))
+ function jump(n:number,g='',key:typeof scope='HomeGroup'){drawer.current?.close();setScope(key);show("all");inspect("");go(n);skip(0);search('');filter(g);edit(undefined);notify('')}
  async function save(e:FormEvent<HTMLFormElement>){
    e.preventDefault()
    if(!draft||busy)return
@@ -96,7 +97,7 @@ function Management(){
    else if(page===4)Value=style
    else if(page===6)Value={ID,Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
    else if(page===8)Value={ID,Subject:str('Subject'),SiteID:str('SiteID'),Role:str('Role')}
-   else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact')}
+   else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact'),Clock:f.has('Clock'),Hour12:f.has('Hour12'),SameTab:f.has('SameTab'),Alphabetical:f.has('Alphabetical'),HideIcons:f.has('HideIcons'),Columns:Number(str('Columns'))}
    let image=''
    const upload=f.get('Image')
    if(upload instanceof File&&upload.size&&str('WallpaperID')!=='custom'){
@@ -214,7 +215,7 @@ function Management(){
         }catch{notify('Sign-out could not be confirmed. Please retry.');lock(false)}
       }}><Mark kind="exit"/>Sign out</button></div>
  {message&&<div role="status">{message}</div>}
- {page===7?<Monitors services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ {page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>
@@ -254,17 +255,24 @@ function Management(){
  <label>Page<select name="SiteID" required defaultValue={draft.Grant?.SiteID||''}><option value="">Choose page</option>{sites.map(v=><option key={v.ID} value={v.ID}>{v.Theme.Title||'Status'} /{v.Slug}</option>)}</select></label>
  <label>Role<select name="Role" defaultValue={draft.Grant?.Role||'viewer'}><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="responder">Responder</option></select></label>
  <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Responders can post and update page-wide incidents and maintenance. Administrators control membership, publishing and permissions.</small></section>}
- {page===5&&<>{check('Compact','Compact rows')}{check('Weather','Weather')}{input('City','City',false)}{check('Proxmox','Proxmox cluster')}</>}
+ {page===5&&<div className="spread preferences"><section><h2>Home layout</h2>
+ <label>Group columns<select name="Columns" defaultValue={draft.Columns??0}>{[0,1,2,3,4,5,6].map(n=><option key={n} value={n}>{n||'Automatic'}</option>)}</select></label>
+ {check('Compact','Compact rows')}{check('HideIcons','Hide service icons')}{check('Alphabetical','Sort services A–Z')}{check('SameTab','Open services in this tab')}
+ </section><section><h2>Top bar</h2>{check('Clock','Local date and time')}{check('Hour12','Use a 12-hour clock')}{check('Weather','Weather')}{input('City','City',false)}
+ <small>Weather refreshes automatically every five minutes.</small>
+ {check('Proxmox','Proxmox cluster')}<small>Combined CPU, RAM and root disk usage from the configured cluster.</small></section></div>}
  </fieldset><div className="row editorActions"><button type="button" disabled={busy} onClick={cancel}>Cancel</button><button disabled={busy}>Save changes</button></div></form>:<>
  <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder={page===0?'Search services or pages…':'Search…'} value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
  </div>
+ {page===0&&<select className="audience" aria-label="Filter services" value={audience} onChange={e=>{show(e.target.value);skip(0)}}>
+ <option value="all">All services</option><option value="home">On Home</option><option value="public">Public</option><option value="private">Private</option><option value="paused">Paused</option></select>}
  {admin&&(page===6||page===8)&&<button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>{page===6?'Add status page':'Assign access'}</button>}
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>Add {['service','home group','status group','event'][page]}</button>)}</div>
- <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+10).map(x=>
+ <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
  <article key={x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
  page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
- {page===0&&visibility(x)}
+ {page===0&&<><button className="inspect" aria-label={'Monitor '+x.Name} onClick={()=>{jump(7);inspect(x.ID)}}><Mark kind="pulse"/>{x.Paused?'Paused':'Monitor'}</button>{visibility(x)}</>}
  {x.Site?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:
@@ -272,9 +280,10 @@ function Management(){
  <button disabled={busy} onClick={()=>{if(confirm('Revoke access to this page?'))void submit('revoke',x.ID,{})}}>Revoke</button></>}
  <button disabled={busy} onClick={()=>{edit(x);notify('')}}><Mark kind="edit"/>Edit</button></>}
  {(page===1||page===2)&&actions(x)}</article>)}</div>
- <div className="row"><small>{rows.length?start+1:0}–{Math.min(start+10,rows.length)} of {rows.length}</small>
- <button disabled={!start} onClick={()=>skip(start-10)}>Previous</button>
- <button disabled={start+10>=rows.length} onClick={()=>skip(start+10)}>Next</button></div></>}
+ <div className="row"><small>{rows.length?start+1:0}–{Math.min(start+limit,rows.length)} of {rows.length}</small>
+ <select aria-label="Rows per page" className="rowLimit" value={limit} onChange={e=>{resize(Number(e.target.value));skip(0)}}>{[10,25,50,100].map(n=><option key={n} value={n}>{n} rows</option>)}</select>
+ <button disabled={!start} onClick={()=>skip(start-limit)}>Previous</button>
+ <button disabled={start+limit>=rows.length} onClick={()=>skip(start+limit)}>Next</button></div></>}
  </section></main>
 }
 mount(<Management/>)

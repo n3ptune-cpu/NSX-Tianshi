@@ -83,10 +83,10 @@ export function SiteSettings({site,services}:{site:Site,services:Item[]}){
 }
 
 type Reading={State:string,MS:number,Checked:string}
-export function Monitors({services,save,busy,add}:{services:Item[],save:Save,busy:boolean,add:()=>void}){
+export function Monitors({services,save,busy,add,initial}:{initial:string,services:Item[],save:Save,busy:boolean,add:()=>void}){
  const [data,setData]=useState<Record<string,Reading[]>>({})
  const [exhausted,setExhausted]=useState<string|null>('0')
- const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState('')
+ const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState(initial)
  const [state,select]=useState('all')
  const [time,setTime]=useState<()=>number>(()=>Date.now)
  const [,tick]=useState(0)
@@ -114,13 +114,15 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
    const age=latest?now-Date.parse(latest.Checked):Infinity
    return latest&&age>= -1000&&age<90000?latest.State:'unknown'
  }
+ const states=['all','up','degraded','down','unknown','paused']
  const rows=services.filter(s=>(state==='all'||state===health(s))&&s.Name?.toLowerCase().includes(query.toLowerCase()))
  const chosen=rows.find(s=>s.ID===id)??rows[0]
  const history=chosen?samples(chosen):[],latest=history.at(-1)
  return <div className="scroll monitors"><section>
+  <div className="monitorFilters">{states.map(k=><button key={k} className={k} aria-pressed={state===k} onClick={()=>select(k)}>{k}<b>{k==='all'?services.length:services.filter(s=>health(s)===k).length}</b></button>)}</div>
   <div className="row"><input type="search" aria-label="Find monitor" placeholder="Find monitor" value={query} onChange={e=>filter(e.target.value)}/>
-   <select aria-label="Filter by health" value={state} onChange={e=>select(e.target.value)}>{['all','up','degraded','down','unknown','paused'].map(k=><option key={k} value={k}>{k}</option>)}</select></div>
-  {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><strong>{s.Name}</strong><span className={health(s)}>{health(s)}</span></button>)}
+  </div>
+  {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><span className="monitorName"><strong>{s.Name}</strong>{!s.Paused&&samples(s).length>0&&<span className="miniTrend" aria-hidden="true">{samples(s).slice(-16).map(x=><i key={x.Checked} className={x.State}/>)}</span>}</span><span className={health(s)}>{health(s)}</span></button>)}
   <button onClick={add} disabled={busy}><Mark kind="add"/>Add service to monitor</button>
  </section><section>
   {!problem&&exhausted!=='0'&&<p role="alert">{exhausted===null?'Notification queue unavailable. Check database permissions.':exhausted+' notification deliveries exhausted all retries. Review the notifier and outbox.'}</p>}

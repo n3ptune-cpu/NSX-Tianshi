@@ -1,9 +1,9 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Mark,mount,useFeed,useTheme,type Theme} from './shared'
 import {ServiceIcon} from './icons'
 type Link={icon?:string,name:string,description:string,url:string}
 type Group={name:string,links:Link[]}
-type DirectoryData={Groups:Group[],Theme?:Theme,Widgets?:{Weather:boolean,City:string,Compact:boolean,Proxmox:boolean},
+type DirectoryData={Groups:Group[],Theme?:Theme,Widgets?:{Weather:boolean,City:string,Compact:boolean,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Columns?:number,Proxmox:boolean},
  Weather?:{Place:string,Celsius:number,Code:number,Stale:boolean},Cluster?:{Nodes:number,CPU:number,RAM:number,RootDisk:number}}
 function decode(raw:unknown){
   const x=Array.isArray(raw)?raw:(raw as DirectoryData)?.Groups
@@ -18,16 +18,23 @@ function decode(raw:unknown){
   }
   return (Array.isArray(raw)?{Groups:x}:raw) as DirectoryData
 }
+function Clock({hour12}:{hour12:boolean}){
+ const [now,setNow]=useState(()=>new Date())
+ useEffect(()=>{const timer=setInterval(()=>setNow(new Date()),10000);return ()=>clearInterval(timer)},[])
+ return <time dateTime={now.toISOString()}>{now.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · {now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hour12})}</time>
+}
 function Directory(){
+  const [closed,toggle]=useState<Set<number>>(new Set())
   const {data,failed}=useFeed('/api/directory',decode,60000)
   const [query,search]=useState('')
   useTheme(data?.Theme,'#000000','#7aa2ff',true)
   const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
-  const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
+  const groups=data?.Groups.map((g,index)=>({...g,index,links:g.links.filter(l=>
     [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   )})).filter(g=>g.links.length)
+  if(w?.Alphabetical)groups?.forEach(g=>g.links.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})))
   return <main className={w?.Compact?'directory compact':'directory'}>
-    <header><strong className="wordmark">Tianshi</strong><small>Home</small></header>
+    <header><strong className="wordmark">Tianshi</strong><div className="homeMeta">{w?.Clock&&<Clock hour12={!!w.Hour12}/>}<a href="/manage/">Management</a></div></header>
     <div className="toolbar"><div className="searchbox"><Mark kind="search"/><input type="search" autoComplete="off" placeholder="Search Google or filter services…"
       aria-label="Filter services or press Enter to search Google" value={query} onChange={e=>search(e.target.value)}
       onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing)search('');if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim())
@@ -39,10 +46,14 @@ function Directory(){
       <div className="metrics">{(['CPU','RAM','RootDisk'] as const).map(k=><label key={k}>{k==='RootDisk'?'Root disk':k} {cluster[k]}%<meter max={100} value={cluster[k]}/></label>)}</div></>:<small>Readings unavailable</small>}</section>}
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
-    <div className="grid">{groups?.map((g,i)=><section key={i}>
-      <h2><Mark kind="folder"/>{g.name} <span className="count">{g.links.length}</span></h2><div className="entries">{g.links.map((l,j)=>
-      <a key={j} href={l.url} rel="noreferrer" target="_blank"><ServiceIcon icon={l.icon} name={l.name}/><span><strong>{l.name}</strong><small>{l.description}</small></span><Mark kind="link"/></a>)}</div>
-    </section>)}</div>
+    <div className="grid" data-columns={w?.Columns}>{groups?.map(g=>{
+      const open=!!query.trim()||!closed.has(g.index)
+      return <section key={g.index}>
+      <h2><button className="groupToggle" disabled={!!query.trim()} aria-expanded={open} onClick={()=>{
+       const next=new Set(closed);if(open)next.add(g.index);else next.delete(g.index);toggle(next)
+      }}><Mark kind="folder"/>{g.name} <span className="count">{g.links.length}</span><span aria-hidden="true">{open?'−':'+'}</span></button></h2>{open&&<div className="entries">{g.links.map((l,j)=>
+      <a key={j} href={l.url} rel="noreferrer" target={w?.SameTab?"_self":"_blank"}>{!w?.HideIcons&&<ServiceIcon icon={l.icon} name={l.name}/>}<span><strong>{l.name}</strong><small>{l.description}</small></span><Mark kind="link"/></a>)}</div>}
+    </section>})}</div>
   </main>
 }
 mount(<Directory/>)
