@@ -5,6 +5,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 ## Private directory and management
 
 - [x] Verify mixed grants, logout and active revocation in Chromium against disposable PostgreSQL 17 with synthetic identities.
+- [x] Require fresh sign-in after the gate observes final revocation, even if access is restored.
 
 - [x] IP-only Home and Pocket ID management with no local administrator password. Keep the service inventory restricted to administrators.
 - [x] Search, Google fallback, grouped services, compact layout, per-page themes, icons and custom JPEG wallpapers.

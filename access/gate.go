@@ -145,8 +145,22 @@ func (g *gate) sessionFor(r *http.Request) session {
 }
 
 func (g *gate) current(r *http.Request) bool {
+	return g.activeSession(r).subject != ""
+}
+
+func (g *gate) activeSession(r *http.Request) session {
 	s := g.sessionFor(r)
-	return time.Now().Before(s.until) && g.allowedSubject(r.Context(), s.subject)
+	if s.subject == "" {
+		return session{}
+	}
+	if time.Now().Before(s.until) && g.allowedSubject(r.Context(), s.subject) {
+		return s
+	}
+	// Once access fails, restoring grants must require a fresh sign-in.
+	g.mu.Lock()
+	delete(g.sessions, key(r, sessionCookie))
+	g.mu.Unlock()
+	return session{}
 }
 func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
@@ -231,10 +245,8 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 	sid := key(r, sessionCookie)
-	g.mu.Lock()
-	s := g.sessions[sid]
-	g.mu.Unlock()
-	if !time.Now().Before(s.until) || !g.allowedSubject(r.Context(), s.subject) {
+	s := g.activeSession(r)
+	if s.subject == "" {
 		http.Error(w, "Authentication required", 401)
 		return
 	}

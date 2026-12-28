@@ -90,4 +90,8 @@ with sync_playwright() as pw:
     change(owner, "revoke", "south", {})
     assert guest.request.get(config).status == 401
     login(guest, "guest", 403)
+    change(owner, "grant", "south", dict(ID="south", SiteID="south", Subject="guest", Role="viewer"))
+    assert guest.request.get(config).status == 401
+    login(guest, "guest")
+    assert guest.request.get(config).status == 200
     browser.close()

@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Session revocation · work/tianshi-sites · base 23674b0
+
+The gate now drops a session when a protected request observes loss of all access. A failed grant lookup also requires fresh login. Revocation and restoration between requests can go unobserved. Next review grant versioning for idle sessions. Go formatting, unit tests and the complete sandbox suite passed, including PostgreSQL-backed Chromium regrant and fresh login. Live issuer and proxy checks remain pending because the sandbox uses synthetic identities and loopback TLS.
+
 ## Debian sandbox · work/tianshi-sites · base 5a8f421
 
 Use the shared checkout and the WSL2 instructions in deploy/README.md. The complete sandbox suite passed with PostgreSQL 17 over Unix sockets, including editor persistence, mixed grants, logout and active revocation. Go formatting and unit tests passed. The browser fixture accepts a loopback test certificate and simulates identity. Live Pocket ID, proxy TLS, staging and deployment remain outside this local run. Next verify session behaviour after granting access again.
