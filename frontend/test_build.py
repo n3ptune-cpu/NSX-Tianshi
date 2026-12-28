@@ -110,10 +110,18 @@ with sync_playwright() as pw:
                 p.fill("input","Service 149")
                 p.get_by_text("1–1 of 1").wait_for()
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
-                for role in ("viewer","editor"):
+                for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()
                     assert p.get_by_text("Appearance & notice",exact=True).count()==int(role=="editor")
+                    assert bool(p.locator('nav button[aria-label="Incidents & maintenance"]').count())==(role=="responder")
+                    if role=="responder":
+                        if width<=760:
+                            p.get_by_role("button", name="Open navigation").click()
+                        p.get_by_role("button", name="Incidents & maintenance",exact=True).click()
+                        p.get_by_role("button", name="Add event",exact=True).click()
+                        assert p.locator("select").first.input_value()=="one"
+                        assert not p.locator('[name="ServiceID"]').count()
                 visit({}, "Sign in with Pocket ID",401)
                 assert not p.locator("article").count()
             assert not errors, errors

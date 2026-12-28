@@ -4,7 +4,7 @@ import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
 export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
- Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
+ SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
 type Config={Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
 const endpoint='/api/manage/config'
@@ -41,7 +41,7 @@ function Management(){
  function accept(body:{Revision:number,Config:Config,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
    setAdmin(body.Admin===true);setRoles(body.Roles??{})
-   if(body.Admin!==true)go(6)
+   if(body.Admin!==true&&page!==3)go(6)
    version(body.Revision);configure(body.Config)
  }
  useEffect(()=>{
@@ -69,13 +69,16 @@ function Management(){
      <Mark kind={pages.length?'eye':'lock'}/>{pages.length?pages.length===1?pages[0]:pages.length+' pages':'Private'}
    </span>
  }
+ const eventSites=sites.filter(site=>admin||roles[site.ID]==='responder')
+ const pageName=(id?:string)=>{const site=sites.find(s=>s.ID===(id||'default'));return site?.Slug?'/status/'+site.Slug+'/':'Default'}
+ const eventSite=eventSites.find(s=>s.ID===(draft?.SiteID||'default'))??eventSites[0]
  const siteRows:Item[]=sites.map(site=>({ID:site.ID,Name:site.Theme.Title||'Status',Site:site}))
  const pages:Item[][]=[services,homes,statuses,cfg.Events??[],(['Home','Status','Management'] as const).map(ID=>({...cfg[ID],ID,Name:ID})),[{...cfg.Widgets,ID:'Home',Name:'Home widgets'}],siteRows,[],(cfg.Grants??[]).map(g=>({ID:g.ID,Name:g.Subject,Grant:g}))]
  function design(site:Site){
    go(4);edit({...site.Theme,ID:site.ID,Name:site.Theme.Title||'Status',Site:site,Notice:site.Notice});notify('')
  }
- function cancel(){if(draft?.Site||!admin)go(6);edit(undefined);notify('')}
- const rows=pages[page].filter(x=>(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+ function cancel(){if(draft?.Site||(!admin&&page!==3))go(6);edit(undefined);notify('')}
+ const rows=pages[page].filter(x=>(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,page===3?pageName(x.SiteID):'',...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
  const start=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/10)*10))
  function jump(n:number,g='',key:typeof scope='HomeGroup'){drawer.current?.close();setScope(key);go(n);skip(0);search('');filter(g);edit(undefined);notify('')}
  async function save(e:FormEvent<HTMLFormElement>){
@@ -88,7 +91,7 @@ function Management(){
    if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),
      Published:f.has('Published'),ShareHistory:f.has('Published')&&f.has('ShareHistory'),PublicLabel:str('PublicLabel'),StatusGroup:str('StatusGroup')}
    else if(page<3)Value={ID,Name:str('Name'),Hidden:f.has('Hidden')}
-   else if(page===3)Value={ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
+   else if(page===3)Value={ID,SiteID:eventSite?.ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
    else if(page===4)Value=style
    else if(page===6)Value={ID,Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
@@ -117,7 +120,7 @@ function Management(){
    if(publicChange){
      const details=page===6?[str('Slug'),f.has('Enabled')?'Published':'Disabled',...JSON.parse(str('Listings')).map((x:{Label:string,Group:string,History:boolean})=>x.Group+' / '+x.Label+(x.History?' + history':''))]:page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
        f.has('ShareHistory')?'30 days of history and response times':'Current status only']:
-       page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[str('Title'),str('Message'),str('Start'),str('End')]:
+       page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[pageName(eventSite?.ID),str('ServiceID')?'Service-specific':'Entire page',str('Title'),str('Message'),str('Start'),str('End')]:
        [str('Title')||'Tianshi',str('Notice'),str('WallpaperID'),upload instanceof File&&upload.size?upload.name:'']
      if(!confirm(['Approve for public display?',...details].join('\n')))return
    }
@@ -175,7 +178,7 @@ function Management(){
       <button title={toggle} aria-label={toggle} onClick={()=>mobile?drawer.current?.close():collapse(!rail)}><SymbolIcon id={mobile?8:6}/></button>
     </div>
     <nav aria-label="Management sections">
-    {(admin?[0,1,7,6,2,3,4,5,8]:[6]).map(i=>{
+    {(admin?[0,1,7,6,2,3,4,5,8]:eventSites.length?[6,3]:[6]).map(i=>{
       const title=titles[i]
       const section=['Directory','','','','Workspace','','Publishing','Monitoring','Access'][i]
       const key=i===2?'StatusGroup':'HomeGroup'
@@ -227,15 +230,20 @@ function Management(){
  <section><IconPicker initial={draft.Icon} name={draft.Name}/>
  <h2>Other status pages</h2>
  {sites.filter(site=>site.Listings?.some(l=>l.ServiceID===draft.ID)).map(site=><div key={site.ID} className="siteLine">/status/{site.Slug}/ <small>{site.Enabled?'Published':'Draft'}</small></div>)}
+ {(draft.Published||sites.some(s=>s.Listings?.some(l=>l.ServiceID===draft.ID)))&&<button type="button" className="removeListings" onClick={()=>{if(confirm('Remove this service from all status pages, including drafts? This discards page labels and unsaved edits. Monitoring and Home are unchanged.'))void submit('unpublish',draft.ID,{},true)}}>Unpublish everywhere</button>}
  <small>Manage other sites in Status pages. Editing the service URL does not change the approved monitoring target.</small></section></div>}
  {(page===1||page===2)&&input('Name','Name')}
  {(page===1||page===2)&&check('Hidden','Hide this group')}
  {page===3&&<>
+ <label>Status page<select value={eventSite?.ID} disabled={!!draft.Kind} onChange={e=>edit({...draft,SiteID:e.target.value,ServiceID:''})}>
+ {eventSites.map(s=><option key={s.ID} value={s.ID}>{pageName(s.ID)} · {s.Theme.Title||'Status'}{s.Enabled?'':' (draft)'}</option>)}</select></label>
  <label>Type<select name="Kind" defaultValue={draft.Kind}><option value="incident">Incident</option><option value="maintenance">Maintenance</option></select></label>
  {input('Title','Public title')}
  <label>Public message<textarea name="Message" required defaultValue={draft.Message}/></label>
- <label>Affected service<select name="ServiceID" defaultValue={draft.ServiceID}><option value="">All services</option>
- {services.filter(s=>s.Published||s.ID===draft.ServiceID).map(s=><option key={s.ID} value={s.ID}>{s.Published?s.PublicLabel:(s.Name+' (unpublished)')}</option>)}</select></label>
+ {admin?<label>Affected service<select key={eventSite?.ID} name="ServiceID" defaultValue={draft.ServiceID}><option value="">All services</option>
+ {eventSite?.ID!=='default'?<>
+ {eventSite?.Listings?.map(l=><option key={l.ServiceID} value={l.ServiceID}>{l.Label}</option>)}
+ {draft.ServiceID&&!eventSite?.Listings?.some(l=>l.ServiceID===draft.ServiceID)&&<option value={draft.ServiceID}>Unlisted service</option>}</>:services.filter(s=>s.Published||s.ID===draft.ServiceID).map(s=><option key={s.ID} value={s.ID}>{s.Published?s.PublicLabel:(s.Name+' (unpublished)')}</option>)}</select></label>:<small>Applies to the entire selected page.</small>}
  <label>Start · UTC<input name="Start" type="datetime-local" required defaultValue={utc(draft.Start)}/></label>
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
@@ -244,8 +252,8 @@ function Management(){
  {page===8&&<section><h2>Assign page access</h2>
  <label>Pocket ID subject<input name="Subject" required defaultValue={draft.Grant?.Subject}/><small>Use the exact issuer subject ID, not an email address.</small></label>
  <label>Page<select name="SiteID" required defaultValue={draft.Grant?.SiteID||''}><option value="">Choose page</option>{sites.map(v=><option key={v.ID} value={v.ID}>{v.Theme.Title||'Status'} /{v.Slug}</option>)}</select></label>
- <label>Role<select name="Role" defaultValue={draft.Grant?.Role||'viewer'}><option value="viewer">Viewer</option><option value="editor">Editor</option></select></label>
- <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Administrators control membership, publishing and permissions.</small></section>}
+ <label>Role<select name="Role" defaultValue={draft.Grant?.Role||'viewer'}><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="responder">Responder</option></select></label>
+ <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Responders can post and update page-wide incidents and maintenance. Administrators control membership, publishing and permissions.</small></section>}
  {page===5&&<>{check('Compact','Compact rows')}{check('Weather','Weather')}{input('City','City',false)}{check('Proxmox','Proxmox cluster')}</>}
  </fieldset><div className="row editorActions"><button type="button" disabled={busy} onClick={cancel}>Cancel</button><button disabled={busy}>Save changes</button></div></form>:<>
  <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder={page===0?'Search services or pages…':'Search…'} value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
@@ -255,7 +263,7 @@ function Management(){
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>Add {['service','home group','status group','event'][page]}</button>)}</div>
  <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+10).map(x=>
  <article key={x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
- page===3?utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
+ page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
  {page===0&&visibility(x)}
  {x.Site?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}

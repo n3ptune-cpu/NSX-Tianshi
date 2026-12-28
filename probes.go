@@ -2,12 +2,14 @@ package snapshot
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -63,9 +65,20 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 	}
 	out := make(map[string]HealthCheck)
 	for _, target := range targets {
+		if !monitorID.MatchString(target.ID) || out[target.ID] != nil {
+			return nil, errPolicy
+		}
+		if u, err := url.Parse(target.URL); err == nil && (u.Scheme == "tcp" || u.Scheme == "tls" || u.Scheme == "dns") {
+			check, err := networkCheck(u, target.Address)
+			if err != nil {
+				return nil, errPolicy
+			}
+			out[target.ID] = check
+			continue
+		}
 		client, err := approvedClient(target.URL, target.Address, false)
 		u, parseErr := url.Parse(target.URL)
-		if err != nil || parseErr != nil || u.RawQuery != "" || !monitorID.MatchString(target.ID) || out[target.ID] != nil {
+		if err != nil || parseErr != nil || u.RawQuery != "" {
 			return nil, errPolicy
 		}
 		out[target.ID] = func(ctx context.Context) Outcome {
@@ -73,6 +86,63 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 		}
 	}
 	return out, nil
+}
+
+// The operator registry fixes every destination, including the DNS resolver.
+func networkCheck(u *url.URL, addr netip.AddrPort) (HealthCheck, error) {
+	host := u.Hostname()
+	if !addr.IsValid() || host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Port() == "" {
+		return nil, errPolicy
+	}
+	if _, err := approvedClient("https://"+u.Host, addr, true); err != nil {
+		return nil, errPolicy
+	}
+	if u.Scheme == "tcp" && u.Host != addr.String() {
+		return nil, errPolicy
+	}
+	if u.Scheme == "dns" && (addr.Port() != 53 || !strings.Contains(host, ".") || strings.HasSuffix(host, ".") || strings.Contains(host, "..") || !regexp.MustCompile("^[A-Za-z0-9_.-]+$").MatchString(host) || len(host) > 253) {
+		return nil, errPolicy
+	}
+	if _, err := netip.ParseAddr(host); u.Scheme == "dns" && err == nil {
+		return nil, errPolicy
+	}
+	return func(ctx context.Context) Outcome {
+		dial := &net.Dialer{Timeout: 5 * time.Second}
+		switch u.Scheme {
+		case "tcp":
+			conn, err := dial.DialContext(ctx, "tcp", addr.String())
+			if err != nil {
+				return Failed
+			}
+			conn.Close()
+			return Healthy
+		case "tls":
+			d := tls.Dialer{NetDialer: dial, Config: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}
+			conn, err := d.DialContext(ctx, "tcp", addr.String())
+			if err != nil {
+				return Failed
+			}
+			defer conn.Close()
+			certs := conn.(*tls.Conn).ConnectionState().PeerCertificates
+			if len(certs) > 0 && time.Until(certs[0].NotAfter) > 14*24*time.Hour {
+				return Healthy
+			}
+			return Failed
+		case "dns":
+			resolver := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				if network != "udp" && network != "tcp" {
+					return nil, errPolicy
+				}
+				return dial.DialContext(ctx, network, addr.String())
+			}}
+			answers, err := resolver.LookupTXT(ctx, host+".")
+			if err == nil && len(answers) > 0 {
+				return Healthy
+			}
+			return Failed
+		}
+		return Unknown
+	}, nil
 }
 
 func probe(ctx context.Context, client *http.Client, raw string) Outcome {

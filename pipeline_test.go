@@ -37,6 +37,26 @@ func TestDiscordNotification(t *testing.T) {
 		}
 	}
 }
+func TestPinnedProtocols(t *testing.T) {
+	for _, test := range []struct {
+		raw, addr string
+		valid     bool
+	}{
+		{"tcp://192.0.2.1:443", "192.0.2.1:443", true},
+		{"tls://health.invalid:443", "192.0.2.1:443", true},
+		{"dns://_health.example.invalid:53", "192.0.2.1:53", true},
+		{"dns://192.0.2.1:53", "192.0.2.1:53", false},
+		{"dns://example.invalid:22", "192.0.2.1:22", false},
+		{"tcp://192.0.2.2:443", "192.0.2.1:443", false},
+		{"tcp://127.0.0.1:22", "127.0.0.1:22", false},
+		{"tls://health.invalid:443/login", "192.0.2.1:443", false},
+	} {
+		_, err := Registry([]Target{{"svc", test.raw, netip.MustParseAddrPort(test.addr)}})
+		if (err == nil) != test.valid {
+			t.Fatal(test.raw, err)
+		}
+	}
+}
 func TestTargetPolicy(t *testing.T) {
 	target := Target{"demo", "https://health.invalid/ready", netip.MustParseAddrPort("192.0.2.1:443")}
 	if _, err := Registry([]Target{target}); err != nil {
@@ -106,6 +126,24 @@ func TestMeasurementHandoff(t *testing.T) {
 	}
 	if _, err := readSamples(dir); err == nil {
 		t.Fatal("accepted invalid reading")
+	}
+}
+
+func TestSiteEvents(t *testing.T) {
+	now := time.Now().UTC()
+	cfg := store.Config{Sites: []store.Site{{ID: "one", Slug: "first", Enabled: true, Theme: store.Theme{Title: "First"}}, {ID: "two", Slug: "second", Enabled: true, Theme: store.Theme{Title: "Second"}}}, Events: []store.Event{{ID: "a", Kind: "incident", Title: "OnlyRoot", Message: "Update", Start: now}, {ID: "b", Kind: "incident", SiteID: "one", Title: "OnlyFirst", Message: "Update", Start: now}}}
+	root, err := buildFeed(cfg, nil, now, time.Minute, nil)
+	if err != nil || bytes.Contains(root, []byte("OnlyFirst")) || !bytes.Contains(root, []byte("OnlyRoot")) {
+		t.Fatal(err, string(root))
+	}
+	dir := t.TempDir()
+	if err := publishSites(dir, cfg, nil, now, time.Minute, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "sites.json"))
+	var pages map[string]json.RawMessage
+	if err != nil || json.Unmarshal(b, &pages) != nil || len(pages) != 2 || bytes.Contains(b, []byte("OnlyRoot")) || !bytes.Contains(pages["first"], []byte("OnlyFirst")) || bytes.Contains(pages["second"], []byte("OnlyFirst")) {
+		t.Fatal(err, string(b))
 	}
 }
 

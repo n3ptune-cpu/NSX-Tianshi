@@ -82,7 +82,7 @@ ON CONFLICT(service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`,
 
 func maintenance(c Config, x Observation) bool {
 	for _, e := range c.Events {
-		if e.Kind == "maintenance" && (e.ServiceID == "" || e.ServiceID == x.ID) &&
+		if e.Page() == "default" && !e.NoticeOnly && e.Kind == "maintenance" && (e.ServiceID == "" || e.ServiceID == x.ID) &&
 			e.End != nil && !x.Checked.Before(e.Start) && x.Checked.Before(*e.End) {
 			return true
 		}

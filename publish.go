@@ -108,6 +108,9 @@ func renderFeed(c store.Config, results map[string]Monitor, now time.Time, ttl t
 		}
 	}
 	for _, e := range c.Events {
+		if e.Page() != "default" {
+			continue
+		}
 		if e.ServiceID != "" && names[e.ServiceID] == "" {
 			continue
 		}
@@ -198,6 +201,12 @@ func publishSites(dir string, cfg store.Config, readings map[string]Monitor, now
 			continue
 		}
 		c := store.Config{Status: p.Theme, DefaultNotice: p.Notice}
+		for _, event := range cfg.Events {
+			if event.Page() == p.ID {
+				event.SiteID = ""
+				c.Events = append(c.Events, event)
+			}
+		}
 		groups := map[string]string{}
 		for _, x := range p.Listings {
 			if _, found := groups[x.Group]; !found {

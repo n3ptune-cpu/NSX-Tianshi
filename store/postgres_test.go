@@ -24,6 +24,49 @@ func fixture() Config {
 		Widgets: Widgets{City: "Example", Weather: true, Proxmox: true},
 		Events:  []Event{{ID: "a", Kind: "maintenance", Title: "Test", Message: "Scheduled", ServiceID: "test", Start: end.Add(-time.Hour), End: &end}}}
 }
+func TestMaintenanceScope(t *testing.T) {
+	c := fixture()
+	x := Observation{ID: "test", Checked: time.Now()}
+	if !maintenance(c, x) {
+		t.Fatal("expected maintenance")
+	}
+	c.Events[0].SiteID = "extra"
+	if maintenance(c, x) {
+		t.Fatal("site notice silenced global alerts")
+	}
+	c.Events[0].SiteID = ""
+	c.Events[0].NoticeOnly = true
+	if maintenance(c, x) {
+		t.Fatal("delegated notice silenced global alerts")
+	}
+}
+func TestResponderScope(t *testing.T) {
+	c := fixture()
+	c.Sites = []Site{{ID: "north", Slug: "north", Theme: Theme{Title: "North"}, Listings: []Listing{{ServiceID: "test", Label: "Web", Group: "Apps"}}}}
+	roles := map[string]string{"north": "responder", "default": "viewer"}
+	m := change{Kind: "event", ID: "north_event", Approved: true, Value: []byte(`{"ID":"north_event","SiteID":"north","Kind":"incident","Title":"Offline","Message":"Investigating","Start":"2026-12-01T10:00:00Z"}`)}
+	if c.applySite(m, "issuer", false, roles) != nil || c.Validate() != nil || len(c.scoped(roles).Events) != 1 {
+		t.Fatal("responder")
+	}
+	if c.delegatedChange(m, map[string]string{"north": "editor"}) {
+		t.Fatal("editor escalated")
+	}
+	for _, bad := range []string{strings.Replace(string(m.Value), "north_event", "a", 1), strings.Replace(string(m.Value), `"north"`, `"default"`, 1), strings.Replace(string(m.Value), `"Kind"`, `"ServiceID":"test","Kind"`, 1)} {
+		x := m
+		x.Value = []byte(bad)
+		if strings.Contains(bad, `"ID":"a"`) {
+			x.ID = "a"
+		}
+		if c.delegatedChange(x, roles) {
+			t.Fatal("cross scope", bad)
+		}
+	}
+	remove := change{Kind: "unpublish", ID: "test", Approved: true}
+	if c.applySite(remove, "issuer", false, roles) == nil || c.applySite(remove, "issuer", true, nil) != nil || c.Services[0].Published || len(c.Sites[0].Listings) != 0 || len(c.Events) != 2 || c.Validate() != nil {
+		t.Fatal("global unpublish")
+	}
+}
+
 func TestUnpublishWithEvent(t *testing.T) {
 	c := fixture()
 	c.Services[0].Published = false
@@ -206,6 +249,14 @@ func TestPostgres(t *testing.T) {
 	}
 	if len(sent) != 2 || !sent[0] || sent[1] {
 		t.Fatal("incorrect alert sequence", sent)
+	}
+	if _, err := s.pool.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down,attempts) VALUES('sample',now(),true,5)"); err != nil {
+		t.Fatal(err)
+	}
+	report := httptest.NewRecorder()
+	s.Manage(report, httptest.NewRequest("GET", "/api/manage/config?view=monitors", nil), "owner", "issuer", true)
+	if report.Code != 200 || report.Header().Get("X-Tianshi-Exhausted") != "1" {
+		t.Fatal("missing failed deliveries", report.Code)
 	}
 	got.Sites = []Site{
 		{ID: "one", Slug: "studio", Theme: Theme{Title: "Studio"}, Listings: []Listing{{ServiceID: "test", Label: "Public", Group: "Group"}}},

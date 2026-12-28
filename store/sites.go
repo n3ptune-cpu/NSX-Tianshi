@@ -48,7 +48,7 @@ func (c Config) validateSites(services map[string]bool) error {
 	for _, g := range c.Grants {
 		k := [3]string{g.Issuer, g.Subject, g.SiteID}
 		if grants[g.ID] || !identifier.MatchString(g.ID) || pairs[k] || !ids[g.SiteID] || !text(g.Issuer, 512) ||
-			!text(g.Subject, 512) || strings.TrimSpace(g.Subject) != g.Subject || (g.Role != "viewer" && g.Role != "editor") {
+			!text(g.Subject, 512) || strings.TrimSpace(g.Subject) != g.Subject || (g.Role != "viewer" && g.Role != "editor" && g.Role != "responder") {
 			return ErrInvalid
 		}
 		grants[g.ID], pairs[k] = true, true
@@ -90,6 +90,11 @@ func (s *Store) Delegated(ctx context.Context, issuer, actor string) bool {
 // inventory, monitor IDs, grants, other themes or the default page by accident.
 func (c Config) scoped(roles map[string]string) Config {
 	var out Config
+	for _, e := range c.Events {
+		if e.NoticeOnly && e.ServiceID == "" && roles[e.Page()] == "responder" {
+			out.Events = append(out.Events, e)
+		}
+	}
 	if roles["default"] != "" {
 		out.Status = c.Status
 		out.DefaultNotice = c.DefaultNotice
@@ -122,12 +127,69 @@ func prepareImage(t *Theme, old Theme) error {
 	return err
 }
 
+// Responders can post page-wide updates only. Check both the new destination
+// and the stored record so a guessed ID cannot move another page's event.
+func (c Config) delegatedChange(m change, roles map[string]string) bool {
+	if m.Kind == "presentation" {
+		return roles[m.ID] == "editor"
+	}
+	if m.Kind != "event" {
+		return false
+	}
+	var e Event
+	if decodeOne(strings.NewReader(string(m.Value)), &e) != nil || e.ID != m.ID || e.ServiceID != "" || roles[e.Page()] != "responder" {
+		return false
+	}
+	for _, old := range c.Events {
+		if old.ID == m.ID {
+			return old.NoticeOnly && old.Page() == e.Page() && old.ServiceID == ""
+		}
+	}
+	return true
+}
 func (c *Config) applySite(m change, issuer string, admin bool, roles map[string]string) error {
-	if !admin && (m.Kind != "presentation" || roles[m.ID] != "editor") {
+	if !admin && !c.delegatedChange(m, roles) {
 		return ErrInvalid
 	}
 	parse := func(dst any) error { return decodeOne(strings.NewReader(string(m.Value)), dst) }
 	switch m.Kind {
+	case "event":
+		var e Event
+		if !m.Approved || parse(&e) != nil {
+			return ErrInvalid
+		}
+		if !admin || e.Page() != "default" {
+			e.NoticeOnly = true
+		}
+		for _, old := range c.Events {
+			if old.ID == m.ID {
+				if old.Page() != e.Page() {
+					return ErrInvalid
+				}
+				e.NoticeOnly = old.NoticeOnly || e.NoticeOnly
+			}
+		}
+		return replace(&c.Events, m.ID, e, func(v Event) string { return v.ID })
+	case "unpublish":
+		if !admin || !m.Approved {
+			return ErrInvalid
+		}
+		for i, s := range c.Services {
+			if s.ID != m.ID {
+				continue
+			}
+			c.Services[i].Published = false
+			c.Services[i].ShareHistory = false
+			for j, site := range c.Sites {
+				for k, x := range site.Listings {
+					if x.ServiceID == s.ID {
+						c.Sites[j].Listings = append(site.Listings[:k], site.Listings[k+1:]...)
+						break
+					}
+				}
+			}
+			return nil
+		}
 	case "monitor":
 		var x struct{ Paused bool }
 		if parse(&x) != nil {

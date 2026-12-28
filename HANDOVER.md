@@ -1,5 +1,7 @@
 # Tianshi development handover
 
+See [ROADMAP.md](ROADMAP.md) for the full release checklist. The latest local branch extends the checkpoint below. Responders can create and update page-wide notices in the incident timeline on assigned pages. Only administrators edit service-specific events. Additional page and responder maintenance does not suppress installation alerts. Unpublish everywhere also removes draft listings. No rollout has taken place.
+
 **28 December 2026 · sandbox changes based on 84400944.** No production deployment. Home and its directory are accessible to every allowlisted client, including delegated users. Keep the network boundary in mind before granting proxy or VPN access. Management still requires Pocket ID. The full inventory is administrator-only.
 
 Status freshness uses the response Date and Age headers with elapsed browser time. Preserve Date at the proxy. Unpublishing on the default page retains scoped events but hides them there. Republishing restores them. Extra sites are independent. Search the inventory by public page path to check visibility. Optional Discord delivery is installation-wide and carries internal service IDs. See deploy/README.md.

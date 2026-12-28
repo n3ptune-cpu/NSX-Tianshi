@@ -4,7 +4,7 @@ import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
 export type Site={ID:string,Slug:string,Enabled:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
-export type Grant={ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'}
+export type Grant={ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'|'responder'}
 type Save=(kind:string,id:string,value:object,approve?:boolean,upload?:boolean)=>Promise<void>
 
 const presets={
@@ -85,6 +85,7 @@ export function SiteSettings({site,services}:{site:Site,services:Item[]}){
 type Reading={State:string,MS:number,Checked:string}
 export function Monitors({services,save,busy,add}:{services:Item[],save:Save,busy:boolean,add:()=>void}){
  const [data,setData]=useState<Record<string,Reading[]>>({})
+ const [exhausted,setExhausted]=useState<string|null>('0')
  const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState('')
  const [state,select]=useState('all')
  const [time,setTime]=useState<()=>number>(()=>Date.now)
@@ -98,7 +99,7 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
        const r=await fetch('/api/manage/config?view=monitors',{signal:abort.signal,cache:'no-store',redirect:'error'})
        if(!r.ok)throw Error()
        const readTime=serverClock(r)
-       setData(await r.json());setTime(()=>readTime);fail(false)
+       setData(await r.json());setExhausted(r.headers.get("X-Tianshi-Exhausted"));setTime(()=>readTime);fail(false)
      }catch{setData({});fail(true)}
      if(!abort.signal.aborted)timer=window.setTimeout(load,30000)
    }
@@ -122,6 +123,7 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
   {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><strong>{s.Name}</strong><span className={health(s)}>{health(s)}</span></button>)}
   <button onClick={add} disabled={busy}><Mark kind="add"/>Add service to monitor</button>
  </section><section>
+  {!problem&&exhausted!=='0'&&<p role="alert">{exhausted===null?'Notification queue unavailable. Check database permissions.':exhausted+' notification deliveries exhausted all retries. Review the notifier and outbox.'}</p>}
   {problem&&<p role="alert">Readings unavailable. Check the monitoring service and database permissions.</p>}
   {chosen?<><div className="row"><h2>{chosen.Name}</h2><button disabled={busy} onClick={()=>save('monitor',chosen.ID,{Paused:!chosen.Paused})}>{chosen.Paused?'Resume':'Pause'} checks</button></div>
    <p>Registry ID <code>{chosen.ID}</code></p>

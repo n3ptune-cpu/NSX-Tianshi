@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -176,11 +177,16 @@ func (s *Store) Manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		// Keep the readings available even if the limited outbox grant is missing.
+		var failed int64
+		if err := s.pool.QueryRow(ctx, "SELECT count(attempts) FROM tianshi.outbox WHERE attempts>=5").Scan(&failed); err == nil {
+			w.Header().Set("X-Tianshi-Exhausted", strconv.FormatInt(failed, 10))
+		}
 		json.NewEncoder(w).Encode(recent)
 		return
 	}
 	roles := c.permissions(issuer, actor)
-	if !admin && (len(roles) == 0 || r.Method == "POST" && (m.Kind != "presentation" || roles[m.ID] != "editor")) {
+	if !admin && (len(roles) == 0 || r.Method == "POST" && !c.delegatedChange(m, roles)) {
 		http.Error(w, "Forbidden", 403)
 		return
 	}

@@ -18,6 +18,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 (cd frontend && npm ci --ignore-scripts && npm run build)
 go build -o "$scratch/tianshi" ./cmd/tianshi
+"$PYTHON" -B deploy/test_status.py
 go vet ./...
 go test -count=1 -race ./...
 go test -count=10 -race -run '^TestCollector' .

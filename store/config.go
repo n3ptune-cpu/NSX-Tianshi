@@ -36,10 +36,22 @@ type Widgets struct {
 	Weather, Proxmox, Compact bool
 }
 type Event struct {
-	ID, Kind, Title, Message, ServiceID string
-	Start                               time.Time
-	End                                 *time.Time
+	ID, Kind, Title, Message string
+	ServiceID                string `json:"ServiceID,omitempty"`
+	SiteID                   string `json:"SiteID,omitempty"`
+	NoticeOnly               bool   `json:"NoticeOnly,omitempty"`
+	Start                    time.Time
+	End                      *time.Time
 }
+
+// Events saved before multi-site support belong to the default page.
+func (e Event) Page() string {
+	if e.SiteID == "" {
+		return "default"
+	}
+	return e.SiteID
+}
+
 type Config struct {
 	Sites                    []Site
 	Grants                   []Grant
@@ -119,7 +131,14 @@ func (c Config) Validate() error {
 		return ErrInvalid
 	}
 	ids := map[string]bool{}
+	sites := map[string]bool{"default": true}
+	for _, site := range c.Sites {
+		sites[site.ID] = true
+	}
 	for _, ev := range c.Events {
+		if !sites[ev.Page()] {
+			return ErrInvalid
+		}
 		if !identifier.MatchString(ev.ID) || ids[ev.ID] || !text(ev.Title, 180) || !text(ev.Message, 2000) || ev.Start.IsZero() || ev.Kind != "incident" && ev.Kind != "maintenance" || ev.Kind == "maintenance" && ev.End == nil || ev.End != nil && !ev.End.After(ev.Start) || ev.ServiceID != "" && !services[ev.ServiceID] {
 			return ErrInvalid
 		}

@@ -1,0 +1,34 @@
+# Tianshi release checklist
+
+This is a development build. Checked items describe code in the sandbox. Live acceptance is tracked separately. Tianshi watches, Fairy controls.
+
+## Private directory and management
+
+- [x] IP-only Home and Pocket ID management with no local administrator password. Keep the service inventory restricted to administrators.
+- [x] Search, Google fallback, grouped services, compact layout, per-page themes, icons and custom JPEG wallpapers.
+- [x] Independent status pages with public labels, service selection, history, notices and page-specific incident and maintenance timelines.
+- [x] Per-page viewer, editor and responder grants. Keep membership and target selection administrator-only.
+- [x] Search service publication paths and remove a service from all public pages and drafts in one change.
+- [ ] Rehearse mixed grants, revocation during live Pocket ID sessions and issuer outages behind the actual proxy.
+- [ ] Review the three layouts with realistic service counts, keyboard navigation, contrast, long names and phone widths. Verify automatic Google search, five-minute weather refresh and cluster totals from one read-only Proxmox token.
+- [ ] Review custom domains separately. Until then use one public host with /status/slug/ routes.
+
+## Monitoring and notifications
+
+- [x] Approved HTTP and HTTPS checks, bounded execution, pause and resume, failure thresholds, 30-day UTC history and outage/recovery delivery.
+- [x] Optional Discord payloads with mentions disabled. Keep the installation-wide channel private.
+- [x] Add pinned TCP, DNS TXT and TLS expiry registry checks and a standalone external canary checker.
+- [ ] Add optional ICMP checks. Verify cancellation, denied egress and failure thresholds with synthetic endpoints.
+- [x] Add compressed-time collector tests for 167 and 256 slow monitors and an admin warning for exhausted deliveries.
+- [ ] Confirm active migration count. Measure full-stack throughput and observation loss during publisher downtime in staging.
+- [ ] Add separate per-page notification destinations with public labels, destination-specific retries, rate limiting and scoped maintenance. Never pass webhook secrets to browsers.
+- [ ] Rehearse an outage and recovery in a test channel, including provider downtime and duplicate delivery.
+- [ ] Run an independent freshness and canary check from NSX-FONTAINE. Alert independently of Tianshi if the feed is stale or checks stop.
+
+## Deployment gates
+
+- [ ] Confirm old Kuma credentials and webhooks were rotated with their owners. Review outstanding incident follow-up privately. Migrate only reviewed targets.
+- [ ] Back up the existing guest. Stage native systemd roles in an unprivileged Debian LXC on NSX-SNEZHNAYA. Verify socket-only PostgreSQL, peer mappings, control directory, separate grants, migrations, retention, restore and rollback.
+- [ ] Verify NGINX trust boundaries, proxy certificates, OpenWrt and host egress rules, IPv4, IPv6 and tailnet isolation. The public listener must serve only public assets and snapshots.
+- [ ] Verify logs capture host, actor and configuration changes without tokens. Review alert and database retention and test restart and stale control behavior.
+- [ ] Conduct independent review, confirm the MIT licence and AI-assisted development disclosure are present in release assets, update the handover and obtain release approval before publishing or cutting over DNS.
