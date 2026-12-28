@@ -24,12 +24,12 @@ function Clock({hour12}:{hour12:boolean}){
  return <time dateTime={now.toISOString()}>{now.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})} · {now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hour12})}</time>
 }
 function Directory(){
-  const [closed,toggle]=useState<Set<number>>(new Set())
+  const [closed,toggle]=useState<Set<string>>(new Set())
   const {data,failed}=useFeed('/api/directory',decode,60000)
   const [query,search]=useState('')
   useTheme(data?.Theme,'#000000','#7aa2ff',true)
   const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
-  const groups=data?.Groups.map((g,index)=>({...g,index,links:g.links.filter(l=>
+  const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
     [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   )})).filter(g=>g.links.length)
   if(w?.Alphabetical)groups?.forEach(g=>g.links.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})))
@@ -47,10 +47,10 @@ function Directory(){
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
     <div className="grid" data-columns={w?.Columns}>{groups?.map(g=>{
-      const open=!!query.trim()||!closed.has(g.index)
-      return <section key={g.index}>
+      const open=!!query.trim()||!closed.has(g.name)
+      return <section key={g.name}>
       <h2><button className="groupToggle" disabled={!!query.trim()} aria-expanded={open} onClick={()=>{
-       const next=new Set(closed);if(open)next.add(g.index);else next.delete(g.index);toggle(next)
+       const next=new Set(closed);if(open)next.add(g.name);else next.delete(g.name);toggle(next)
       }}><Mark kind="folder"/>{g.name} <span className="count">{g.links.length}</span><span aria-hidden="true">{open?'−':'+'}</span></button></h2>{open&&<div className="entries">{g.links.map((l,j)=>
       <a key={j} href={l.url} rel="noreferrer" target={w?.SameTab?"_self":"_blank"}>{!w?.HideIcons&&<ServiceIcon icon={l.icon} name={l.name}/>}<span><strong>{l.name}</strong><small>{l.description}</small></span><Mark kind="link"/></a>)}</div>}
     </section>})}</div>

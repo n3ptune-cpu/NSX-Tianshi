@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Home refresh · work/tianshi-sites · after 49a7982
+
+Continue from this branch in a fresh clone. Home now tracks temporary collapse by unique group name across background reordering. Renaming a group can reset its expansion state. Chromium reproduced the old failure before the fix. All nine browser scenarios and both preview sizes passed after rebuilding, including keyboard toggling, long names, Escape and a mocked Google search. No real search left the sandbox.
+
+The next priority is running the full PostgreSQL suite in a socket-capable sandbox. Keep the existing VM working tree untouched. No deployment.
+
 ## Delegated browser checks · work/tianshi-sites · after afb0c85
 
 TestBrowserStore now runs a separate mixed editor, viewer and responder scenario after the original persistence assertions. It exercises denied login, page isolation, allowed edits, page-wide incidents, partial and final revocation, sign-out and Home access. The fake issuer accepts synthetic test codes only in this test fixture.
@@ -10,7 +16,7 @@ Go build, vet, race tests, ten collector runs and offline UI checks passed. Both
 
 The verification scripts now resolve Chromium on PATH, including the PostgreSQL editor test. Go 1.27.4 unit tests, the canary test, locked frontend install, TypeScript build, nine Chromium layout scenarios and both preview widths passed in a fresh clone. The race and database suites are tracked separately. Next exercise delegated sessions with a simulated identity and disposable PostgreSQL. No staging, live provider checks or deployment.
 
-Resume from the tip of GitHub branch work/tianshi-sites. The VM review checkout has uncommitted changes with different local Git history. Use a fresh clone for the next session. The latest checkpoint adds opt-in ICMP via iputils, Discord cooldowns and queue counts. Offline tests only. See ROADMAP.md and deploy/README.md before staging. No production changes or real credentials.
+Resume from the tip of GitHub branch work/tianshi-sites. The VM review checkout has uncommitted changes with different local Git history. Use a fresh clone for the next session. Checkpoint 9cc9a07 added opt-in ICMP via iputils, Discord cooldowns and queue counts. Offline tests only. See ROADMAP.md and deploy/README.md before staging. No production changes or real credentials.
 
 **Schema v3 required for page alerts.** See deploy/README.md for the staged migration and notifier view grant. Management → Status pages → Discord controls opt-in per site. Configure credentials only in the notifier. No live webhooks configured.
 

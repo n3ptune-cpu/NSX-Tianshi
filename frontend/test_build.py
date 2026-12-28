@@ -96,6 +96,30 @@ with sync_playwright() as pw:
                 assert p.locator(".entries a").count()==1
                 p.fill("input","missing")
                 p.get_by_text("No matching services").wait_for()
+                # Exercise a background refresh without waiting a real minute.
+                p.clock.install()
+                long_name = "Infrastructure" * 7
+                hosts = {"name":long_name, "links":[dict(link, name="N"*120)]}
+                apps = {"name":"Apps", "links":[dict(link, name="Calendar", description="Events")]}
+                visit([hosts, apps], "Calendar")
+                toggle = p.locator(".groupToggle").filter(has_text=long_name)
+                toggle.focus()
+                p.keyboard.press("Space")
+                assert toggle.get_attribute("aria-expanded") == "false"
+                payload = [apps, hosts]
+                p.clock.fast_forward(61000)
+                p.wait_for_function("document.querySelector('.groupToggle').textContent.includes('Apps')")
+                assert toggle.get_attribute("aria-expanded") == "false"
+                assert p.locator(".entries a").inner_text().startswith("Calendar")
+                p.fill("input", "NNNN")
+                assert toggle.get_attribute("aria-expanded") == "true"
+                p.keyboard.press("Escape")
+                assert toggle.get_attribute("aria-expanded") == "false"
+                p.evaluate("window.open = (...args) => { window.searchArgs = args }")
+                p.fill("input", "  docs & notes  ")
+                p.keyboard.press("Enter")
+                assert p.evaluate("window.searchArgs") == [
+                    "https://www.google.com/search?q=docs%20%26%20notes", "_blank", "noopener,noreferrer"]
                 link["icon"]="proxmox.svg"
                 visit([{"name":"Hosts","links":[link]}], "Example")
                 p.wait_for_function("document.querySelector('.entries img')?.naturalWidth===32")
