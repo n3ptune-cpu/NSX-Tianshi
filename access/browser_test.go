@@ -28,7 +28,7 @@ func TestBrowserStore(t *testing.T) {
 	if *bin == "" {
 		t.Skip("use -args -pgbin /path/to/bin")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	u, err := user.Current()
 	if err != nil {
@@ -106,5 +106,10 @@ func TestBrowserStore(t *testing.T) {
 	}
 	if !c.Widgets.Compact || !c.Widgets.Proxmox || c.Home.Background != "#112233" || c.Management.Background != "#345678" {
 		t.Fatal("unexpected saved widgets or themes")
+	}
+	// Keep the administrator persistence checks independent of grant mutations.
+	cmd = exec.CommandContext(ctx, *python, "../frontend/test_delegates.py", origin)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("delegated workflow: %v: %s", err, out)
 	}
 }

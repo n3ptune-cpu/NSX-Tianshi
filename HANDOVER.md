@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Delegated browser checks · work/tianshi-sites · after afb0c85
+
+TestBrowserStore now runs a separate mixed editor, viewer and responder scenario after the original persistence assertions. It exercises denied login, page isolation, allowed edits, page-wide incidents, partial and final revocation, sign-out and Home access. The fake issuer accepts synthetic test codes only in this test fixture.
+
+Go build, vet, race tests, ten collector runs and offline UI checks passed. Both browser workflows passed with a temporary in-memory Go test overlay replacing database startup and storage. This overlay is excluded from the repository. PostgreSQL 17 initialised but the sandbox denied Unix socket creation. Rerun bash deploy/check-sandbox.sh on a socket-capable sandbox with PGBIN and PYTHON set. Actual PostgreSQL integration, live Pocket ID, reverse proxy and staging remain unverified. No deployment.
+
 ## Sandbox verification · work/tianshi-sites · base 9cc9a07
 
 The verification scripts now resolve Chromium on PATH, including the PostgreSQL editor test. Go 1.27.4 unit tests, the canary test, locked frontend install, TypeScript build, nine Chromium layout scenarios and both preview widths passed in a fresh clone. The race and database suites are tracked separately. Next exercise delegated sessions with a simulated identity and disposable PostgreSQL. No staging, live provider checks or deployment.
