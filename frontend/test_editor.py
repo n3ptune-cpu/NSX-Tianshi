@@ -1,11 +1,12 @@
 """Invoked only by the disposable loopback browser test."""
+from shutil import which
 import sys
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 origin = sys.argv[1]
 assert urlparse(origin).hostname == "127.0.0.1"
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    browser = pw.chromium.launch(executable_path=which("chromium"))
     session = browser.new_context(ignore_https_errors=True)
     session.set_default_timeout(3500)
     p = session.new_page()

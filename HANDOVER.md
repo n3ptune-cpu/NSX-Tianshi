@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Sandbox verification · work/tianshi-sites · base 9cc9a07
+
+The verification scripts now resolve Chromium on PATH, including the PostgreSQL editor test. Go 1.27.4 unit tests, the canary test, locked frontend install, TypeScript build, nine Chromium layout scenarios and both preview widths passed in a fresh clone. The race and database suites are tracked separately. Next exercise delegated sessions with a simulated identity and disposable PostgreSQL. No staging, live provider checks or deployment.
+
 Resume from the tip of GitHub branch work/tianshi-sites. The VM review checkout has uncommitted changes with different local Git history. Use a fresh clone for the next session. The latest checkpoint adds opt-in ICMP via iputils, Discord cooldowns and queue counts. Offline tests only. See ROADMAP.md and deploy/README.md before staging. No production changes or real credentials.
 
 **Schema v3 required for page alerts.** See deploy/README.md for the staged migration and notifier view grant. Management → Status pages → Discord controls opt-in per site. Configure credentials only in the notifier. No live webhooks configured.

@@ -1,4 +1,5 @@
 """Offline browser checks. Run after npm run build."""
+from shutil import which
 from email.utils import formatdate
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -7,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).parent / "dist"
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    browser = pw.chromium.launch(executable_path=which("chromium"))
     for width in (360, 1280, 1920):
         for app in ("status", "home", "management"):
             p = browser.new_page(viewport={"width":width,"height":850})

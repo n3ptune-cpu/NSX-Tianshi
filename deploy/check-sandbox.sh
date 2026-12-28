@@ -13,7 +13,7 @@ git status --short
 go version
 "$PGBIN/postgres" --version
 "$PYTHON" -c 'from playwright.sync_api import sync_playwright'
-/usr/bin/chromium --version
+chromium --version
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 (cd frontend && npm ci --ignore-scripts && npm run build)

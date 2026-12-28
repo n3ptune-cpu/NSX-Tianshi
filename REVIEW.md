@@ -4,7 +4,7 @@ See [HANDOVER.md](HANDOVER.md) for branch scope and implementation order. Use sy
 
 ## 1. Check prerequisites
 
-Run from the repository root as an unprivileged user. Use Go 1.27 or newer with race detector support, Node.js and npm, Python 3 with Playwright, Chromium and disposable PostgreSQL 17 binaries. The frontend scripts currently launch /usr/bin/chromium. Check that the executable actually starts.
+Run from the repository root as an unprivileged user. Use Go 1.27 or newer with race detector support, Node.js and npm, Python 3 with Playwright, Chromium and disposable PostgreSQL 17 binaries. The browser tests use the chromium executable on PATH. Check that the executable actually starts.
 
 ```sh
 git status --short --branch
@@ -13,7 +13,7 @@ go version
 node --version
 npm --version
 python3 -c 'from playwright.sync_api import sync_playwright'
-/usr/bin/chromium --version
+chromium --version
 PGBIN=/usr/lib/postgresql/17/bin
 "$PGBIN/postgres" --version
 "$PGBIN/initdb" --version
