@@ -8,6 +8,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Add AdGuard Home, Pi-hole, TrueNAS, Jellyfin, Plex, Portainer, Sonarr, Radarr, qBittorrent and Home Assistant card adapters.
 - [x] Add opt-in Home uptime API, 24-hour sample success and dismissible outage banner.
 - [x] Display uptime directly on Tianshi Home, restore cluster toolbar defaults and support optional pinned Proxmox nodes.
+- [x] Restore dark defaults and Home wallpaper with solid white Management action buttons.
 - [ ] Review the refreshed preview and verify provider compatibility, starting with AdGuard Home.
 
 - [x] Verify mixed grants, logout and active revocation in Chromium against disposable PostgreSQL 17 with synthetic identities.

@@ -100,8 +100,8 @@ with sync_playwright() as pw:
                 assert p.locator("meter").count()==3
                 assert p.locator(".toolbar .metrics meter").count()==3
                 assert p.locator(".entries .cardStats").count()==0
-                assert p.locator(".grid section").evaluate("el=>getComputedStyle(el).backgroundColor==='rgb(255, 255, 255)'")
-                assert p.evaluate("getComputedStyle(document.body).backgroundImage==='none'")
+                assert p.locator(".grid section").evaluate("el=>getComputedStyle(el).backgroundColor==='rgba(8, 10, 16, 0.82)'")
+                assert p.evaluate("document.body.dataset.wall==='lake' && getComputedStyle(document.body).backgroundImage.includes('url(')")
                 assert "99.5%" in p.inner_text(".availability")
                 visit({"Groups":[{"name":"Hosts","links":[dict(link,clusterStats=True)]}],
                        "Widgets":{"Proxmox":True,"Clock":True,"SameTab":True,"Weather":True,"Columns":3},
@@ -153,6 +153,11 @@ with sync_playwright() as pw:
             else:
                 visit({"Admin":True,"Revision":1,"Config":{"Sites":[{"ID":"north","Theme":{},"Enabled":True,"Slug":"north","Listings":[{"ServiceID":"1"}]}],"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
                                    for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
+                assert p.evaluate("document.body.dataset.light==='no'")
+                assert p.locator(".tools button").first.evaluate("""el=>{
+                    const style=getComputedStyle(el)
+                    return style.backgroundColor==='rgb(255, 255, 255)' && style.backgroundImage==='none'
+                }""")
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
                     assert p.get_by_role("dialog").is_visible()

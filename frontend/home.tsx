@@ -54,7 +54,7 @@ function Directory(){
   const [closed,toggle]=useState<Set<string>>(new Set())
   const {data,failed}=useFeed('/api/directory',decode,60000)
   const [query,search]=useState('')
-  useTheme(data?.Theme)
+  useTheme(data?.Theme,'#000000','#7aa2ff',true)
   const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
   const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
     [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())

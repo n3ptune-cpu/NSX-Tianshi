@@ -3,6 +3,7 @@
 *{box-sizing:border-box}
 body{margin:0;min-height:100dvh;background:var(--bg,#000);color:var(--ink,#ededed);font:14px/1.45 ui-sans-serif,system-ui,"Segoe UI",sans-serif;--accent:#7aa2ff;--muted:#a0a0a0;--line:#262626;--panel:#0a0a0a;--well:#050505;--raised:#111;--hover:#191919;--green:#3ddc97;--amber:#f5b84b;--red:#ff6674}
 body[data-light=yes]{color-scheme:light;--muted:#596474;--line:#dce1e8;--panel:white;--well:white;--raised:#f7f8fa;--hover:#edf1f6;--green:#066649;--amber:#895100;--red:#a92033}
+body:is([data-wall=lake],[data-wall=custom]){--panel:rgb(8 10 16/.82);--line:#ffffff26;--muted:#bdc4d2}
 body[data-wall=lake]{background-image:linear-gradient(rgb(6 13 30 / var(--dim)),rgb(6 13 30 / var(--dim))),var(--lake);background-size:cover;background-position:center;background-attachment:fixed}
 body[data-wall=custom]{background-image:linear-gradient(rgb(6 13 30 / var(--dim)),rgb(6 13 30 / var(--dim))),var(--photo);background-size:cover;background-position:center;background-attachment:fixed}
 main{width:min(94%,960px);margin:auto}
@@ -89,7 +90,7 @@ body:has(.directory){min-height:100dvh}
 .availability button{padding:8px;background:transparent;color:inherit;border:0;text-decoration:underline;cursor:pointer}
 .directory{width:calc(100% - clamp(24px, 4vw, 96px));padding:clamp(6px,1.5vh,20px) 0 68px}
 .directory header{padding:14px 0}
-.toolbar,.grid section{border:1px solid var(--line);background:var(--panel)}
+.toolbar,.grid section{border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(14px)}
 .toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:18px;padding:14px 18px;margin:6px 0 20px}
 .toolbar .searchbox{flex:3 1 300px}.toolbar section{flex:1 1 245px;min-width:0}
 .toolbar strong{display:flex;gap:8px;align-items:center}
@@ -152,8 +153,9 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .topbar{justify-content:flex-start;padding:12px 0}
 .topbar h1{flex:1;font-size:16px;font-weight:600}
 .menu{display:none}
-.tools button,.editorActions button:last-child{background:var(--accent);color:#050505;font-weight:600;min-height:40px}
-body[data-light=yes] :is(.tools button,.editorActions button:last-child){color:white}
+.tools button,.editorActions button:last-child{font-weight:600;min-height:40px}
+.workspace :is(.tools button,.editorActions button:last-child,.inventory button:not(.inspect),.topbar>button:not(.menu)){background:#fff;color:#111;border:1px solid #d5d5d5;border-radius:6px}
+.workspace :is(.tools button,.editorActions button:last-child,.inventory button:not(.inspect),.topbar>button:not(.menu)):enabled:hover{background:#e8e8e8}
 .scroll{overflow:auto;min-height:0;flex:1}
 .inventory{background:var(--panel);border:1px solid var(--line)}
 .inventory article{padding:11px 16px;border-bottom:1px solid var(--line)}

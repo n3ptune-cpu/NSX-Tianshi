@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Dark UI and white actions · work/tianshi-sites · base 18f737d
+
+Restored dark defaults and Home wallpaper. Management action buttons use solid white with dark text. Verified the frontend build, nine Chromium scenarios and both preview sizes. Backend suites skipped for this presentation-only correction. Next review the refreshed demo and custom theme contrast.
+
 ## Flat panels and cluster toolbar · work/tianshi-sites · base 74664d3
 
 Home, Management and Status default to white panels on a neutral canvas. Existing explicit themes take precedence. Home shows uptime directly and previews Proxmox totals beside search. An optional pinned proxmox integration reads one approved node independently. Existing ClusterStats selections still move totals onto cards. Clear those selections for toolbar placement. Go formatting, unit tests and the full sandbox suite passed. Live node access was skipped for synthetic testing. Next review the light theme and toolbar on the target screens.

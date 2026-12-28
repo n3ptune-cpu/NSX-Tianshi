@@ -28,7 +28,7 @@ function Status(){
   const {data,failed,clock}=useFeed('./status.json',decode,30000)
   const title=data?.title?.trim()||'Tianshi'
   useEffect(()=>{document.title=title+' · Service status'},[title])
-  useTheme(data?.theme)
+  useTheme(data?.theme,'#000000','#7aa2ff')
   const [,tick]=useState(0)
   useEffect(()=>{
     const timer=setInterval(()=>tick(x=>x+1),1000)

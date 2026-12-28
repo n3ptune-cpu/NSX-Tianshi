@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Mark,serverClock,defaultColors,type Theme} from './shared'
+import {Mark,serverClock,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
@@ -8,7 +8,6 @@ export type Grant={ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'
 type Save=(kind:string,id:string,value:object,approve?:boolean,upload?:boolean)=>Promise<void>
 
 const presets={
-  Light:defaultColors,
   Fairy:['#000000','#0a0a0a','#ededed','#7aa2ff'],
   Slate:['#10151d','#18212d','#eff5fc','#80d7ec'],
   Paper:['#f5f4ef','#ffffff','#242923','#246553'],
@@ -16,8 +15,8 @@ const presets={
 }
 const fonts={system:'System',sans:'Arial',serif:'Georgia',mono:'Monospace',humanist:'Trebuchet MS'}
 export function Appearance({value,home=false,publicPage=false,notice=''}:{value:Theme,home?:boolean,publicPage?:boolean,notice?:string}){
- const [colors,setColors]=useState([value.Background||defaultColors[0],value.Panel||defaultColors[1],value.Ink||defaultColors[2],value.Accent||defaultColors[3]])
- const [wall,setWall]=useState(value.WallpaperID||'flat')
+ const [colors,setColors]=useState([value.Background||'#000000',value.Panel||'#0a0a0a',value.Ink||'#ededed',value.Accent||'#7aa2ff'])
+ const [wall,setWall]=useState(value.WallpaperID||(home?'lake':'flat'))
  const [font,setFont]=useState(value.Font||'system')
  const [size,setSize]=useState(value.Size||14)
  const [title,setTitle]=useState(value.Title||'')

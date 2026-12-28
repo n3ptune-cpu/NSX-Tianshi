@@ -26,7 +26,7 @@ CONFIG = {
          "StatusGroup": "public" if 3 <= i < 6 else ""}
         for i, (name, desc) in enumerate(ITEMS)
     ],
-    "Home": {}, "Management": {}, "Status": {"Title": TITLE},
+    "Home": {"WallpaperID": "lake", "Dimming": 55}, "Management": {}, "Status": {"Title": TITLE},
     "Widgets": {"Weather": True, "City": "Example", "Proxmox": True}, "Events": [],
 }
 

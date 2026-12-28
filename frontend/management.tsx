@@ -54,7 +54,7 @@ function Management(){
    }).catch(()=>notify('Session or service unavailable.'))
    return ()=>abort.abort()
  },[])
- useTheme(cfg?.Management)
+ useTheme(cfg?.Management,'#000000','#7aa2ff')
  if(!cfg)return <main><h1>Management</h1>{message?<><p>{message}</p><a className="button" href="/auth/login">Sign in with Pocket ID</a></>:'Checking session…'}</main>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
