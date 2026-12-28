@@ -49,7 +49,19 @@ input::placeholder{color:var(--muted)}
 .axis{display:flex;margin:4px 0 10px;font-size:11px}
 .trend details{margin-top:9px}.report summary{cursor:pointer;font-size:13px}
 .trend summary{color:var(--muted)}.trend summary:hover{color:inherit}
-.trend summary svg{margin:0 6px}.latency meter{flex:1;min-width:32px}
+.trend summary svg{margin:0 6px}.report .bars{gap:2px}
+.report .bars i{height:8px;border-radius:2px}
+.report .trend summary{display:flex;align-items:center;gap:8px;padding:8px 0;color:var(--accent)}
+.report .trend summary::after{content:"+";margin-left:auto}
+.report .trend details[open] summary::after{content:"−"}
+.report .trend summary svg{margin:0}
+.latency{margin:8px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.plot{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:2px;height:112px;margin-top:12px;border-block:1px solid var(--line)}
+.plot meter{display:block;min-height:0}
+.plot meter{writing-mode:vertical-lr;direction:rtl;width:100%;height:100%;appearance:none;background:transparent}
+.plot meter::-webkit-meter-bar{background:transparent;border:0;border-radius:0}
+.plot meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:2px}
+.plot meter::-moz-meter-bar{background:var(--accent)}
 .report p{white-space:pre-wrap;margin-top:12px}
 .statusTools,.stateFilters{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .statusTools,.noResults{margin-bottom:18px}
@@ -61,9 +73,10 @@ input::placeholder{color:var(--muted)}
 .report section>h2{border-radius:9px 9px 0 0}
 
 .report .count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
-.report .bars i{height:20px;border-radius:3px}
-.report .stateFilters button[aria-pressed=true]{box-shadow:inset 0 -2px currentColor}
-.report .trend details{margin-top:5px}
+.report .stateFilters button{padding:8px;color:var(--muted)}
+.report .stateFilters button[aria-pressed=true]{color:inherit}
+.report .trend details{margin-top:4px}
+.report .trend details[open]{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .report .trend details summary:hover{color:var(--accent)}
 body:has(.directory){min-height:100dvh}
 .directory{width:calc(100% - clamp(24px, 4vw, 96px));padding:clamp(6px,1.5vh,20px) 0 68px}
@@ -105,6 +118,7 @@ body:has(.directory){min-height:100dvh}
 @media(max-width:760px){.grid{--max:2}}
 @media(max-width:510px){.grid{--max:1}}
 .grid section,.toolbar{border-radius:10px}
+.cardStats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--accent)}
 .workspace{display:grid;grid-template-columns:264px minmax(0,1fr);height:100dvh;width:100%}
 .workspace.rail{grid-template-columns:64px minmax(0,1fr)}
 .sidebar,.workspace dialog{background:var(--panel);backdrop-filter:blur(14px);border:0;border-right:1px solid var(--line);padding:0;color:inherit;overflow-y:auto}

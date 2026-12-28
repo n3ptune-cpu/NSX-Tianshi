@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Mark,mount,useFeed,useTheme,type Theme} from './shared'
 import {ServiceIcon} from './icons'
-type Link={icon?:string,name:string,description:string,url:string}
+type Link={clusterStats?:boolean,icon?:string,name:string,description:string,url:string}
 type Group={name:string,links:Link[]}
 type DirectoryData={Groups:Group[],Theme?:Theme,Widgets?:{Weather:boolean,City:string,Compact:boolean,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Columns?:number,Proxmox:boolean},
  Weather?:{Place:string,Celsius:number,Code:number,Stale:boolean},Cluster?:{Nodes:number,CPU:number,RAM:number,RootDisk:number}}
@@ -42,7 +42,7 @@ function Directory(){
     </div>
     {w?.Weather&&<section><strong><Mark kind="cloud"/>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
       <small>{weather?.Stale?'Last known · ':''}<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · GeoNames</small></section>}
-    {w?.Proxmox&&<section><strong><Mark kind="server"/>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
+    {w?.Proxmox&&!data?.Groups.some(g=>g.links.some(l=>l.clusterStats))&&<section><strong><Mark kind="server"/>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
       <div className="metrics">{(['CPU','RAM','RootDisk'] as const).map(k=><label key={k}>{k==='RootDisk'?'Root disk':k} {cluster[k]}%<meter max={100} value={cluster[k]}/></label>)}</div></>:<small>Readings unavailable</small>}</section>}
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}
@@ -52,7 +52,10 @@ function Directory(){
       <h2><button className="groupToggle" disabled={!!query.trim()} aria-expanded={open} onClick={()=>{
        const next=new Set(closed);if(open)next.add(g.name);else next.delete(g.name);toggle(next)
       }}><Mark kind="folder"/>{g.name} <span className="count">{g.links.length}</span><span aria-hidden="true">{open?'−':'+'}</span></button></h2>{open&&<div className="entries">{g.links.map((l,j)=>
-      <a key={j} href={l.url} rel="noreferrer" target={w?.SameTab?"_self":"_blank"}>{!w?.HideIcons&&<ServiceIcon icon={l.icon} name={l.name}/>}<span><strong>{l.name}</strong><small>{l.description}</small></span><Mark kind="link"/></a>)}</div>}
+      <a key={j} href={l.url} rel="noreferrer" target={w?.SameTab?"_self":"_blank"}>{!w?.HideIcons&&<ServiceIcon icon={l.icon} name={l.name}/>}<span><strong>{l.name}</strong><small>{l.description}</small>
+        {l.clusterStats&&w?.Proxmox&&<span className="cardStats">{cluster?
+          <><span>CPU {cluster.CPU}%</span><span>RAM {cluster.RAM}%</span><span>Disk {cluster.RootDisk}%</span><span>{cluster.Nodes} nodes</span></>:
+          'Cluster readings unavailable'}</span>}</span><Mark kind="link"/></a>)}</div>}
     </section>})}</div>
   </main>
 }

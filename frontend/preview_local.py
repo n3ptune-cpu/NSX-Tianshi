@@ -21,7 +21,7 @@ CONFIG = {
     "StatusGroups": [{"ID": "public", "Name": "Platform"}],
     "Services": [
         {"ID": str(i), "Icon": ICONS[i], "Name": name, "Description": desc, "HomeGroup": str(i // 3),
-         "ShowHome": True, "URL": "https://" + name.lower() + ".invalid",
+         "ClusterStats": i == 0, "ShowHome": True, "URL": "https://" + name.lower() + ".invalid",
          "Published": 3 <= i < 6, "PublicLabel": name if 3 <= i < 6 else "",
          "StatusGroup": "public" if 3 <= i < 6 else ""}
         for i, (name, desc) in enumerate(ITEMS)
@@ -46,7 +46,7 @@ def readings():
 def directory():
     return {
         "Groups": [{"name": name, "links": [
-            {"icon": s["Icon"], "name": s["Name"], "description": s["Description"], "url": s["URL"]}
+            {"clusterStats": s["ClusterStats"], "icon": s["Icon"], "name": s["Name"], "description": s["Description"], "url": s["URL"]}
             for s in CONFIG["Services"] if s["HomeGroup"] == str(i)
         ]} for i, name in enumerate(GROUPS)],
         "Theme": CONFIG["Home"], "Widgets": CONFIG["Widgets"],

@@ -34,6 +34,7 @@ with sync_playwright() as pw:
     p.fill('[name="Name"]',"Original")
     p.fill('[name="URL"]',"https://example.invalid")
     button("Server")
+    p.check('[name="ClusterStats"]')
     p.check('[name="ShowHome"]')
     save()
     p.reload()

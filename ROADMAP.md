@@ -4,6 +4,9 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Private directory and management
 
+- [x] Add an expandable response-time graph and optional Proxmox cluster statistics on Home service cards.
+- [ ] Review the synthetic preview and select additional service APIs for Home.
+
 - [x] Verify mixed grants, logout and active revocation in Chromium against disposable PostgreSQL 17 with synthetic identities.
 - [x] Require fresh sign-in after the gate observes final revocation, even if access is restored.
 

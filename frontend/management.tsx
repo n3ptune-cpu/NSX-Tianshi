@@ -3,7 +3,7 @@ import {Mark,mount,useTheme} from './shared'
 import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
 export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
- ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
+ ClusterStats?:boolean,ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
 type Config={DefaultAlerts?:boolean,Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
@@ -89,7 +89,7 @@ function Management(){
    const ID=draft.ID
    const style={Title:draft.Site||ID==='Status'?str('Title'):'',Font:str('Font'),Size:Number(str('Size')),Panel:str('Panel'),Ink:str('Ink'),WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming'))}
    let Value:object
-   if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),
+   if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),ClusterStats:f.has('ClusterStats'),
      Published:f.has('Published'),ShareHistory:f.has('Published')&&f.has('ShareHistory'),PublicLabel:str('PublicLabel'),StatusGroup:str('StatusGroup')}
    else if(page<3)Value={ID,Name:str('Name'),Hidden:f.has('Hidden')}
    else if(page===3)Value={ID,SiteID:eventSite?.ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
@@ -222,6 +222,8 @@ function Management(){
  {input('Name','Name')}{input('URL','Service URL')}{input('Description','Description',false)}
  <label>Home group<select name="HomeGroup" required defaultValue={draft.HomeGroup||(scope==='HomeGroup'?group:'')}>{opts(homes)}</select></label>
  {check('ShowHome','Show on Home')}
+ {check('ClusterStats','Show Proxmox cluster stats on this card')}
+ <small>Uses the cluster configured in Home widgets.</small>
  <h2>Default status page</h2>
  {input('PublicLabel','Public name',false)}
  <label>Status group<select name="StatusGroup" defaultValue={draft.StatusGroup??(scope==='StatusGroup'?group:'')}><option value="">No group</option>{opts(statuses)}</select></label>

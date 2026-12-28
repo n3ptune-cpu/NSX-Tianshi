@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Status graph and Home metrics · work/tianshi-sites · base 91a04fc
+
+Status uses a compact availability strip and expandable daily response graph. Home can place the existing Proxmox cluster reading on selected service cards instead of the toolbar. Enable Proxmox in Home widgets first. Every selected card shows the same cluster totals. The sandbox suite, Go formatting and unit tests passed. Rebuilt and repeated all nine layout checks after correcting chart overflow. Synthetic data only. Live API and proxy testing require a separate environment. Next review the demo and select additional providers with explicit Home fields.
+
 ## Session revocation · work/tianshi-sites · base 23674b0
 
 The gate now drops a session when a protected request observes loss of all access. A failed grant lookup also requires fresh login. Revocation and restoration between requests can go unobserved. Next review grant versioning for idle sessions. Go formatting, unit tests and the complete sandbox suite passed, including PostgreSQL-backed Chromium regrant and fresh login. Live issuer and proxy checks remain pending because the sandbox uses synthetic identities and loopback TLS.

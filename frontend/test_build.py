@@ -59,6 +59,13 @@ with sync_playwright() as pw:
                 assert p.locator("article .up svg").count()==1
                 assert p.locator(".bars i").count()==30
                 assert p.locator(".latency meter").count()==1
+                p.get_by_text("Response time", exact=True).click()
+                assert p.locator(".plot > span").count()==30
+                assert p.locator(".plot meter").is_visible()
+                assert p.locator(".plot").evaluate("el=>el.scrollHeight<=el.clientHeight")
+                assert p.locator(".plot meter").evaluate("el=>el.value")==42
+                assert "Daily check results" not in p.inner_text("main")
+                assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 assert "75% successful today" in p.inner_text("main")
                 assert p.locator("header strong").inner_text()=="Northstar"
                 assert p.title()=="Northstar · Service status"
@@ -85,6 +92,12 @@ with sync_playwright() as pw:
                 assert abs(bounds["width"] - (width - 2 * gutter)) <= 1
                 assert p.locator(".entries .serviceIcon svg").count()==1
                 assert p.locator("meter").count()==3
+                visit({"Groups":[{"name":"Hosts","links":[dict(link,clusterStats=True)]}],
+                       "Widgets":{"Proxmox":True,"Clock":True,"SameTab":True,"Weather":True,"Columns":3},
+                       "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
+                       "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")
+                assert "RAM 43%" in p.inner_text(".entries .cardStats")
+                assert not p.locator(".metrics").count()
                 assert "Example City" in p.inner_text("main")
                 assert p.locator(".homeMeta time").count()==1
                 assert p.locator(".grid").evaluate("el=>getComputedStyle(el).gridTemplateColumns.split(' ').length")==(1 if width==360 else 3)

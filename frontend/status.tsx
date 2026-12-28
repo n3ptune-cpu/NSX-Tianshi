@@ -81,14 +81,10 @@ function Status(){
           })}</div>
           <div className="axis"><span>29 days ago</span><span>Today</span></div>
           <small>30 days · UTC · {s.history.days[29]<0?'No checks today':s.history.days[29]+'% successful today · '+s.history.ms+' ms average'}</small>
-          {s.history.latency&&<details><summary><Mark kind="pulse"/>Daily response time</summary>
-          <div className="latency">{s.history.latency.map((ms,j)=>
-            <div className="row" key={j}><small>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)}</small>
-            {ms>=0?<><meter aria-label="Average response time in milliseconds" min={0} max={Math.max(1,...s.history!.latency!)} value={ms}/><small>{ms} ms</small></>:<small>No samples</small>}</div>)}</div>
+          {s.history.latency&&<details>
+            <summary><Mark kind="pulse"/>Response time</summary>
+            <ResponseGraph samples={s.history.latency} end={Date.parse(data!.generated_at)}/>
           </details>}
-          <details><summary><Mark kind="calendar"/>Daily check results</summary>
-          {s.history.days.map((p,j)=><small key={j}>{new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)} · {p<0?'No checks':p+'% successful'}</small>)}
-          </details>
         </div>}</article>})}
     </section>)}
     <section><h2><Mark kind="clock"/>Incidents &amp; maintenance</h2>
@@ -100,5 +96,23 @@ function Status(){
       </details>)}
     </section>
   </main>
+}
+function ResponseGraph({samples,end}:{samples:number[],end:number}){
+  const peak=Math.max(...samples)
+  if(peak<0)return <small>No response times recorded</small>
+  const date=(i:number)=>new Date(end-(29-i)*86400000).toISOString().slice(0,10)
+  return <figure className="latency">
+    <figcaption>Daily average · UTC</figcaption>
+    <div className="plot">
+      {samples.map((ms,i)=>{
+        const label=date(i)+' · '+(ms<0?'No samples':ms+' ms')
+        return <span key={i} title={label}>{ms>=0?
+          <meter aria-label={label} min={0} max={Math.max(1,peak)} value={ms}/>:
+          <span aria-label={label} role="img"/>}</span>
+      })}
+    </div>
+    <div className="axis"><span>{date(0)}</span><span>{date(29)}</span></div>
+    <small>Peak daily average · {peak} ms</small>
+  </figure>
 }
 mount(<Status/>)

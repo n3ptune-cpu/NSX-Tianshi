@@ -20,6 +20,7 @@ type Service struct {
 	Icon                                  string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
 	ShowHome                              bool
+	ClusterStats                          bool `json:",omitempty"`
 	PublicLabel, StatusGroup              string
 	Published, ShareHistory               bool
 }
