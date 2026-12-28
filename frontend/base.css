@@ -78,7 +78,15 @@ input::placeholder{color:var(--muted)}
 .report .trend details{margin-top:4px}
 .report .trend details[open]{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
 .report .trend details summary:hover{color:var(--accent)}
+.report .health,.report section{backdrop-filter:none}
+.report .health{padding:20px 24px;margin-bottom:16px}
+.report .statusTools{gap:12px;margin-bottom:16px}
 body:has(.directory){min-height:100dvh}
+.availability{margin:0 0 16px;overflow-wrap:anywhere;font-size:14px;font-variant-numeric:tabular-nums}
+.availability>div,.availability aside{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.availability>div{padding:8px 0}
+.availability aside{background:var(--panel);border-left:3px solid var(--red);padding:8px 16px;justify-content:space-between;border-radius:4px}
+.availability button{padding:8px;background:transparent;color:inherit;border:0;text-decoration:underline;cursor:pointer}
 .directory{width:calc(100% - clamp(24px, 4vw, 96px));padding:clamp(6px,1.5vh,20px) 0 68px}
 .directory header{padding:14px 0}
 .toolbar,.grid section{border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(14px)}
@@ -128,7 +136,10 @@ body:has(.directory){min-height:100dvh}
 .sideHead button,.menu,nav button{background:transparent;border:0}
 .sideHead button,.menu{padding:8px}
 nav{padding:0 9px 18px}
-nav h2{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:20px 10px 6px}
+nav h2{font-size:13px;font-weight:500;color:var(--muted);padding:20px 12px 8px}
+.workspace .inventory article{padding:16px;gap:12px}
+.workspace .inventory button{padding:8px 12px;border-radius:6px}
+.workspace code{overflow-wrap:anywhere}
 nav button{display:flex;width:100%;justify-content:flex-start;gap:10px;text-align:left;color:var(--muted);padding:9px 10px}
 nav button span,.topbar h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 nav small{margin-left:auto;font-variant-numeric:tabular-nums}

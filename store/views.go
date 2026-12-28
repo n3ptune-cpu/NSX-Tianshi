@@ -8,11 +8,13 @@ import (
 )
 
 type link struct {
-	ClusterStats bool   `json:"clusterStats,omitempty"`
-	Icon         string `json:"icon,omitempty"`
-	Name         string `json:"name"`
-	Description  string `json:"description"`
-	URL          string `json:"url"`
+	ServiceKey   string   `json:"-"`
+	Stats        []string `json:"stats,omitempty"`
+	ClusterStats bool     `json:"clusterStats,omitempty"`
+	Icon         string   `json:"icon,omitempty"`
+	Name         string   `json:"name"`
+	Description  string   `json:"description"`
+	URL          string   `json:"url"`
 }
 type section struct {
 	Name  string `json:"name"`
@@ -28,7 +30,11 @@ func directory(c Config) []section {
 	lists := map[string][]link{}
 	for _, s := range c.Services {
 		if s.ShowHome {
-			lists[s.HomeGroup] = append(lists[s.HomeGroup], link{ClusterStats: s.ClusterStats && c.Widgets.Proxmox, Name: s.Name, Description: s.Description, URL: s.URL, Icon: s.Icon})
+			item := link{ClusterStats: s.ClusterStats && c.Widgets.Proxmox, Name: s.Name, Description: s.Description, URL: s.URL, Icon: s.Icon}
+			if s.HomeStats {
+				item.ServiceKey = s.ID
+			}
+			lists[s.HomeGroup] = append(lists[s.HomeGroup], item)
 		}
 	}
 	out := []section{}

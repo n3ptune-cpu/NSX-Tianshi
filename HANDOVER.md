@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Home integrations · work/tianshi-sites · base 9c404ab
+
+Management now opts visible services into card statistics and Home uptime separately. See deploy/README.md for provider credentials, pinning and the Homepage Custom API mapping. Review the synthetic AdGuard card and dismissible outage at the Home preview. Only named down services appear in the banner. Reloading resets dismissal.
+
+The full sandbox passed including PostgreSQL outage expiry, editor persistence and Chromium dismissal. Adapter fixtures cover all ten new providers. Local HTTPS tests cover AdGuard and library requests. Live providers and external Homepage were skipped to keep testing synthetic. Next verify provider versions and measure the 24-hour aggregate under representative concurrency. TrueNAS requires REST v2 support. Large provider responses above 8 MiB fail closed.
+
 ## Status graph and Home metrics · work/tianshi-sites · base 91a04fc
 
 Status uses a compact availability strip and expandable daily response graph. Home can place the existing Proxmox cluster reading on selected service cards instead of the toolbar. Enable Proxmox in Home widgets first. Every selected card shows the same cluster totals. The sandbox suite, Go formatting and unit tests passed. Rebuilt and repeated all nine layout checks after correcting chart overflow. Synthetic data only. Live API and proxy testing require a separate environment. Next review the demo and select additional providers with explicit Home fields.

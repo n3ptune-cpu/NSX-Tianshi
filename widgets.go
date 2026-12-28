@@ -22,6 +22,7 @@ type ClusterSource struct {
 	ExpectedNodes      int
 }
 type widgetCache struct {
+	stats                                    map[string]cardReading
 	mu                                       sync.RWMutex
 	city                                     string
 	weather                                  *store.WeatherReading
@@ -32,6 +33,18 @@ type widgetCache struct {
 func (c *widgetCache) fill(h *store.HomeData) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
+	for _, group := range h.Groups {
+		for i, item := range group.Links {
+			if item.ServiceKey == "" {
+				continue
+			}
+			entry := c.stats[item.ServiceKey]
+			group.Links[i].Stats = []string{"Stats unavailable"}
+			if time.Since(entry.at) < 2*time.Minute && len(entry.values) > 0 {
+				group.Links[i].Stats = entry.values
+			}
+		}
+	}
 	if h.Widgets.Weather && c.city == h.Widgets.City && c.weather != nil && time.Since(c.weatherTime) < 30*time.Minute {
 		w := *c.weather
 		w.Stale = c.weatherTime.Before(c.weatherAttempt) || time.Since(c.weatherTime) > 6*time.Minute
@@ -119,11 +132,14 @@ func readWeather(ctx context.Context, city string) (*store.WeatherReading, error
 }
 
 // StartPrivate owns the widget polling lifecycle. Cancel ctx before closing db.
-func StartPrivate(ctx context.Context, c access.Config, home, management fs.FS, db *store.Store, source *ClusterSource) (http.Handler, error) {
+func StartPrivate(ctx context.Context, c access.Config, home, management fs.FS, db *store.Store, source *ClusterSource, integrations ...Integration) (http.Handler, error) {
 	if db == nil {
 		return nil, unavailable
 	}
-	cache := new(widgetCache)
+	cache := &widgetCache{stats: map[string]cardReading{}}
+	if !validIntegrations(integrations) {
+		return nil, unavailable
+	}
 	h, err := privateHandler(c, home, management, db, cache)
 	if err != nil {
 		return nil, err
@@ -134,6 +150,7 @@ func StartPrivate(ctx context.Context, c access.Config, home, management fs.FS, 
 		for ctx.Err() == nil {
 			config, _, err := db.Load(ctx)
 			if err == nil {
+				cache.pollCards(ctx, config, integrations)
 				cache.refresh(ctx, config.Widgets, source, readWeather)
 			}
 			select {

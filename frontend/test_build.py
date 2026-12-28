@@ -21,6 +21,8 @@ with sync_playwright() as pw:
             def handle(route):
                 url = urlparse(route.request.url)
                 calls.append(url.path)
+                if app=="home" and url.path=="/api/uptime":
+                    return route.fulfill(json=dict(up=2,down=1,unknown=0,degraded=0,uptime24h=99.5,outages=["Storage"]))
                 if app=="home" and route.request.url=="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/proxmox.svg":
                     return route.fulfill(status=200,content_type="image/svg+xml",headers={"Access-Control-Allow-Origin":"*"},body='<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>')
                 if url.hostname != "preview.invalid":
@@ -83,6 +85,10 @@ with sync_playwright() as pw:
             elif app == "home":
                 link = {"icon":"Server","name":"North","url":"https://north.invalid","description":"Example"}
                 visit([{"name":"Hosts","links":[link]}], "Example")
+                p.get_by_text("Storage is down").wait_for()
+                p.get_by_role("button", name="Dismiss outage").click()
+                assert not p.get_by_text("Storage is down").count()
+                assert "1 down" in p.inner_text(".availability")
                 visit({"Groups":[{"name":"Hosts","links":[link]}],"Widgets":{"Proxmox":True,"Weather":True,"Columns":3,"Clock":True,"SameTab":True},
                        "Weather":{"Place":"Example City","Celsius":14,"Stale":True},
                        "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"CPU 21%")

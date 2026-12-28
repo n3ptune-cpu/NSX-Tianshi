@@ -24,6 +24,7 @@ type Config struct {
 	Proxies []netip.Addr
 }
 type Routes struct {
+	Uptime                                 http.Handler
 	Delegate                               func(context.Context, string) bool
 	Manage                                 func(http.ResponseWriter, *http.Request, string, bool)
 	Home, Management, Directory, Inventory http.Handler
@@ -199,6 +200,8 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h = g.routes.Home
 	case "/api/directory":
 		h = g.routes.Directory
+	case "/api/uptime":
+		h = g.routes.Uptime
 	case "/auth/login", "/auth/callback":
 		if r.Method != "GET" {
 			http.Error(w, "Method not allowed", 405)

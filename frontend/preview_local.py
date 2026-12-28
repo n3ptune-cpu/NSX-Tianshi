@@ -10,7 +10,7 @@ DIST = Path(__file__).resolve().parent / "dist"
 HOME, STATUS = 8765, 8766
 GROUPS = ["Infrastructure", "Services", "Quick links"]
 ITEMS = [
-    ("North", "Virtualisation host"), ("Harbour", "Network gateway"), ("Orchard", "Storage"),
+    ("North", "Virtualisation host"), ("AdGuard Home", "DNS filtering"), ("Orchard", "Storage"),
     ("Atlas", "Service status"), ("Iris", "Identity provider"), ("Quartz", "Private cloud"),
     ("Documentation", "Operator handbook"), ("Calendar", "Maintenance windows"), ("Projects", "Repositories"),
 ]
@@ -21,7 +21,7 @@ CONFIG = {
     "StatusGroups": [{"ID": "public", "Name": "Platform"}],
     "Services": [
         {"ID": str(i), "Icon": ICONS[i], "Name": name, "Description": desc, "HomeGroup": str(i // 3),
-         "ClusterStats": i == 0, "ShowHome": True, "URL": "https://" + name.lower() + ".invalid",
+         "ClusterStats": i == 0, "HomeStats": i == 1, "HomeUptime": True, "ShowHome": True, "URL": "https://" + name.lower().replace(" ", "-") + ".invalid",
          "Published": 3 <= i < 6, "PublicLabel": name if 3 <= i < 6 else "",
          "StatusGroup": "public" if 3 <= i < 6 else ""}
         for i, (name, desc) in enumerate(ITEMS)
@@ -46,7 +46,8 @@ def readings():
 def directory():
     return {
         "Groups": [{"name": name, "links": [
-            {"clusterStats": s["ClusterStats"], "icon": s["Icon"], "name": s["Name"], "description": s["Description"], "url": s["URL"]}
+            {"clusterStats": s["ClusterStats"], "icon": s["Icon"], "name": s["Name"], "description": s["Description"], "url": s["URL"],
+             "stats": ["Queries 12,480", "Blocked 936", "7.5% blocked"] if s["HomeStats"] else []}
             for s in CONFIG["Services"] if s["HomeGroup"] == str(i)
         ]} for i, name in enumerate(GROUPS)],
         "Theme": CONFIG["Home"], "Widgets": CONFIG["Widgets"],
@@ -110,6 +111,7 @@ def main():
         home.assets = assets("home") | assets("management", "/manage/")
         home.fixtures = {"/api/directory": directory, "/api/manage/config": lambda: {"Admin": True, "Revision": 1, "Config": CONFIG}}
         home.fixtures["/api/manage/config?view=monitors"] = readings
+        home.fixtures["/api/uptime"] = lambda: dict(up=8, down=1, degraded=0, unknown=0, uptime24h=99.7, outages=["Orchard"])
         report.assets = assets("status") | assets("status", "/status/studio/")
         report.fixtures = {"/status.json": status, "/status/studio/status.json": lambda: {
             **status(), "title":"Studio", "notice":"Studio updates", "services":status()["services"][:1]}}

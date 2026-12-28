@@ -5,7 +5,9 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 ## Private directory and management
 
 - [x] Add an expandable response-time graph and optional Proxmox cluster statistics on Home service cards.
-- [ ] Review the synthetic preview and select additional service APIs for Home.
+- [x] Add AdGuard Home, Pi-hole, TrueNAS, Jellyfin, Plex, Portainer, Sonarr, Radarr, qBittorrent and Home Assistant card adapters.
+- [x] Add opt-in Home uptime API, 24-hour sample success and dismissible outage banner.
+- [ ] Review the refreshed preview and verify provider compatibility, starting with AdGuard Home.
 
 - [x] Verify mixed grants, logout and active revocation in Chromium against disposable PostgreSQL 17 with synthetic identities.
 - [x] Require fresh sign-in after the gate observes final revocation, even if access is restored.

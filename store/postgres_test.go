@@ -370,4 +370,24 @@ func TestPostgres(t *testing.T) {
 	if ok, e := s.Deliver(ctx, slow); ok || e != nil {
 		t.Fatal("cooldown ignored", e)
 	}
+	cfg, revision, err := s.Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := s.homeUptime(ctx, stamp)
+	if err != nil || empty.Down != 0 || empty.Uptime != nil {
+		t.Fatal("unexpected Home exposure", empty, err)
+	}
+	cfg.Services[0].HomeUptime = true
+	if err = s.Save(ctx, cfg, revision, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	summary, err := s.homeUptime(ctx, stamp)
+	if err != nil || summary.Down != 1 || len(summary.Outages) != 1 || summary.Outages[0] != cfg.Services[0].Name || summary.Uptime == nil || *summary.Uptime < 33 || *summary.Uptime > 34 {
+		t.Fatal("Home outage", summary, err)
+	}
+	stale, err := s.homeUptime(ctx, stamp.Add(91*time.Second))
+	if err != nil || stale.Unknown != 1 || stale.Down != 0 || len(stale.Outages) != 0 {
+		t.Fatal("stale Home outage", stale, err)
+	}
 }

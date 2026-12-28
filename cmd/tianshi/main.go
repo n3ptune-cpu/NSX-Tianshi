@@ -32,6 +32,7 @@ type settings struct {
 	Listen                           netip.AddrPort
 	Access                           access.Config
 	Cluster                          *app.ClusterSource
+	Integrations                     []app.Integration
 	Targets                          []app.Target
 	Webhook, Token, DiscordWebhookID string
 	Endpoint                         netip.AddrPort
@@ -122,7 +123,7 @@ func run(ctx context.Context, role string, s settings) error {
 		if len(s.Access.Proxies) == 0 {
 			return invalid
 		}
-		h, err := app.StartPrivate(ctx, s.Access, os.DirFS(assets+"home"), os.DirFS(assets+"management"), db, s.Cluster)
+		h, err := app.StartPrivate(ctx, s.Access, os.DirFS(assets+"home"), os.DirFS(assets+"management"), db, s.Cluster, s.Integrations...)
 		if err != nil {
 			return err
 		}

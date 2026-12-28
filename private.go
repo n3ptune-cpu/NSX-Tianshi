@@ -16,6 +16,7 @@ func privateHandler(c access.Config, home, management fs.FS, db *store.Store, ca
 	routes := access.Routes{Home: http.FileServerFS(home), Management: http.FileServerFS(management)}
 	if db != nil {
 		routes.Directory = http.HandlerFunc(db.Directory)
+		routes.Uptime = http.HandlerFunc(db.Uptime)
 		if cache != nil {
 			routes.Directory = db.WithWidgets(cache.fill)
 		}

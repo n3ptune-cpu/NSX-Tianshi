@@ -55,7 +55,8 @@ func TestPrivate(t *testing.T) {
 	}
 	granted := true
 	g.routes.Delegate = func(_ context.Context, subject string) bool { return granted && subject == "viewer" }
-	for _, path := range []string{"/", "/app.css", "/app.js", "/api/directory"} {
+	g.routes.Uptime = ok
+	for _, path := range []string{"/", "/app.css", "/app.js", "/api/directory", "/api/uptime"} {
 		send(req(path, nil), 200)
 		outside := req(path, nil)
 		outside.RemoteAddr = "203.0.113.1:1234"

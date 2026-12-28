@@ -67,6 +67,52 @@ Synthetic registry format for review only. The reserved address is illustrative 
 {"Threshold":3,"Parallelism":2,"Targets":[{"ID":"sample","URL":"https://health.invalid/ready","Address":"192.0.2.1:443"}]}
 ```
 
+## Home integrations
+
+In Management → All services → Edit, enable Show on Home and Show API statistics. Copy the service ID into an entry in the private core credential's Integrations array. Use one entry per service, up to 16. The following example uses placeholders.
+
+```json
+{"Integrations":[{"ServiceID":"dns","Provider":"adguard","Origin":"https://dns.example.invalid","Endpoint":"192.0.2.1:443","Username":"example","Secret":"replace-in-private-credential"}]}
+```
+
+Approve each HTTPS origin and literal IP with matching port separately. Require a trusted certificate and restrict outbound traffic. Core polls visible cards once a minute with a six-second budget, fixed paths, no redirects and an 8 MiB response limit. Use dedicated least-privilege accounts. Anyone allowed on Home can see the selected aggregates. Failed polls show unavailable. The service link never selects a polling destination.
+
+| Provider | Private credential and API | Card |
+| --- | --- | --- |
+| adguard | Username and Secret for AdGuard Home | DNS queries and filtering |
+| pihole | Pi-hole v6 application password in Secret | Queries and blocking |
+| truenas | REST v2 bearer key | Pool health and usage when supplied |
+| jellyfin | API key | Streams, sessions and available library totals |
+| plex | Plex token | Streams and reported bandwidth |
+| portainer | API key and numeric Environment ID | Running and inactive Docker containers |
+| sonarr, radarr | v3 API key | Library, missing and available queue counts |
+| qbittorrent | Web API v2 Username and Secret | Torrents and transfer rates |
+| homeassistant | Bearer token | Entities and enabled automations |
+
+Use Secret for keys and tokens. Proxmox uses the separate Cluster settings and Home widget switch.
+
+### Uptime on Home and Homepage
+
+Enable Include in Home uptime and outage alerts per service. The private Home route `GET /api/uptime` excludes hidden groups, paused services and unlisted cards. The same source allowlist applies to the directory and this endpoint. A reading expires after 90 seconds. The up, down, degraded and unknown counts describe current states. outages contains down service names. uptime24h is the percentage of successful known samples in the preceding 24 hours, or null without samples. Home refreshes every 30 seconds. Dismissal lasts until reload, a change in the outage list or observed recovery.
+
+Example for an already allowlisted [Homepage Custom API widget](https://gethomepage.dev/widgets/services/customapi/):
+
+```yaml
+widget:
+  type: customapi
+  url: https://home.example.invalid/api/uptime
+  refreshInterval: 30000
+  mappings:
+    - field: up
+      label: Up
+    - field: down
+      label: Down
+    - field: unknown
+      label: Unknown
+    - field: uptime24h
+      label: Uptime (24h, %)
+```
+
 ## PostgreSQL review
 
 Run migration once under the schema owner against a disposable database first. Check empty, v1, v2, repeated v3 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
