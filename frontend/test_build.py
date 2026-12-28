@@ -1,4 +1,5 @@
 """Offline browser checks. Run after npm run build."""
+from email.utils import formatdate
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -29,7 +30,7 @@ with sync_playwright() as pw:
                 if url.path != endpoint:
                     errors.append(url.path)
                     return route.abort()
-                route.fulfill(status=code, json=payload, headers={"X-CSRF-Token":"fixture"})
+                route.fulfill(status=code, json=payload, headers={"X-CSRF-Token":"fixture","Date":formatdate(usegmt=True)})
             p.route("**/*", handle)
             def visit(body, expected, status=200):
                 global payload, code
@@ -38,6 +39,7 @@ with sync_playwright() as pw:
                 p.get_by_text(expected, exact=True).first.wait_for()
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if app == "status":
+                p.add_init_script("const realNow=Date.now; Date.now=()=>realNow()-3600000")
                 for seconds, expected in [(0,"Operational"),(180,"Unknown"),(-60,"Unknown")]:
                     stamp = datetime.now(timezone.utc)-timedelta(seconds=seconds)
                     visit({"generated_at":stamp.isoformat(),"services":[{"name":"<b>Test</b>","state":"up"}]},expected)
@@ -83,7 +85,7 @@ with sync_playwright() as pw:
                 visit([{"name":"Hosts","links":[link]}],"Directory unavailable")
                 visit([], "Directory unavailable",403)
             else:
-                visit({"Admin":True,"Revision":1,"Config":{"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
+                visit({"Admin":True,"Revision":1,"Config":{"Sites":[{"ID":"north","Theme":{},"Enabled":True,"Slug":"north","Listings":[{"ServiceID":"1"}]}],"Services":[{"ID":str(i),"Name":f"Service {i}","HomeGroup":"hosts"}
                                    for i in range(150)],"HomeGroups":[{"ID":"hosts","Name":"Hosts"}]}},"1–10 of 150")
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
@@ -96,7 +98,9 @@ with sync_playwright() as pw:
                     p.get_by_role("button", name="Expand sidebar").click()
                     assert p.locator(".sidebar").bounding_box()["width"]==264
                     p.get_by_role("button", name="Hosts", exact=True).click()
-                assert p.locator("h1").inner_text()=="Hosts"
+                assert p.locator("h1").inner_text().startswith("Hosts")
+                assert p.locator("h1 .resultCount").inner_text()=="150"
+                assert p.locator(".inventory article").nth(1).locator(".visibility").inner_text()=="/status/north/"
                 assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 row=p.locator(".inventory article").first
                 assert row.locator(".identity small").bounding_box()["y"] > row.locator(".identity strong").bounding_box()["y"]

@@ -23,20 +23,20 @@ import (
 )
 
 type settings struct {
-	Socket, Role, Database string
-	Listen                 netip.AddrPort
-	Access                 access.Config
-	Cluster                *app.ClusterSource
-	Targets                []app.Target
-	Webhook, Token         string
-	Endpoint               netip.AddrPort
-	Threshold, Parallelism int
+	Socket, Role, Database           string
+	Listen                           netip.AddrPort
+	Access                           access.Config
+	Cluster                          *app.ClusterSource
+	Targets                          []app.Target
+	Webhook, Token, DiscordWebhookID string
+	Endpoint                         netip.AddrPort
+	Threshold, Parallelism           int
 }
 
 var invalid = errors.New("invalid settings")
 
 const (
-	control = "/var/lib/tianshi/control"
+	control      = "/var/lib/tianshi/control"
 	measurements = "/var/lib/tianshi/measurements"
 	feed         = "/var/lib/tianshi/feed"
 	assets       = "/usr/share/tianshi/"
@@ -135,7 +135,14 @@ func run(ctx context.Context, role string, s settings) error {
 			return errors.Join(app.PublishControl(ctx, db, control), app.Ingest(ctx, db, measurements, feed))
 		})
 	case "notify":
-		send, err := app.Webhook(s.Webhook, s.Endpoint, s.Token)
+		factory, destination := app.Webhook, s.Webhook
+		if s.DiscordWebhookID != "" {
+			if s.Webhook != "" {
+				return invalid
+			}
+			factory, destination = app.DiscordWebhook, s.DiscordWebhookID
+		}
+		send, err := factory(destination, s.Endpoint, s.Token)
 		if err != nil {
 			return err
 		}

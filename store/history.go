@@ -31,8 +31,8 @@ type Observation struct {
 
 type History struct {
 	Latency []int `json:"latency"`
-	Days []int `json:"days"`
-	MS   int   `json:"ms"`
+	Days    []int `json:"days"`
+	MS      int   `json:"ms"`
 }
 
 // Only the private ingest process has this write path. Old samples may fill

@@ -5,13 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
-	"time"
+	"regexp"
 	"syscall"
+	"time"
 
 	"tianshi/store"
 )
@@ -95,21 +97,54 @@ func Ingest(ctx context.Context, db *store.Store, privateDir, publicDir string) 
 }
 
 func Webhook(raw string, endpoint netip.AddrPort, token string) (func(context.Context, store.Alert) error, error) {
+	return notificationSender(raw, endpoint, token, false)
+}
+
+// DiscordWebhook accepts only a numeric channel webhook ID and a separate secret.
+func DiscordWebhook(id string, endpoint netip.AddrPort, token string) (func(context.Context, store.Alert) error, error) {
+	if !regexp.MustCompile("^[0-9]{1,20}$").MatchString(id) || !regexp.MustCompile("^[A-Za-z0-9_-]{1,256}$").MatchString(token) {
+		return nil, errPolicy
+	}
+	return notificationSender("https://discord.com/api/webhooks/"+id+"/"+token+"?wait=true", endpoint, token, true)
+}
+
+func notificationRequest(ctx context.Context, raw, token string, discord bool, a store.Alert) (*http.Request, error) {
+	var body any = a
+	if discord {
+		if !monitorID.MatchString(a.Service) {
+			return nil, errPolicy
+		}
+		state := "Recovered"
+		if a.Down {
+			state = "Down"
+		}
+		body = map[string]any{"content": fmt.Sprintf("**%s** · `%s` · <t:%d:F>", state, a.Service, a.Checked.Unix()), "allowed_mentions": map[string]any{"parse": []string{}}}
+	}
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return nil, errPolicy
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, bytes.NewReader(payload))
+	if err != nil {
+		return nil, errPolicy
+	}
+	if !discord {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return req, nil
+}
+
+func notificationSender(raw string, endpoint netip.AddrPort, token string, discord bool) (func(context.Context, store.Alert) error, error) {
 	client, err := approvedClient(raw, endpoint, true)
 	if err != nil || token == "" {
 		return nil, errPolicy
 	}
 	return func(ctx context.Context, a store.Alert) error {
-		payload, err := json.Marshal(a)
+		req, err := notificationRequest(ctx, raw, token, discord, a)
 		if err != nil {
 			return err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, bytes.NewReader(payload))
-		if err != nil {
-			return errPolicy
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		req.Header.Set("Content-Type", "application/json")
 		res, err := client.Do(req)
 		if err != nil {
 			return errors.New("notification transport failed")
@@ -133,7 +168,7 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 	if err != nil {
 		return err
 	}
-	control := Control{Expires: time.Now().Add(90*time.Second), Active: map[string]bool{}}
+	control := Control{Expires: time.Now().Add(90 * time.Second), Active: map[string]bool{}}
 	for _, s := range c.Services {
 		control.Active[s.ID] = !s.Paused
 	}

@@ -16,18 +16,18 @@ type Group struct {
 	Hidden   bool
 }
 type Service struct {
-	Paused bool
-	Icon string `json:",omitempty"`
+	Paused                                bool
+	Icon                                  string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
 	ShowHome                              bool
 	PublicLabel, StatusGroup              string
 	Published, ShareHistory               bool
 }
 type Theme struct {
-	Font, Panel, Ink string
-	Size int
-	Title string `json:",omitempty"`
-	Image              string `json:",omitempty"`
+	Font, Panel, Ink                string
+	Size                            int
+	Title                           string `json:",omitempty"`
+	Image                           string `json:",omitempty"`
 	Background, Accent, WallpaperID string
 	Dimming                         int
 }
@@ -41,9 +41,9 @@ type Event struct {
 	End                                 *time.Time
 }
 type Config struct {
-	Sites []Site
-	Grants []Grant
-	DefaultNotice string
+	Sites                    []Site
+	Grants                   []Grant
+	DefaultNotice            string
 	HomeGroups, StatusGroups []Group
 	Services                 []Service
 	Home, Status, Management Theme
@@ -97,7 +97,7 @@ func (c Config) Validate() error {
 		return ErrInvalid
 	}
 	services := map[string]bool{}
-	public := map[string]bool{}
+
 	for _, s := range c.Services {
 		if !identifier.MatchString(s.ID) || services[s.ID] || !text(s.Name, 120) || len(s.Description) > 500 || !home[s.HomeGroup] {
 			return ErrInvalid
@@ -113,14 +113,14 @@ func (c Config) Validate() error {
 			return ErrInvalid
 		}
 		services[s.ID] = true
-		public[s.ID] = s.Published
+
 	}
 	if len(c.DefaultNotice) > 2000 || c.validateSites(services) != nil {
 		return ErrInvalid
 	}
 	ids := map[string]bool{}
 	for _, ev := range c.Events {
-		if !identifier.MatchString(ev.ID) || ids[ev.ID] || !text(ev.Title, 180) || !text(ev.Message, 2000) || ev.Start.IsZero() || ev.Kind != "incident" && ev.Kind != "maintenance" || ev.Kind == "maintenance" && ev.End == nil || ev.End != nil && !ev.End.After(ev.Start) || ev.ServiceID != "" && !public[ev.ServiceID] {
+		if !identifier.MatchString(ev.ID) || ids[ev.ID] || !text(ev.Title, 180) || !text(ev.Message, 2000) || ev.Start.IsZero() || ev.Kind != "incident" && ev.Kind != "maintenance" || ev.Kind == "maintenance" && ev.End == nil || ev.End != nil && !ev.End.After(ev.Start) || ev.ServiceID != "" && !services[ev.ServiceID] {
 			return ErrInvalid
 		}
 		ids[ev.ID] = true

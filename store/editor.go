@@ -213,8 +213,8 @@ func (s *Store) Manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
 		Revision int64
-		Config Config
-		Admin bool
-		Roles map[string]string
+		Config   Config
+		Admin    bool
+		Roles    map[string]string
 	}{rev, c, admin, roles})
 }

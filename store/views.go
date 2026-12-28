@@ -8,7 +8,7 @@ import (
 )
 
 type link struct {
-	Icon string `json:"icon,omitempty"`
+	Icon        string `json:"icon,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	URL         string `json:"url"`

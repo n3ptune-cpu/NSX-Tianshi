@@ -24,7 +24,7 @@ function decode(x:unknown){
   return feed
 }
 function Status(){
-  const {data,failed}=useFeed('./status.json',decode,30000)
+  const {data,failed,clock}=useFeed('./status.json',decode,30000)
   const title=data?.title?.trim()||'Tianshi'
   useEffect(()=>{document.title=title+' · Service status'},[title])
   useTheme(data?.theme,'#000000','#7aa2ff')
@@ -33,10 +33,11 @@ function Status(){
     const timer=setInterval(()=>tick(x=>x+1),1000)
     return ()=>clearInterval(timer)
   },[])
-  const age=data?Date.now()-Date.parse(data.generated_at):Infinity
-  const stale=age<0||age>=120000
+  const now=clock()
+  const age=data?now-Date.parse(data.generated_at):Infinity
+  const stale=!Number.isFinite(age)||age< -1000||age>=120000
   const rows=data?.services??[]
-  const now=Date.now(),events=data?.events??[]
+  const events=data?.events??[]
   const phase=(e:Notice)=>Date.parse(e.start)>now?'Scheduled':e.end&&Date.parse(e.end)<=now?
     (e.kind==='maintenance'?'Completed':'Resolved'):'In progress'
   const active=events.filter(e=>phase(e)==='In progress')

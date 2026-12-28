@@ -24,6 +24,17 @@ func fixture() Config {
 		Widgets: Widgets{City: "Example", Weather: true, Proxmox: true},
 		Events:  []Event{{ID: "a", Kind: "maintenance", Title: "Test", Message: "Scheduled", ServiceID: "test", Start: end.Add(-time.Hour), End: &end}}}
 }
+func TestUnpublishWithEvent(t *testing.T) {
+	c := fixture()
+	c.Services[0].Published = false
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	c.Events[0].ServiceID = "missing"
+	if c.Validate() == nil {
+		t.Fatal("accepted event with missing service")
+	}
+}
 func TestValidate(t *testing.T) {
 	c := fixture()
 	if c.Validate() != nil {

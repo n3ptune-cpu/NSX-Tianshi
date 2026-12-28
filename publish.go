@@ -23,22 +23,22 @@ type publicEvent struct {
 }
 type publicRow struct {
 	History *store.History `json:"history,omitempty"`
-	Name  string `json:"name"`
-	Group string `json:"group"`
-	State string `json:"state"`
+	Name    string         `json:"name"`
+	Group   string         `json:"group"`
+	State   string         `json:"state"`
 }
 type publicAppearance struct {
 	Font, Panel, Ink string
-	Size int
-	Image        string `json:",omitempty"`
-	Background  string
-	Accent      string
-	Dimming     int
-	WallpaperID string
+	Size             int
+	Image            string `json:",omitempty"`
+	Background       string
+	Accent           string
+	Dimming          int
+	WallpaperID      string
 }
 type publicFeed struct {
-	Notice string `json:"notice,omitempty"`
-	Title string `json:"title,omitempty"`
+	Notice    string           `json:"notice,omitempty"`
+	Title     string           `json:"title,omitempty"`
 	Generated time.Time        `json:"generated_at"`
 	Services  []publicRow      `json:"services"`
 	Events    []publicEvent    `json:"events"`

@@ -9,6 +9,7 @@ Use a dedicated local PostgreSQL database. Configure listen_addresses = '' and l
 Run Store.Migrate with a schema owner in a one-shot service before starting the application. Close that pool. Do not grant the runtime role ownership, schema creation, role administration or permission to modify audit history. For a dedicated database and pre-provisioned role tianshi_app, an example of the minimum application grants follows.
 
 ```sql
+GRANT SELECT ON tianshi.observations TO tianshi_app;
 GRANT USAGE ON SCHEMA tianshi TO tianshi_app;
 GRANT SELECT, UPDATE (revision, document) ON tianshi.config TO tianshi_app;
 GRANT INSERT (revision, actor, action) ON tianshi.audit TO tianshi_app;

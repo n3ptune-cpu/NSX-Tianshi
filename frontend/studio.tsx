@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Mark,type Theme} from './shared'
+import {Mark,serverClock,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
@@ -87,7 +87,9 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
  const [data,setData]=useState<Record<string,Reading[]>>({})
  const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState('')
  const [state,select]=useState('all')
- const [now,tick]=useState(Date.now())
+ const [time,setTime]=useState<()=>number>(()=>Date.now)
+ const [,tick]=useState(0)
+ const now=time()
  useEffect(()=>{
    const abort=new AbortController()
    let timer=0
@@ -95,12 +97,13 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
      try{
        const r=await fetch('/api/manage/config?view=monitors',{signal:abort.signal,cache:'no-store',redirect:'error'})
        if(!r.ok)throw Error()
-       setData(await r.json());fail(false)
+       const readTime=serverClock(r)
+       setData(await r.json());setTime(()=>readTime);fail(false)
      }catch{setData({});fail(true)}
      if(!abort.signal.aborted)timer=window.setTimeout(load,30000)
    }
    load()
-   const clock=setInterval(()=>tick(Date.now()),5000)
+   const clock=setInterval(()=>tick(n=>n+1),5000)
    return ()=>{abort.abort();clearInterval(clock);clearTimeout(timer)}
  },[])
  const samples=(s:Item)=>Object.hasOwn(data,s.ID)?data[s.ID]:[]
@@ -108,7 +111,7 @@ export function Monitors({services,save,busy,add}:{services:Item[],save:Save,bus
    if(s.Paused)return 'paused'
    const latest=samples(s).at(-1)
    const age=latest?now-Date.parse(latest.Checked):Infinity
-   return latest&&age>=0&&age<90000?latest.State:'unknown'
+   return latest&&age>= -1000&&age<90000?latest.State:'unknown'
  }
  const rows=services.filter(s=>(state==='all'||state===health(s))&&s.Name?.toLowerCase().includes(query.toLowerCase()))
  const chosen=rows.find(s=>s.ID===id)??rows[0]

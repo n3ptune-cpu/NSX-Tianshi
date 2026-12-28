@@ -170,3 +170,12 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
  .palette{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:540px){.topbar>a{display:none}.topbar{gap:6px}.topbar button{padding:8px}.pair{grid-template-columns:1fr}.inventory .identity{min-width:80px}}
+
+.workspace .resultCount{margin-inline-start:.7em;font-size:.8em;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.workspace .inventory{border-radius:10px}
+.workspace .inventory article:last-child{border-bottom:0}
+.workspace .inventory .visibility{min-width:0;max-width:16rem;overflow-wrap:anywhere;line-height:1.35}
+.workspace .inventory .visibility svg{flex-shrink:0}
+.workspace .siteLine{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding-block:8px;border-bottom:1px solid var(--line)}
+.workspace .inventory button:focus-visible,.workspace nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+@media(min-width:961px){.workspace .inventory article{padding-block:9px}.workspace .inventory .visibility{width:clamp(7rem,15vw,16rem)}}

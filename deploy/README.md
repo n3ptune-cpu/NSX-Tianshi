@@ -4,7 +4,7 @@ These are unverified templates. Do not copy them onto a live host. The test suit
 
 ## First verification
 
-From an isolated checkout of `review/tianshi-integration`, run `bash deploy/check-sandbox.sh` as a non-root user. Set PGBIN to the PostgreSQL 17 binary directory and PYTHON to the Playwright interpreter if necessary. The script installs locked frontend dependencies inside this checkout, builds all three frontends, compiles the command, runs vet, race and browser suites, and requires explicit passes from the database and editor tests. It lists Go formatting differences without rewriting the checkout. See [REVIEW.md](../REVIEW.md) for individual commands.
+From an isolated checkout of your candidate revision, run `bash deploy/check-sandbox.sh` as a non-root user. Set PGBIN to the PostgreSQL 17 binary directory and PYTHON to the Playwright interpreter if necessary. The script installs locked frontend dependencies inside this checkout, builds all three frontends, compiles the command, runs vet, race and browser suites, and requires explicit passes from the database and editor tests. It lists Go formatting differences without rewriting the checkout. See [REVIEW.md](../REVIEW.md) for individual commands.
 
 Check the complete Git diff before changing the sandbox. Never assume a previous checkout was fully pushed. The script does not install units, configure services or perform a production migration.
 
@@ -21,7 +21,7 @@ Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The templ
 | notify | Outbox-only role and one approved HTTPS webhook | Delivery and retry state |
 | status | Read-only status assets and feed | Loopback HTTP for a local TLS proxy, no database |
 
-Stage each frontend/dist subdirectory under /usr/share/tianshi with its original name. Restrict each reader to its own assets. Pre-create distinct directories with setgid permissions 2750. Use monitor as owner of /var/lib/tianshi/measurements with publisher as reader group. Use publisher as owner of /var/lib/tianshi/feed with status as reader group. Files are replaced atomically with mode 0640. Restrict parent traversal. Do not share either directory with a web document root. Use read-only mounts for consumers. Validate all modes and mount restrictions from each service account.
+Stage each frontend/dist subdirectory under /usr/share/tianshi with its original name. Restrict each reader to its own assets. Pre-create distinct directories with setgid permissions 2750. Use publisher as owner of /var/lib/tianshi/control with monitor as reader group (2750). Use monitor as owner of /var/lib/tianshi/measurements with publisher as reader group. Use publisher as owner of /var/lib/tianshi/feed with status as reader group. Files are replaced atomically with mode 0640. Restrict parent traversal. Do not share any of these directories with a web document root. Use read-only mounts for consumers. Validate all modes and mount restrictions from each service account.
 
 ## Private settings
 
@@ -31,6 +31,7 @@ Each instance reads only its own root-managed /etc/tianshi/ROLE.json via systemd
 - **status** needs Listen on loopback. A remote proxy needs a separately reviewed transport or a local ingress proxy. Never expose the private origin through the public host.
 - **monitor** needs Threshold, Parallelism (1–32) and Targets. Each entry has ID, URL and Address. ID is the stable service ID. Address is a literal pinned IP and port. The port must match the URL. No redirects, user credentials or query strings. HTTP and HTTPS GET checks accept only 2xx. Use HTTPS wherever possible. Select explicit low-impact health endpoints. Do not generate this list from dashboard URLs. The registry protects against editing the dashboard to redirect checks. It cannot replace independent egress filtering or approval of each IP, port and path.
 - **notify** needs Webhook (HTTPS), Endpoint (literal IP and port) and Token. Only send to a trusted receiver approved for internal service IDs. The payload contains service, checked and down. Deduplicate by service and checked. Protect the Bearer token and suppress request logging. No provider is configured by default.
+- **Discord** is an alternative for one installation-wide private channel. In the notify systemd settings credential, omit Webhook, set DiscordWebhookID to the numeric webhook ID as a string and Token to the secret after the ID in the Discord webhook URL. Pin Endpoint to an approved discord.com IP on port 443 and maintain that pin as addresses change. Never commit the URL or token. All outage and recovery alerts share this destination and include the internal service ID and check time. Do not use this channel for tenant-specific notifications. Verify delivery in a test channel before enabling production alerts.
 
 Synthetic registry format for review only. The reserved address is illustrative and should not be contacted.
 
@@ -43,6 +44,7 @@ Synthetic registry format for review only. The reserved address is illustrative 
 Run migration once under the schema owner against a disposable database first. Check empty, v1, repeated v2 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
 
 ```sql
+GRANT SELECT ON tianshi.observations TO tianshi_app;
 GRANT USAGE ON SCHEMA tianshi TO tianshi_publisher, tianshi_notify;
 GRANT SELECT ON tianshi.config TO tianshi_publisher;
 GRANT SELECT, INSERT, DELETE ON tianshi.observations TO tianshi_publisher;

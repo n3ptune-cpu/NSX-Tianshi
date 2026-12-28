@@ -15,6 +15,28 @@ import (
 	"tianshi/store"
 )
 
+func TestDiscordNotification(t *testing.T) {
+	endpoint := netip.MustParseAddrPort("192.0.2.1:443")
+	if _, err := DiscordWebhook("123", endpoint, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DiscordWebhook("123", endpoint, "secret/other"); err == nil {
+		t.Fatal("invalid secret")
+	}
+	for down, label := range map[bool]string{true: "Down", false: "Recovered"} {
+		req, err := notificationRequest(context.Background(), "https://discord.com", "secret", true, store.Alert{Service: "web", Down: down, Checked: time.Unix(123, 0)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body struct {
+			Content  string
+			Mentions struct{ Parse []string } `json:"allowed_mentions"`
+		}
+		if json.NewDecoder(req.Body).Decode(&body) != nil || body.Content != "**"+label+"** · `web` · <t:123:F>" || body.Mentions.Parse == nil || len(body.Mentions.Parse) != 0 || req.Header.Get("Authorization") != "" {
+			t.Fatal("unexpected Discord request")
+		}
+	}
+}
 func TestTargetPolicy(t *testing.T) {
 	target := Target{"demo", "https://health.invalid/ready", netip.MustParseAddrPort("192.0.2.1:443")}
 	if _, err := Registry([]Target{target}); err != nil {

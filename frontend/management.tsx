@@ -57,13 +57,25 @@ function Management(){
  if(!cfg)return <main><h1>Management</h1>{message?<><p>{message}</p><a className="button" href="/auth/login">Sign in with Pocket ID</a></>:'Checking session…'}</main>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
+ function publicPages(item:Item){
+   return sites.filter(site=>site.ID==='default'
+     ? item.Published&&statuses.some(g=>g.ID===item.StatusGroup&&!g.Hidden)
+     : site.Enabled&&site.Listings?.some(l=>l.ServiceID===item.ID))
+     .map(site=>site.Slug?'/status/'+site.Slug+'/':'Default')
+ }
+ function visibility(item:Item){
+   const pages=publicPages(item)
+   return <span className={pages.length?'visibility shared':'visibility'} title={pages.join(', ')}>
+     <Mark kind={pages.length?'eye':'lock'}/>{pages.length?pages.length===1?pages[0]:pages.length+' pages':'Private'}
+   </span>
+ }
  const siteRows:Item[]=sites.map(site=>({ID:site.ID,Name:site.Theme.Title||'Status',Site:site}))
  const pages:Item[][]=[services,homes,statuses,cfg.Events??[],(['Home','Status','Management'] as const).map(ID=>({...cfg[ID],ID,Name:ID})),[{...cfg.Widgets,ID:'Home',Name:'Home widgets'}],siteRows,[],(cfg.Grants??[]).map(g=>({ID:g.ID,Name:g.Subject,Grant:g}))]
  function design(site:Site){
    go(4);edit({...site.Theme,ID:site.ID,Name:site.Theme.Title||'Status',Site:site,Notice:site.Notice});notify('')
  }
  function cancel(){if(draft?.Site||!admin)go(6);edit(undefined);notify('')}
- const rows=pages[page].filter(x=>(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+ const rows=pages[page].filter(x=>(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
  const start=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/10)*10))
  function jump(n:number,g='',key:typeof scope='HomeGroup'){drawer.current?.close();setScope(key);go(n);skip(0);search('');filter(g);edit(undefined);notify('')}
  async function save(e:FormEvent<HTMLFormElement>){
@@ -188,7 +200,7 @@ function Management(){
  <dialog ref={drawer} aria-label="Navigation">{navigation(true)}</dialog>
  <section className="work"><div className="topbar">
  <button className="menu" aria-label="Open navigation" onClick={()=>drawer.current?.showModal()}><SymbolIcon id={7}/></button>
- <h1>{draft?(page===0?(draft.Name?'Edit service':'Add service'):page===4?'Appearance · '+draft.Name:heading):heading}</h1>
+ <h1>{draft?(page===0?(draft.Name?'Edit service':'Add service'):page===4?'Appearance · '+draft.Name:heading):heading}{!draft&&page!==7&&<small className="resultCount">{rows.length}</small>}</h1>
  {admin&&<a href="/">Home</a>}
  <button disabled={busy} onClick={async()=>{
         lock(true)
@@ -213,6 +225,8 @@ function Management(){
  {check('ShareHistory','Include 30 days of history and response times')}
  </section>
  <section><IconPicker initial={draft.Icon} name={draft.Name}/>
+ <h2>Other status pages</h2>
+ {sites.filter(site=>site.Listings?.some(l=>l.ServiceID===draft.ID)).map(site=><div key={site.ID} className="siteLine">/status/{site.Slug}/ <small>{site.Enabled?'Published':'Draft'}</small></div>)}
  <small>Manage other sites in Status pages. Editing the service URL does not change the approved monitoring target.</small></section></div>}
  {(page===1||page===2)&&input('Name','Name')}
  {(page===1||page===2)&&check('Hidden','Hide this group')}
@@ -221,7 +235,7 @@ function Management(){
  {input('Title','Public title')}
  <label>Public message<textarea name="Message" required defaultValue={draft.Message}/></label>
  <label>Affected service<select name="ServiceID" defaultValue={draft.ServiceID}><option value="">All services</option>
- {services.filter(s=>s.Published).map(s=><option key={s.ID} value={s.ID}>{s.PublicLabel}</option>)}</select></label>
+ {services.filter(s=>s.Published||s.ID===draft.ServiceID).map(s=><option key={s.ID} value={s.ID}>{s.Published?s.PublicLabel:(s.Name+' (unpublished)')}</option>)}</select></label>
  <label>Start · UTC<input name="Start" type="datetime-local" required defaultValue={utc(draft.Start)}/></label>
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
@@ -234,7 +248,7 @@ function Management(){
  <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Administrators control membership, publishing and permissions.</small></section>}
  {page===5&&<>{check('Compact','Compact rows')}{check('Weather','Weather')}{input('City','City',false)}{check('Proxmox','Proxmox cluster')}</>}
  </fieldset><div className="row editorActions"><button type="button" disabled={busy} onClick={cancel}>Cancel</button><button disabled={busy}>Save changes</button></div></form>:<>
- <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder="Search…" value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
+ <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder={page===0?'Search services or pages…':'Search…'} value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
  </div>
  {admin&&(page===6||page===8)&&<button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>{page===6?'Add status page':'Assign access'}</button>}
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
@@ -242,7 +256,7 @@ function Management(){
  <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+10).map(x=>
  <article key={x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
  page===3?utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
- {page===0&&<span className={x.Published?'visibility shared':'visibility' }><Mark kind={x.Published?'eye':'lock'}/>{x.Published?'Public':'Private'}</span>}
+ {page===0&&visibility(x)}
  {x.Site?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:

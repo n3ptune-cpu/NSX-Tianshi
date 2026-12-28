@@ -168,7 +168,7 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 		return replace(&c.Sites, m.ID, p, func(p Site) string { return p.ID })
 	case "presentation":
 		var x struct {
-			Theme Theme
+			Theme  Theme
 			Notice string
 		}
 		if !m.Approved || parse(&x) != nil || len(x.Notice) > 2000 {

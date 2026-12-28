@@ -3,7 +3,16 @@ import {createRoot} from 'react-dom/client'
 export function mount(view:React.ReactNode){
   createRoot(document.getElementById('root')!).render(view)
 }
+// Date is second-precision. Measure elapsed time independently of client clock changes.
+export function serverClock(res:Response){
+  const date=Date.parse(res.headers.get('Date')??'')
+  const age=Number(res.headers.get('Age')??0)
+  const base=(Number.isFinite(date)?date:Date.now())+Math.max(0,age)*1000
+  const started=performance.now()
+  return ()=>base+(performance.now()-started)
+}
 export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
+  const [clock,setClock]=useState<()=>number>(()=>Date.now)
   const [data,setData]=useState<T>()
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
@@ -14,8 +23,9 @@ export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
         const res=await fetch(path,{cache:'no-store',redirect:'error',credentials:path.endsWith('.json')?'omit':'same-origin',
           signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])})
         if(!res.ok) throw Error()
+        const time=serverClock(res)
         const value=decode(await res.json())
-        if(!stopped){setData(value);setFailed(false)}
+        if(!stopped){setClock(()=>time);setData(value);setFailed(false)}
       }catch{
         if(!stopped){setFailed(true);setData(undefined)}
       }finally{if(!stopped)timer=window.setTimeout(read,interval)}
@@ -23,7 +33,7 @@ export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
     read()
     return ()=>{stopped=true;controller.abort();clearTimeout(timer)}
   },[path,decode,interval])
-  return {data,failed}
+  return {data,failed,clock}
 }
 
 export type Theme={Title?:string,Font?:string,Size?:number,Panel?:string,Ink?:string,Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number}

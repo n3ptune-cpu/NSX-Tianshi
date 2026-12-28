@@ -53,6 +53,21 @@ func TestPrivate(t *testing.T) {
 		}
 		return r
 	}
+	granted := true
+	g.routes.Delegate = func(_ context.Context, subject string) bool { return granted && subject == "viewer" }
+	for _, path := range []string{"/", "/app.css", "/app.js", "/api/directory"} {
+		send(req(path, nil), 200)
+		outside := req(path, nil)
+		outside.RemoteAddr = "203.0.113.1:1234"
+		send(outside, 403)
+	}
+	g.sessions["test-delegate"] = session{subject: "viewer", until: time.Now().Add(time.Hour)}
+	viewer := &http.Cookie{Name: sessionCookie, Value: "test-delegate"}
+	send(req("/manage/", viewer), 200)
+	send(req("/api/manage/services", viewer), 403)
+	granted = false
+	send(req("/manage/", viewer), 303)
+	send(req("/api/manage/services", viewer), 401)
 	send(req("/", nil), 200)
 	send(req("/api/directory", nil), 200)
 	send(req("/manage/", nil), 303)
@@ -136,10 +151,11 @@ func TestPrivate(t *testing.T) {
 	}
 }
 
-func TestAssignedOnly(t *testing.T) {
+func TestAssignedManagementAndAllowlistedHome(t *testing.T) {
 	c := Config{Origin: "https://private.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Subjects: []string{"owner"}}
 	active := true
-	g, err := newGate(c, Routes{
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
+	g, err := newGate(c, Routes{Home: ok, Directory: ok,
 		Delegate: func(_ context.Context, sub string) bool { return active && sub == "guest" },
 		Manage: func(w http.ResponseWriter, _ *http.Request, sub string, admin bool) {
 			if admin || sub != "guest" {
@@ -163,8 +179,8 @@ func TestAssignedOnly(t *testing.T) {
 			t.Fatalf("%s returned %d", path, w.Code)
 		}
 	}
-	check("/", 403)
-	check("/api/directory", 403)
+	check("/", 200)
+	check("/api/directory", 200)
 	check("/api/manage/services", 403)
 	check("/api/manage/config", 200)
 	active = false

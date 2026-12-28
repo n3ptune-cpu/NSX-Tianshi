@@ -24,8 +24,8 @@ type Config struct {
 	Proxies []netip.Addr
 }
 type Routes struct {
-	Delegate func(context.Context, string) bool
-	Manage func(http.ResponseWriter, *http.Request, string, bool)
+	Delegate                               func(context.Context, string) bool
+	Manage                                 func(http.ResponseWriter, *http.Request, string, bool)
 	Home, Management, Directory, Inventory http.Handler
 	Editor                                 func(http.ResponseWriter, *http.Request, string)
 }
@@ -178,18 +178,7 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", 405)
 		return
 	}
-	if g.routes.Delegate != nil && (path == "/" || path == "/app.css" || path == "/app.js" || path == "/api/directory" || path == "/api/manage/services") {
-		s := g.sessionFor(r)
-		if !time.Now().Before(s.until) || !g.subjects[s.subject] {
-			if path == "/" && !time.Now().Before(s.until) {
-                w.Header().Set("Content-Type", "text/html; charset=utf-8")
-                w.Write([]byte(`<!doctype html><title>Tianshi</title><a href="/auth/login">Sign in with Pocket ID</a>`))
-			} else {
-				http.Error(w, "Forbidden", 403)
-			}
-			return
-		}
-	}
+
 	var h http.Handler
 	switch path {
 	case "/", "/app.css", "/app.js":
@@ -221,6 +210,10 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if path == "/api/manage/services" {
+			if !g.subjects[g.sessionFor(r).subject] {
+				http.Error(w, "Forbidden", http.StatusForbidden)
+				return
+			}
 			h = g.routes.Inventory
 		} else if g.routes.Management != nil {
 			h = http.StripPrefix("/manage", g.routes.Management)
