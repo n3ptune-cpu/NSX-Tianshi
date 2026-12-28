@@ -54,7 +54,7 @@ function Management(){
    }).catch(()=>notify('Session or service unavailable.'))
    return ()=>abort.abort()
  },[])
- useTheme(cfg?.Management,'#000000','#7aa2ff')
+ useTheme(cfg?.Management)
  if(!cfg)return <main><h1>Management</h1>{message?<><p>{message}</p><a className="button" href="/auth/login">Sign in with Pocket ID</a></>:'Checking session…'}</main>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
@@ -223,11 +223,11 @@ function Management(){
  {input('Name','Name')}{input('URL','Service URL')}{input('Description','Description',false)}
  <label>Home group<select name="HomeGroup" required defaultValue={draft.HomeGroup||(scope==='HomeGroup'?group:'')}>{opts(homes)}</select></label>
  {check('ShowHome','Show on Home')}
- {check('HomeUptime','Include in Home uptime and outage alerts')}
+ {check('HomeUptime','Include in Tianshi Home uptime and outage alerts')}
  {check('HomeStats','Show API statistics on Home')}
  <small>Connect a provider in the private core settings using service ID <code>{draft.ID}</code></small>
- {check('ClusterStats','Show Proxmox cluster stats on this card')}
- <small>Uses the cluster configured in Home widgets.</small>
+ {check('ClusterStats','Move cluster totals from the toolbar to this card')}
+ <small>For a single Proxmox host, use API statistics with a node configured in core.</small>
  <h2>Default status page</h2>
  {input('PublicLabel','Public name',false)}
  <label>Status group<select name="StatusGroup" defaultValue={draft.StatusGroup??(scope==='StatusGroup'?group:'')}><option value="">No group</option>{opts(statuses)}</select></label>

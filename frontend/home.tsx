@@ -39,10 +39,10 @@ function Availability(){
   useEffect(()=>{if(u&&!u.down)dismiss('')},[u])
   if(!u||!(u.up+u.down+u.degraded+u.unknown))return null
   return <section className="availability" aria-label="Service health">
-    <div><span>{u.up} up</span><span>{u.down} down</span>
+    <div><strong><Mark kind="pulse"/> Uptime</strong><span>{u.up} up</span><span className={u.down?'down':''}>{u.down} down</span>
       {!!u.degraded&&<span>{u.degraded} degraded</span>}
       {!!u.unknown&&<span>{u.unknown} unknown</span>}
-      {u.uptime24h!==null&&<span>{u.uptime24h.toFixed(1)}% uptime · 24h</span>}
+      {u.uptime24h!==null&&<span>{u.uptime24h.toFixed(1)}% · 24h</span>}
     </div>
     {u.down>0&&dismissed!==key&&<aside role="status">
       <span>{u.outages.slice(0,3).join(', ')}{u.down>3?' and '+(u.down-3)+' more':''} {u.down===1?'is':'are'} down</span>
@@ -54,7 +54,7 @@ function Directory(){
   const [closed,toggle]=useState<Set<string>>(new Set())
   const {data,failed}=useFeed('/api/directory',decode,60000)
   const [query,search]=useState('')
-  useTheme(data?.Theme,'#000000','#7aa2ff',true)
+  useTheme(data?.Theme)
   const {Widgets:w,Weather:weather,Cluster:cluster}=data??{}
   const groups=data?.Groups.map(g=>({...g,links:g.links.filter(l=>
     [g.name,l.name,l.description].join(' ').toLowerCase().includes(query.trim().toLowerCase())

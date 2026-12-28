@@ -98,6 +98,11 @@ with sync_playwright() as pw:
                 assert abs(bounds["width"] - (width - 2 * gutter)) <= 1
                 assert p.locator(".entries .serviceIcon svg").count()==1
                 assert p.locator("meter").count()==3
+                assert p.locator(".toolbar .metrics meter").count()==3
+                assert p.locator(".entries .cardStats").count()==0
+                assert p.locator(".grid section").evaluate("el=>getComputedStyle(el).backgroundColor==='rgb(255, 255, 255)'")
+                assert p.evaluate("getComputedStyle(document.body).backgroundImage==='none'")
+                assert "99.5%" in p.inner_text(".availability")
                 visit({"Groups":[{"name":"Hosts","links":[dict(link,clusterStats=True)]}],
                        "Widgets":{"Proxmox":True,"Clock":True,"SameTab":True,"Weather":True,"Columns":3},
                        "Weather":{"Place":"Example City","Celsius":14,"Stale":True},

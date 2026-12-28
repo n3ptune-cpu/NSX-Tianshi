@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"tianshi/store"
@@ -16,6 +17,7 @@ import (
 )
 
 type Integration struct {
+	Node                                                    string
 	ServiceID, Provider, Origin, Endpoint, Username, Secret string
 	Environment                                             int
 }
@@ -24,7 +26,9 @@ type cardReading struct {
 	values []string
 }
 
+var nodeName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$")
 var cardPaths = map[string]string{
+	"proxmox": "/api2/json/nodes/%s/status",
 	"adguard": "/control/stats", "pihole": "/api/stats/summary",
 	"truenas": "/api/v2.0/pool", "jellyfin": "/Sessions", "plex": "/status/sessions",
 	"portainer": "/api/endpoints/%d/docker/containers/json?all=1",
@@ -54,6 +58,9 @@ func validIntegrations(list []Integration) bool {
 			return false
 		}
 		if src.Provider == "portainer" && src.Environment < 1 {
+			return false
+		}
+		if src.Provider == "proxmox" && !nodeName.MatchString(src.Node) {
 			return false
 		}
 		if (src.Provider == "adguard" || src.Provider == "qbittorrent") && src.Username == "" {
@@ -101,6 +108,9 @@ func (src Integration) read(ctx context.Context) []string {
 
 func (src Integration) fetch(ctx context.Context, client *http.Client) []string {
 	path := cardPaths[src.Provider]
+	if src.Provider == "proxmox" {
+		path = fmt.Sprintf(path, src.Node)
+	}
 	if src.Provider == "portainer" {
 		path = fmt.Sprintf(path, src.Environment)
 	}
@@ -110,6 +120,8 @@ func (src Integration) fetch(ctx context.Context, client *http.Client) []string 
 	}
 	req.Header.Set("Accept", "application/json")
 	switch src.Provider {
+	case "proxmox":
+		req.Header.Set("Authorization", "PVEAPIToken="+src.Secret)
 	case "adguard":
 		req.SetBasicAuth(src.Username, src.Secret)
 	case "jellyfin":

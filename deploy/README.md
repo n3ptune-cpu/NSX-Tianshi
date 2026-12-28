@@ -89,29 +89,11 @@ Approve each HTTPS origin and literal IP with matching port separately. Require 
 | qbittorrent | Web API v2 Username and Secret | Torrents and transfer rates |
 | homeassistant | Bearer token | Entities and enabled automations |
 
-Use Secret for keys and tokens. Proxmox uses the separate Cluster settings and Home widget switch.
+Use Secret for keys and tokens. The Proxmox toolbar widget reads cluster totals from Cluster settings when enabled in Management → Widgets → Home. Leave the cluster card option off for toolbar placement. For optional individual host readings, enable API statistics on the chosen service and configure a proxmox integration with Node set to the exact approved node name and Secret set to the read-only token ID and value joined by an equals sign. This polls only the selected node and works independently of the cluster toolbar.
 
-### Uptime on Home and Homepage
+### Uptime on Tianshi Home
 
 Enable Include in Home uptime and outage alerts per service. The private Home route `GET /api/uptime` excludes hidden groups, paused services and unlisted cards. The same source allowlist applies to the directory and this endpoint. A reading expires after 90 seconds. The up, down, degraded and unknown counts describe current states. outages contains down service names. uptime24h is the percentage of successful known samples in the preceding 24 hours, or null without samples. Home refreshes every 30 seconds. Dismissal lasts until reload, a change in the outage list or observed recovery.
-
-Example for an already allowlisted [Homepage Custom API widget](https://gethomepage.dev/widgets/services/customapi/):
-
-```yaml
-widget:
-  type: customapi
-  url: https://home.example.invalid/api/uptime
-  refreshInterval: 30000
-  mappings:
-    - field: up
-      label: Up
-    - field: down
-      label: Down
-    - field: unknown
-      label: Unknown
-    - field: uptime24h
-      label: Uptime (24h, %)
-```
 
 ## PostgreSQL review
 

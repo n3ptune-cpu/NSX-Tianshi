@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Flat panels and cluster toolbar · work/tianshi-sites · base 74664d3
+
+Home, Management and Status default to white panels on a neutral canvas. Existing explicit themes take precedence. Home shows uptime directly and previews Proxmox totals beside search. An optional pinned proxmox integration reads one approved node independently. Existing ClusterStats selections still move totals onto cards. Clear those selections for toolbar placement. Go formatting, unit tests and the full sandbox suite passed. Live node access was skipped for synthetic testing. Next review the light theme and toolbar on the target screens.
+
 ## Home integrations · work/tianshi-sites · base 9c404ab
 
 Management now opts visible services into card statistics and Home uptime separately. See deploy/README.md for provider credentials, pinning and the Homepage Custom API mapping. Review the synthetic AdGuard card and dismissible outage at the Home preview. Only named down services appear in the banner. Reloading resets dismissal.

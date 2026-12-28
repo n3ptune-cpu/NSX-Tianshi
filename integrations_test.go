@@ -32,6 +32,27 @@ func TestHomeProviders(t *testing.T) {
 	}
 }
 
+func TestProxmoxHostCard(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api2/json/nodes/north/status" || r.Header.Get("Authorization") != "PVEAPIToken=fixture" {
+			t.Error("wrong node request")
+		}
+		fmt.Fprint(w, `{"data":{"cpu":0.23,"memory":{"used":2,"total":4},"rootfs":{"used":1,"total":4}}}`)
+	}))
+	defer server.Close()
+	src := Integration{Provider: "proxmox", Node: "north", ServiceID: "host", Origin: server.URL, Endpoint: server.Listener.Addr().String(), Secret: "fixture"}
+	if !validIntegrations([]Integration{src}) {
+		t.Fatal("valid node rejected")
+	}
+	if got := strings.Join(src.fetch(context.Background(), server.Client()), " "); got != "CPU 23% RAM 50% Disk 25%" {
+		t.Fatal(got)
+	}
+	src.Node = "../north"
+	if validIntegrations([]Integration{src}) {
+		t.Fatal("accepted node path")
+	}
+}
+
 func TestLibraryCards(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

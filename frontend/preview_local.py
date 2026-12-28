@@ -21,12 +21,12 @@ CONFIG = {
     "StatusGroups": [{"ID": "public", "Name": "Platform"}],
     "Services": [
         {"ID": str(i), "Icon": ICONS[i], "Name": name, "Description": desc, "HomeGroup": str(i // 3),
-         "ClusterStats": i == 0, "HomeStats": i == 1, "HomeUptime": True, "ShowHome": True, "URL": "https://" + name.lower().replace(" ", "-") + ".invalid",
+         "ClusterStats": False, "HomeStats": i == 1, "HomeUptime": True, "ShowHome": True, "URL": "https://" + name.lower().replace(" ", "-") + ".invalid",
          "Published": 3 <= i < 6, "PublicLabel": name if 3 <= i < 6 else "",
          "StatusGroup": "public" if 3 <= i < 6 else ""}
         for i, (name, desc) in enumerate(ITEMS)
     ],
-    "Home": {"WallpaperID": "lake", "Dimming": 55}, "Management": {}, "Status": {"Title": TITLE},
+    "Home": {}, "Management": {}, "Status": {"Title": TITLE},
     "Widgets": {"Weather": True, "City": "Example", "Proxmox": True}, "Events": [],
 }
 

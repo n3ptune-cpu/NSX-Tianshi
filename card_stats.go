@@ -11,6 +11,23 @@ func cardStats(provider string, raw []byte) []string {
 	var result []string
 	add := func(label string, n int) { result = append(result, fmt.Sprintf("%s %d", label, n)) }
 	switch provider {
+	case "proxmox":
+		type usage struct{ Used, Total float64 }
+		var node struct {
+			Data struct {
+				CPU            *float64
+				Memory, Rootfs usage
+			}
+		}
+		if json.Unmarshal(raw, &node) != nil {
+			return nil
+		}
+		n := node.Data
+		valid := func(v usage) bool { return v.Total > 0 && v.Used >= 0 && v.Used <= v.Total }
+		if n.CPU == nil || *n.CPU < 0 || *n.CPU > 1 || !valid(n.Memory) || !valid(n.Rootfs) {
+			return nil
+		}
+		return []string{fmt.Sprintf("CPU %.0f%%", 100**n.CPU), fmt.Sprintf("RAM %.0f%%", 100*n.Memory.Used/n.Memory.Total), fmt.Sprintf("Disk %.0f%%", 100*n.Rootfs.Used/n.Rootfs.Total)}
 	case "adguard", "pihole":
 		var stats struct {
 			Total   *int `json:"num_dns_queries"`
