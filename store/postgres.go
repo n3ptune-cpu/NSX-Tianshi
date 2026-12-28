@@ -15,7 +15,10 @@ import (
 
 var ErrConflict = errors.New("configuration was changed by another editor")
 
-type Store struct{ pool *pgxpool.Pool }
+type Store struct {
+	pool   *pgxpool.Pool
+	limits deliveryLimits
+}
 
 func Open(ctx context.Context, socket, role, database string) (*Store, error) {
 	if !filepath.IsAbs(socket) || filepath.Clean(socket) != socket || strings.ContainsAny(socket, ", \t\n'\\") || !identifier.MatchString(role) || !identifier.MatchString(database) {
@@ -50,7 +53,7 @@ func Open(ctx context.Context, socket, role, database string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
-	return &Store{pool}, nil
+	return &Store{pool: pool}, nil
 }
 func (s *Store) Close() { s.pool.Close() }
 

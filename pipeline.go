@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -157,7 +159,10 @@ func notificationSender(raw string, endpoint netip.AddrPort, token string, disco
 		if err != nil {
 			return errors.New("notification transport failed")
 		}
-		res.Body.Close()
+		defer res.Body.Close()
+		if discord && res.StatusCode == http.StatusTooManyRequests {
+			return discordBackoff(res)
+		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			return errors.New("notification rejected")
 		}
@@ -200,4 +205,24 @@ func Controlled(dir string, checks map[string]HealthCheck) map[string]HealthChec
 		}
 	}
 	return out
+}
+
+func discordBackoff(res *http.Response) error {
+	var body struct {
+		Retry  float64 `json:"retry_after"`
+		Global bool    `json:"global"`
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&body) != nil {
+		body.Retry = 0
+	}
+	seconds := body.Retry
+	for _, key := range []string{"Retry-After", "X-RateLimit-Reset-After"} {
+		if n, err := strconv.ParseFloat(res.Header.Get(key), 64); err == nil && n > seconds {
+			seconds = n
+		}
+	}
+	if seconds <= 0 || math.IsNaN(seconds) {
+		seconds = 30
+	}
+	return &store.RateLimit{Delay: time.Duration(math.Ceil(min(seconds, 86400))) * time.Second, Global: body.Global || res.Header.Get("X-RateLimit-Global") == "true" || res.Header.Get("X-RateLimit-Scope") == "global"}
 }

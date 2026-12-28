@@ -72,3 +72,9 @@ The publisher can currently read the whole configuration document, including pri
 ## Rollback rehearsal
 
 Preserve the previous package, configuration, isolated database backup and routing state privately. Verify a restore in a fresh guest before rollout. Stop delivery and ingestion during rollback. Restore routing to the previously verified service. Reconcile queued alerts and configuration writes before restoring data. There is no automated downgrade. A v1 binary can silently drop new fields when saving configuration, so avoid running mixed versions. Finish the [release checklist](../REVIEW.md) and obtain independent review before any migration.
+
+### Optional ICMP and Discord cooldowns
+
+For a single approved ICMP target set URL to `icmp://192.0.2.1:0` and Address to `192.0.2.1:0`. Use brackets around IPv6 literals. Zero is a configuration marker. The monitor runs /usr/bin/ping from iputils once per check with a numeric address, no name resolution and a two-second reply timeout. Keep the systemd capability set empty. Verify unprivileged ping sockets for the monitor group and enforce destination restrictions outside the guest. Missing execution permission or tooling yields unknown. No live ICMP checks are part of the test suite.
+
+Discord HTTP 429 responses defer delivery without consuming the five failure attempts. The longest supplied delay is rounded up to seconds, capped at a day, with a 30-second fallback. Global limits pause all routes. Already queued delays persist in PostgreSQL. A restart loses the in-memory cooldown for newly arriving messages. Monitors shows aggregate pending and exhausted counts.

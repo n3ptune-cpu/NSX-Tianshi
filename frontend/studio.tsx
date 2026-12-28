@@ -85,6 +85,7 @@ export function SiteSettings({site,services}:{site:Site,services:Item[]}){
 type Reading={State:string,MS:number,Checked:string}
 export function Monitors({services,save,busy,add,initial}:{initial:string,services:Item[],save:Save,busy:boolean,add:()=>void}){
  const [data,setData]=useState<Record<string,Reading[]>>({})
+ const [queued,setQueued]=useState<string|null>(null)
  const [exhausted,setExhausted]=useState<string|null>('0')
  const [problem,fail]=useState(false),[query,filter]=useState(''),[id,pick]=useState(initial)
  const [state,select]=useState('all')
@@ -99,7 +100,7 @@ export function Monitors({services,save,busy,add,initial}:{initial:string,servic
        const r=await fetch('/api/manage/config?view=monitors',{signal:abort.signal,cache:'no-store',redirect:'error'})
        if(!r.ok)throw Error()
        const readTime=serverClock(r)
-       setData(await r.json());setExhausted(r.headers.get("X-Tianshi-Exhausted"));setTime(()=>readTime);fail(false)
+       setData(await r.json());setQueued(r.headers.get("X-Tianshi-Queued"));setExhausted(r.headers.get("X-Tianshi-Exhausted"));setTime(()=>readTime);fail(false)
      }catch{setData({});fail(true)}
      if(!abort.signal.aborted)timer=window.setTimeout(load,30000)
    }
@@ -125,6 +126,7 @@ export function Monitors({services,save,busy,add,initial}:{initial:string,servic
   {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><span className="monitorName"><strong>{s.Name}</strong>{!s.Paused&&samples(s).length>0&&<span className="miniTrend" aria-hidden="true">{samples(s).slice(-16).map(x=><i key={x.Checked} className={x.State}/>)}</span>}</span><span className={health(s)}>{health(s)}</span></button>)}
   <button onClick={add} disabled={busy}><Mark kind="add"/>Add service to monitor</button>
  </section><section>
+  {!problem&&queued!==null&&<div className="row"><small>Notification queue</small><small>{queued} pending · {exhausted} exhausted</small></div>}
   {!problem&&exhausted!=='0'&&<p role="alert">{exhausted===null?'Notification queue unavailable. Check database permissions.':exhausted+' notification deliveries exhausted all retries. Review the notifier and outbox.'}</p>}
   {problem&&<p role="alert">Readings unavailable. Check the monitoring service and database permissions.</p>}
   {chosen?<><div className="row"><h2>{chosen.Name}</h2><button disabled={busy} onClick={()=>save('monitor',chosen.ID,{Paused:!chosen.Paused})}>{chosen.Paused?'Resume':'Pause'} checks</button></div>

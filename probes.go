@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -67,6 +68,14 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 	for _, target := range targets {
 		if !monitorID.MatchString(target.ID) || out[target.ID] != nil {
 			return nil, errPolicy
+		}
+		if strings.HasPrefix(target.URL, "icmp://") {
+			ip := target.Address.Addr()
+			if !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" || ip == netip.MustParseAddr("100.100.100.100") || target.Address.Port() != 0 || target.URL != "icmp://"+net.JoinHostPort(ip.String(), "0") {
+				return nil, errPolicy
+			}
+			out[target.ID] = func(ctx context.Context) Outcome { return ping(ctx, ip) }
+			continue
 		}
 		if u, err := url.Parse(target.URL); err == nil && (u.Scheme == "tcp" || u.Scheme == "tls" || u.Scheme == "dns") {
 			check, err := networkCheck(u, target.Address)
@@ -159,4 +168,32 @@ func probe(ctx context.Context, client *http.Client, raw string) Outcome {
 		return Healthy
 	}
 	return Failed
+}
+
+// iputils uses 1 for no replies. Execution and permission failures are unknown.
+func ping(ctx context.Context, ip netip.Addr) Outcome {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	cmd := pingCommand(ctx, ip)
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return Unknown
+	}
+	if err == nil {
+		return Healthy
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return Failed
+	}
+	return Unknown
+}
+func pingCommand(ctx context.Context, ip netip.Addr) *exec.Cmd {
+	family := "-4"
+	if ip.Is6() {
+		family = "-6"
+	}
+	cmd := exec.CommandContext(ctx, "/usr/bin/ping", family, "-n", "-c", "1", "-W", "2", ip.String())
+	cmd.Env = []string{"LC_ALL=C"}
+	return cmd
 }

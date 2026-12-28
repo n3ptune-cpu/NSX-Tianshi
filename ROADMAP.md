@@ -18,7 +18,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Approved HTTP and HTTPS checks, bounded execution, pause and resume, failure thresholds, 30-day UTC history and outage/recovery delivery.
 - [x] Optional Discord payloads with mentions disabled. Keep the installation-wide channel private.
 - [x] Add pinned TCP, DNS TXT and TLS expiry registry checks and a standalone external canary checker.
-- [ ] Add optional ICMP checks. Verify cancellation, denied egress and failure thresholds with synthetic endpoints.
+- [x] Optional pinned ICMP, Discord 429 cooldowns and admin queue counts.
+- [ ] Verify guest ping permissions, allowed destinations, denied egress and threshold behavior in staging.
 - [x] Add compressed-time collector tests for 167 and 256 slow monitors and an admin warning for exhausted deliveries.
 - [ ] Confirm active migration count. Measure full-stack throughput and observation loss during publisher downtime in staging.
 - [x] Add per-page Discord destinations with public labels, separate retries and scoped maintenance.

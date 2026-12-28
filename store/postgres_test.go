@@ -348,4 +348,22 @@ func TestPostgres(t *testing.T) {
 	if claimed, err := s.DeliverRouted(ctx, nil, pages); err != nil || !claimed || calls["one"] != 1 {
 		t.Fatal("disabled page delivery", err)
 	}
+
+	if _, err = s.pool.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down) VALUES('limited',now(),true)"); err != nil {
+		t.Fatal(err)
+	}
+	slow := func(context.Context, Alert) error { return &RateLimit{Delay: time.Minute} }
+	if ok, e := s.Deliver(ctx, slow); !ok || e != nil {
+		t.Fatal("limit", e)
+	}
+	var delayed bool
+	if err = s.pool.QueryRow(ctx, "SELECT attempts=0 AND retry_at>now() FROM tianshi.outbox WHERE service='limited'").Scan(&delayed); err != nil || !delayed {
+		t.Fatal("retry budget", err)
+	}
+	if _, err = s.pool.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down) VALUES('new',now(),true)"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, e := s.Deliver(ctx, slow); ok || e != nil {
+		t.Fatal("cooldown ignored", e)
+	}
 }
