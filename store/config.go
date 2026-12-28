@@ -58,6 +58,7 @@ type Config struct {
 	Sites                    []Site
 	Grants                   []Grant
 	DefaultNotice            string
+	DefaultAlerts            bool
 	HomeGroups, StatusGroups []Group
 	Services                 []Service
 	Home, Status, Management Theme

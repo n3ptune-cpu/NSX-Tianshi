@@ -22,7 +22,12 @@ import (
 	"tianshi/store"
 )
 
+type pageHook struct {
+	SiteID, DiscordWebhookID, Token string
+	Endpoint                        netip.AddrPort
+}
 type settings struct {
+	PageDiscord                      []pageHook
 	Socket, Role, Database           string
 	Listen                           netip.AddrPort
 	Access                           access.Config
@@ -146,8 +151,21 @@ func run(ctx context.Context, role string, s settings) error {
 		if err != nil {
 			return err
 		}
+		pages := map[string]func(context.Context, store.Alert) error{}
+		used := map[string]bool{s.DiscordWebhookID: true}
+		for _, h := range s.PageDiscord {
+			if h.SiteID == "" || pages[h.SiteID] != nil || used[h.DiscordWebhookID] {
+				return invalid
+			}
+			hook, err := app.DiscordWebhook(h.DiscordWebhookID, h.Endpoint, h.Token)
+			if err != nil {
+				return invalid
+			}
+			pages[h.SiteID] = hook
+			used[h.DiscordWebhookID] = true
+		}
 		return repeat(ctx, 2*time.Second, func() error {
-			_, err := db.Deliver(ctx, send)
+			_, err := db.DeliverRouted(ctx, send, pages)
 			return err
 		})
 	}

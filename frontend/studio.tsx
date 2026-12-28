@@ -3,7 +3,7 @@ import {Mark,serverClock,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
-export type Site={ID:string,Slug:string,Enabled:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
+export type Site={ID:string,Slug:string,Enabled:boolean,Alerts?:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
 export type Grant={ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'|'responder'}
 type Save=(kind:string,id:string,value:object,approve?:boolean,upload?:boolean)=>Promise<void>
 

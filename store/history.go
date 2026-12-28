@@ -38,6 +38,7 @@ type History struct {
 // Only the private ingest process has this write path. Old samples may fill
 // gaps but cannot rewind an alert. A recovery requires a confirmed up sample.
 func (s *Store) Record(ctx context.Context, c Config, samples []Observation, now time.Time) error {
+	routes := c.destinations()
 	known := map[string]bool{}
 	for _, v := range c.Services {
 		known[v.ID] = !v.Paused
@@ -54,25 +55,30 @@ func (s *Store) Record(ctx context.Context, c Config, samples []Observation, now
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() == 0 || (x.State != "down" && x.State != "up") || maintenance(c, x) || now.Sub(x.Checked) >= 2*time.Minute {
+			if tag.RowsAffected() == 0 || (x.State != "down" && x.State != "up") || now.Sub(x.Checked) >= 2*time.Minute {
 				continue
 			}
-			var last time.Time
-			var down bool
-			err = tx.QueryRow(ctx, "SELECT sampled,down FROM tianshi.alert_state WHERE service=$1 FOR UPDATE", x.ID).Scan(&last, &down)
-			if err != nil && err != pgx.ErrNoRows {
-				return err
-			}
-			if !x.Checked.After(last) {
-				continue
-			}
-			if _, err = tx.Exec(ctx, `INSERT INTO tianshi.alert_state VALUES($1,$2,$3)
-ON CONFLICT(service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`, x.ID, x.Checked, x.State == "down"); err != nil {
-				return err
-			}
-			if down != (x.State == "down") {
-				if _, err = tx.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down) VALUES($1,$2,$3)", x.ID, x.Checked, !down); err != nil {
+			for _, dest := range routes[x.ID] {
+				if pageMaintenance(c, x, dest.page) {
+					continue
+				}
+				var last time.Time
+				var down bool
+				err = tx.QueryRow(ctx, "SELECT sampled,down FROM tianshi.alert_state WHERE service=$1 AND route=$2 FOR UPDATE", x.ID, dest.page).Scan(&last, &down)
+				if err != nil && err != pgx.ErrNoRows {
 					return err
+				}
+				if !x.Checked.After(last) {
+					continue
+				}
+				if _, err = tx.Exec(ctx, `INSERT INTO tianshi.alert_state(service,sampled,down,route) VALUES($1,$2,$3,$4)
+ON CONFLICT(route,service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`, x.ID, x.Checked, x.State == "down", dest.page); err != nil {
+					return err
+				}
+				if down != (x.State == "down") {
+					if _, err = tx.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down,route,label) VALUES($1,$2,$3,$4,$5)", x.ID, x.Checked, !down, dest.page, dest.label); err != nil {
+						return err
+					}
 				}
 			}
 		}
@@ -81,8 +87,11 @@ ON CONFLICT(service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`,
 }
 
 func maintenance(c Config, x Observation) bool {
+	return pageMaintenance(c, x, "")
+}
+func pageMaintenance(c Config, x Observation, page string) bool {
 	for _, e := range c.Events {
-		if e.Page() == "default" && !e.NoticeOnly && e.Kind == "maintenance" && (e.ServiceID == "" || e.ServiceID == x.ID) &&
+		if (page == "" && e.Page() == "default" && !e.NoticeOnly || e.Page() == page) && e.Kind == "maintenance" && (e.ServiceID == "" || e.ServiceID == x.ID) &&
 			e.End != nil && !x.Checked.Before(e.Start) && x.Checked.Before(*e.End) {
 			return true
 		}

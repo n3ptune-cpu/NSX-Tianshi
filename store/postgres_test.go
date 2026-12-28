@@ -298,4 +298,54 @@ func TestPostgres(t *testing.T) {
 	}
 	send(`{"Revision":9,"Kind":"revoke","ID":"a","Value":{}}`, 200)
 	request("guest", "GET", "", "", 403)
+	got, rev, err = s.Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.DefaultAlerts = true
+	got.Sites[0].Enabled = true
+	got.Sites[0].Alerts = true
+	got.Sites[0].Listings[0].Label = "Public API"
+	got.Sites[1].Alerts = true
+	got.Sites[1].Listings = []Listing{{ServiceID: "test", Label: "Not published", Group: "Apps"}}
+	if err = s.Save(ctx, got, rev, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	stamp := now.Add(time.Second)
+	if err = s.Record(ctx, got, []Observation{{"test", stamp, "down", 25}}, stamp); err != nil {
+		t.Fatal(err)
+	}
+	calls := map[string]int{}
+	sink := func(id, label string) func(context.Context, Alert) error {
+		return func(_ context.Context, a Alert) error {
+			if a.Service != label || !a.Down {
+				t.Fatal("wrong public route", id, a)
+			}
+			calls[id]++
+			if id == "one" {
+				return ErrInvalid
+			}
+			return nil
+		}
+	}
+	pages := map[string]func(context.Context, Alert) error{"one": sink("one", "Public API"), "default": sink("default", got.Services[0].PublicLabel)}
+	for range 4 {
+		_, err = s.DeliverRouted(ctx, sink("private", "test"), pages)
+		if err != nil && err != ErrInvalid {
+			t.Fatal(err)
+		}
+	}
+	if calls["private"] != 1 || calls["one"] != 1 || calls["default"] != 1 {
+		t.Fatal("delivery isolation", calls)
+	}
+	got.Sites[0].Enabled = false
+	if err = s.Save(ctx, got, rev+1, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.pool.Exec(ctx, "UPDATE tianshi.outbox SET retry_at=now() WHERE route='one'"); err != nil {
+		t.Fatal(err)
+	}
+	if claimed, err := s.DeliverRouted(ctx, nil, pages); err != nil || !claimed || calls["one"] != 1 {
+		t.Fatal("disabled page delivery", err)
+	}
 }

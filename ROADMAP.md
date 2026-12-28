@@ -21,7 +21,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [ ] Add optional ICMP checks. Verify cancellation, denied egress and failure thresholds with synthetic endpoints.
 - [x] Add compressed-time collector tests for 167 and 256 slow monitors and an admin warning for exhausted deliveries.
 - [ ] Confirm active migration count. Measure full-stack throughput and observation loss during publisher downtime in staging.
-- [ ] Add separate per-page notification destinations with public labels, destination-specific retries, rate limiting and scoped maintenance. Never pass webhook secrets to browsers.
+- [x] Add per-page Discord destinations with public labels, separate retries and scoped maintenance.
+- [ ] Rehearse rate limiting and delivery backlogs with the provider. Never pass webhook secrets to browsers.
 - [ ] Rehearse an outage and recovery in a test channel, including provider downtime and duplicate delivery.
 - [ ] Run an independent freshness and canary check from NSX-FONTAINE. Alert independently of Tianshi if the feed is stale or checks stop.
 

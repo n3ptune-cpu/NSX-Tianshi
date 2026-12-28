@@ -15,7 +15,7 @@ type Listing struct {
 
 type Site struct {
 	ID, Slug, Notice string
-	Enabled          bool
+	Enabled, Alerts  bool
 	Theme            Theme
 	Listings         []Listing
 }
@@ -102,6 +102,7 @@ func (c Config) scoped(roles map[string]string) Config {
 	for _, site := range c.Sites {
 		if roles[site.ID] != "" {
 			site.Listings = nil
+			site.Alerts = false
 			out.Sites = append(out.Sites, site)
 		}
 	}
@@ -190,6 +191,21 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 			}
 			return nil
 		}
+	case "alerts":
+		var x struct{ Enabled bool }
+		if !admin || !m.Approved || parse(&x) != nil {
+			return ErrInvalid
+		}
+		if m.ID == "default" {
+			c.DefaultAlerts = x.Enabled
+			return nil
+		}
+		for i, s := range c.Sites {
+			if s.ID == m.ID {
+				c.Sites[i].Alerts = x.Enabled
+				return nil
+			}
+		}
 	case "monitor":
 		var x struct{ Paused bool }
 		if parse(&x) != nil {
@@ -217,11 +233,12 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 		}
 	case "site":
 		var p Site
-		if parse(&p) != nil || !m.Approved || p.Theme.Image != "" {
+		if parse(&p) != nil || !m.Approved || p.Alerts || p.Theme.Image != "" {
 			return ErrInvalid
 		}
 		for _, old := range c.Sites {
 			if old.ID == m.ID {
+				p.Alerts = old.Alerts
 				p.Theme = old.Theme
 				p.Notice = old.Notice
 				break

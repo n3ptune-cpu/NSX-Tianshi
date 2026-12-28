@@ -12,8 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"tianshi/store"
 )
@@ -111,9 +113,15 @@ func DiscordWebhook(id string, endpoint netip.AddrPort, token string) (func(cont
 func notificationRequest(ctx context.Context, raw, token string, discord bool, a store.Alert) (*http.Request, error) {
 	var body any = a
 	if discord {
-		if !monitorID.MatchString(a.Service) {
+		if len(a.Service) > 120 || strings.TrimSpace(a.Service) == "" {
 			return nil, errPolicy
 		}
+		a.Service = strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) || r == 96 || unicode.Is(unicode.Cf, r) {
+				return ' '
+			}
+			return r
+		}, a.Service)
 		state := "Recovered"
 		if a.Down {
 			state = "Down"

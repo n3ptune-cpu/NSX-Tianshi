@@ -1,5 +1,7 @@
 # Tianshi development handover
 
+**Schema v3 required for page alerts.** See deploy/README.md for the staged migration and notifier view grant. Management → Status pages → Discord controls opt-in per site. Configure credentials only in the notifier. No live webhooks configured.
+
 Home layout and clock options live under Management → Widgets → Home widgets → Edit. Group collapse is temporary and search opens matches. From All services use the Home, public, private and paused filters or open a monitor directly. Status search and state filters affect only the service list. Health totals and notices always reflect the whole page.
 
 See [ROADMAP.md](ROADMAP.md) for the full release checklist. The latest local branch extends the checkpoint below. Responders can create and update page-wide notices in the incident timeline on assigned pages. Only administrators edit service-specific events. Additional page and responder maintenance does not suppress installation alerts. Unpublish everywhere also removes draft listings. No rollout has taken place.

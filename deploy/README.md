@@ -14,7 +14,7 @@ Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The templ
 
 | Instance | Inputs | Outputs |
 | --- | --- | --- |
-| migrate | Owner role over local PostgreSQL socket | Schema v2, one shot |
+| migrate | Owner role over local PostgreSQL socket | Schema v3, one shot |
 | core | Restricted application role, Home and Management assets, proxy credentials, Pocket ID | Private HTTPS, revisioned edits, widget cache |
 | monitor | Operator-approved targets only | Private measurements.json, no database |
 | publisher | Measurements and restricted database role | History, alert queue and sanitised status.json |
@@ -34,6 +34,8 @@ Each instance reads only its own root-managed /etc/tianshi/ROLE.json via systemd
 - **monitor** needs Threshold, Parallelism (1–52) and Targets. Use at most five targets per slot and 256 total. For 167 checks use at least 34 slots. Verify LXC resources, egress limits and target load in staging before increasing concurrency. Each entry has ID, URL and Address. ID is the stable service ID. Address is a literal pinned IP and port. The port must match the URL. No redirects, user credentials or query strings. HTTP and HTTPS GET checks accept only 2xx. Use HTTPS wherever possible. Select explicit low-impact health endpoints. Do not generate this list from dashboard URLs. The registry protects against editing the dashboard to redirect checks. It cannot replace independent egress filtering or approval of each IP, port and path.
 - **notify** needs Webhook (HTTPS), Endpoint (literal IP and port) and Token. Only send to a trusted receiver approved for internal service IDs. The payload contains service, checked and down. Deduplicate by service and checked. Protect the Bearer token and suppress request logging. No provider is configured by default.
 - **Discord** is an alternative for one installation-wide private channel. In the notify systemd settings credential, omit Webhook, set DiscordWebhookID to the numeric webhook ID as a string and Token to the secret after the ID in the Discord webhook URL. Pin Endpoint to an approved discord.com IP on port 443 and maintain that pin as addresses change. Never commit the URL or token. All outage and recovery alerts share this destination and include the internal service ID and check time. Do not use this channel for tenant-specific notifications. Verify delivery in a test channel before enabling production alerts.
+- **Page alerts** require schema v3. Stop all older workers first, back up the database, run the migration, apply grants and restart matching versions together. In Management → Status pages → Discord copy the stable page ID. Add a PageDiscord array to the private notify credential alongside the installation destination. Each entry has SiteID, DiscordWebhookID, Token and Endpoint using the same pinning rules. Use a distinct webhook per page and a dedicated private destination. Restart notify before enabling the toggle. Test only with synthetic outages. A missing route retries without falling back to another channel. Disabling a page or changing a public label invalidates queued messages at the next delivery check. A request already in flight cannot be recalled.
+- Page channels receive their published labels only. Page-wide maintenance suppresses that page's transitions. Only administrator-managed default maintenance can silence private alerts. Alert state, ordering and retries are separate per page and service. One sender polls every two seconds across all destinations. Inspect exhausted retries in Monitors.
 
 Synthetic registry format for review only. The reserved address is illustrative and should not be contacted.
 
@@ -43,7 +45,7 @@ Synthetic registry format for review only. The reserved address is illustrative 
 
 ## PostgreSQL review
 
-Run migration once under the schema owner against a disposable database first. Check empty, v1, repeated v2 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
+Run migration once under the schema owner against a disposable database first. Check empty, v1, v2, repeated v3 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
 
 ```sql
 GRANT SELECT ON tianshi.observations TO tianshi_app;
@@ -53,6 +55,7 @@ GRANT SELECT ON tianshi.config TO tianshi_publisher;
 GRANT SELECT, INSERT, DELETE ON tianshi.observations TO tianshi_publisher;
 GRANT SELECT, INSERT, UPDATE ON tianshi.alert_state TO tianshi_publisher;
 GRANT INSERT ON tianshi.outbox TO tianshi_publisher;
+GRANT SELECT ON tianshi.public_routes TO tianshi_notify;
 GRANT SELECT, DELETE, UPDATE (attempts, retry_at) ON tianshi.outbox TO tianshi_notify;
 ```
 

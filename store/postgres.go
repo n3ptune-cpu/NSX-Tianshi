@@ -70,10 +70,14 @@ func (s *Store) Migrate(ctx context.Context) error {
 			return err
 		}
 		if v == 2 {
+			_, err := tx.Exec(ctx, routeSchema)
+			return err
+		}
+		if v == 3 {
 			return nil
 		}
 		if v == 1 {
-			_, err := tx.Exec(ctx, historySchema)
+			_, err := tx.Exec(ctx, historySchema+";"+routeSchema)
 			return err
 		}
 		if v != 0 {
@@ -90,7 +94,7 @@ func (s *Store) Migrate(ctx context.Context) error {
  action text NOT NULL CHECK(action='config.save'));
  INSERT INTO tianshi.migrations(version) VALUES(1)`)
 		if err == nil {
-			_, err = tx.Exec(ctx, historySchema)
+			_, err = tx.Exec(ctx, historySchema+";"+routeSchema)
 		}
 		return err
 	})

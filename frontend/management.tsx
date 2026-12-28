@@ -6,7 +6,7 @@ export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:
  ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
-type Config={Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
+type Config={DefaultAlerts?:boolean,Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
 const endpoint='/api/manage/config'
 const titles=['All services','Home groups','Status groups','Incidents & maintenance','Appearance','Widgets','Status pages','Monitors','Permissions']
 const kinds=['service','home-group','status-group','event','theme','widgets','site','monitor','grant']
@@ -57,7 +57,7 @@ function Management(){
  useTheme(cfg?.Management,'#000000','#7aa2ff')
  if(!cfg)return <main><h1>Management</h1>{message?<><p>{message}</p><a className="button" href="/auth/login">Sign in with Pocket ID</a></>:'Checking session…'}</main>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
- const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
+ const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
  function publicPages(item:Item){
    return sites.filter(site=>site.ID==='default'
      ? item.Published&&statuses.some(g=>g.ID===item.StatusGroup&&!g.Hidden)
@@ -274,6 +274,9 @@ function Management(){
  page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
  {page===0&&<><button className="inspect" aria-label={'Monitor '+x.Name} onClick={()=>{jump(7);inspect(x.ID)}}><Mark kind="pulse"/>{x.Paused?'Paused':'Monitor'}</button>{visibility(x)}</>}
  {x.Site?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
+ {admin&&<details className="pageAlerts"><summary>Discord · {x.Site.Alerts?'Enabled':'Off'}</summary>
+ <p>Page ID <code>{x.ID}</code></p><small>Configure this ID in the notifier credential first. Only published services use this channel. Page maintenance suppresses alerts for this page.</small>
+ <button disabled={busy} onClick={()=>{if(confirm((x.Site?.Alerts?'Disable':'Enable')+' Discord outage and recovery alerts for '+pageName(x.ID)+'?'))void submit('alerts',x.ID,{Enabled:!x.Site?.Alerts},true)}}>{x.Site.Alerts?'Disable alerts':'Enable alerts'}</button></details>}
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:
  <>{x.Grant&&<><small>{sites.find(v=>v.ID===x.Grant?.SiteID)?.Theme.Title||'Status'} · {x.Grant.Role}</small>
