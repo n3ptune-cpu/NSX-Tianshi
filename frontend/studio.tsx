@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Mark,serverClock,type Theme} from './shared'
+import {Mark,serverClock,surface,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
@@ -17,6 +17,11 @@ const fonts={system:'System',sans:'Arial',serif:'Georgia',mono:'Monospace',human
 export function Appearance({value,home=false,publicPage=false,notice=''}:{value:Theme,home?:boolean,publicPage?:boolean,notice?:string}){
  const [colors,setColors]=useState([value.Background||'#000000',value.Panel||'#0a0a0a',value.Ink||'#ededed',value.Accent||'#7aa2ff'])
  const [wall,setWall]=useState(value.WallpaperID||(home?'lake':'flat'))
+ const [panelFade,setPanelFade]=useState(value.Panel?value.PanelTransparency??0:wall==='flat'?0:18)
+ const [buttonFade,setButtonFade]=useState(value.Button?value.ButtonTransparency??0:home?100:0)
+ const [button,setButton]=useState(value.Button||'#ffffff')
+ const [buttonText,setButtonText]=useState(value.ButtonInk||'')
+ const ink=buttonText||(buttonFade>=50?colors[2]:'#111111')
  const [font,setFont]=useState(value.Font||'system')
  const [size,setSize]=useState(value.Size||14)
  const [title,setTitle]=useState(value.Title||'')
@@ -32,6 +37,12 @@ export function Appearance({value,home=false,publicPage=false,notice=''}:{value:
    <div className="presets">{Object.entries(presets).map(([name,p])=><button type="button" key={name} onClick={()=>setColors(p)}><i style={{background:p[3]}}/>{name}</button>)}</div>
    <div className="palette">{['Background','Panel','Ink','Accent'].map((key,i)=>
     <label key={key}>{['Background','Panels','Text','Accent'][i]}<input name={key} type="color" value={colors[i]} onChange={e=>setColors(colors.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>
+   <div className="pair">
+     <label>Button fill<input type="color" name="Button" value={button} onChange={e=>setButton(e.target.value)}/></label>
+     <label>Button text<input type="color" name="ButtonInk" value={ink} onChange={e=>setButtonText(e.target.value)}/></label>
+   </div>
+   <label>Panel transparency · {panelFade}%<input type="range" min="0" max="100" name="PanelTransparency" value={panelFade} onChange={e=>setPanelFade(+e.target.value)}/></label>
+   <label>Button transparency · {buttonFade}%<input type="range" min="0" max="100" name="ButtonTransparency" value={buttonFade} onChange={e=>setButtonFade(+e.target.value)}/></label>
    <div className="pair"><label>Font<select name="Font" value={font} onChange={e=>setFont(e.target.value)}>
     {Object.entries(fonts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>Text size · {size}px<input name="Size" type="range" min="12" max="20" value={size} onChange={e=>setSize(+e.target.value)}/></label></div>
@@ -52,8 +63,8 @@ export function Appearance({value,home=false,publicPage=false,notice=''}:{value:
    <div className={'sample '+wall} style={{backgroundColor:colors[0],backgroundImage:image?'url("'+image+'")':undefined,color:colors[2],fontSize:size,fontFamily:font==='system'?'system-ui':fonts[font as keyof typeof fonts]}}>
     <div style={{background:wall==='flat'?'transparent':'rgba(6,13,30,'+dim/100+')'}}>
      <strong style={{borderLeft:'4px solid '+colors[3],paddingLeft:12}}>{title||'Tianshi'}</strong>
-     <div style={{background:colors[1]}}><Mark kind={publicPage?'pulse':home?'folder':'server'}/> {publicPage?'Service status':home?'Infrastructure':'All services'}
-      <p style={{color:colors[3]}}>{publicPage?'Operational':'View details'}</p></div>
+     <div style={{background:surface(colors[1],panelFade)}}><Mark kind={publicPage?'pulse':home?'folder':'server'}/> {publicPage?'Service status':home?'Infrastructure':'All services'}
+      <p><span className="sampleAction" style={{background:surface(button,buttonFade),color:ink}}>{publicPage?'All services':home?'Management':'Edit'}</span></p></div>
     </div>
    </div>
   </section>

@@ -57,7 +57,10 @@ func (c Config) validateSites(services map[string]bool) error {
 }
 
 func validStyle(t Theme) bool {
-	for _, value := range []string{t.Panel, t.Ink} {
+	if t.PanelTransparency < 0 || t.PanelTransparency > 100 || t.ButtonTransparency < 0 || t.ButtonTransparency > 100 {
+		return false
+	}
+	for _, value := range []string{t.Panel, t.Ink, t.Button, t.ButtonInk} {
 		if value != "" && !colour.MatchString(value) {
 			return false
 		}

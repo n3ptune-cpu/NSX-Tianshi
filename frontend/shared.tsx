@@ -36,7 +36,12 @@ export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
   return {data,failed,clock}
 }
 
-export type Theme={Title?:string,Font?:string,Size?:number,Panel?:string,Ink?:string,Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number}
+export type Theme={Title?:string,Font?:string,Size?:number,Panel?:string,Ink?:string,Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number,
+  PanelTransparency?:number,ButtonTransparency?:number,Button?:string,ButtonInk?:string}
+export function surface(hex:string,transparency:number){
+  const alpha=Number.isFinite(transparency)?1-Math.max(0,Math.min(100,transparency))/100:1
+  return hex+Math.round(alpha*255).toString(16).padStart(2,'0')
+}
 export function useTheme(t:Theme|undefined,background:string,accent:string,lake=false){
   useEffect(()=>{
     const colour=(s:string|undefined,fallback:string)=>s&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
@@ -58,8 +63,16 @@ export function useTheme(t:Theme|undefined,background:string,accent:string,lake=
     body.style.fontFamily=t?.Font&&Object.hasOwn(fonts,t.Font)?fonts[t.Font]:fonts.system
     body.style.fontSize=Number.isInteger(t?.Size)&&t!.Size!>=12&&t!.Size!<=20?t!.Size+'px':'14px'
     const panel=colour(t?.Panel,'')
-    if(panel)body.style.setProperty('--panel',panel+(custom||image?'df':''))
+    if(panel)body.style.setProperty('--panel',surface(panel,t?.PanelTransparency??(custom||image?13:0)))
     else body.style.removeProperty('--panel')
+    const button=colour(t?.Button,'')
+    if(button){
+      body.style.setProperty('--action',surface(button,t?.ButtonTransparency??0))
+      body.style.setProperty('--action-ink',colour(t?.ButtonInk,'inherit'))
+    }else{
+      body.style.removeProperty('--action')
+      body.style.removeProperty('--action-ink')
+    }
     body.style.setProperty('--accent',colour(t?.Accent,accent))
     const dim=t?.WallpaperID&&Number.isFinite(t.Dimming)?t.Dimming!:60
     body.style.setProperty('--dim',String(Math.min(100,Math.max(0,dim))/100))

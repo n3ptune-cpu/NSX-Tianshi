@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {Mark,mount,useTheme} from './shared'
+import {Mark,mount,useTheme,type Theme} from './shared'
 import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
 export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
@@ -87,7 +87,8 @@ function Management(){
    if(!draft||busy)return
    const f=new FormData(e.currentTarget),str=(k:string)=>String(f.get(k)??'').trim()
    const ID=draft.ID
-   const style={Title:draft.Site||ID==='Status'?str('Title'):'',Font:str('Font'),Size:Number(str('Size')),Panel:str('Panel'),Ink:str('Ink'),WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming'))}
+   const style:Theme={Title:draft.Site||ID==='Status'?str('Title'):'',Font:str('Font'),Size:Number(str('Size')),Panel:str('Panel'),Ink:str('Ink'),WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming')),
+     PanelTransparency:Number(str('PanelTransparency')),ButtonTransparency:Number(str('ButtonTransparency')),Button:str('Button'),ButtonInk:str('ButtonInk')}
    let Value:object
    if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),ClusterStats:f.has('ClusterStats'),
     HomeStats:f.has('HomeStats'),HomeUptime:f.has('HomeUptime'),

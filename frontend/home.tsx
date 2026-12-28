@@ -69,7 +69,9 @@ function Directory(){
     </div>
     {w?.Weather&&<section><strong><Mark kind="cloud"/>{weather?weather.Place+' · '+weather.Celsius+'°C':w.City+' · Weather unavailable'}</strong>
       <small>{weather?.Stale?'Last known · ':''}<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · GeoNames</small></section>}
-    {w?.Proxmox&&!data?.Groups.some(g=>g.links.some(l=>l.clusterStats))&&<section><strong><Mark kind="server"/>Proxmox cluster</strong>{cluster?<><small>{cluster.Nodes} nodes</small>
+    {w?.Proxmox&&!data?.Groups.some(g=>g.links.some(l=>l.clusterStats))&&<section className="clusterWidget">
+      <div className="clusterTitle"><strong><Mark kind="server"/>Proxmox cluster</strong>{cluster&&<small>{cluster.Nodes} {cluster.Nodes===1?'node':'nodes'}</small>}</div>
+      {cluster?<>
       <div className="metrics">{(['CPU','RAM','RootDisk'] as const).map(k=><label key={k}>{k==='RootDisk'?'Root disk':k} {cluster[k]}%<meter max={100} value={cluster[k]}/></label>)}</div></>:<small>Readings unavailable</small>}</section>}
     </div>
     {!groups?.length&&<p role="status">{failed?'Directory unavailable':data?'No matching services':'Loading…'}</p>}

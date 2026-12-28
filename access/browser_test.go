@@ -108,6 +108,9 @@ func TestBrowserStore(t *testing.T) {
 	if len(c.Services) != 1 || !c.Services[0].ClusterStats || c.Services[0].Name != "Edited" || c.Services[0].HomeGroup != c.HomeGroups[0].ID {
 		t.Fatal("expected the edited service in Storage")
 	}
+	if c.Home.ButtonTransparency != 100 || c.Home.PanelTransparency != 35 || c.Home.ButtonInk != "#fafafa" || c.Management.PanelTransparency != 0 {
+		t.Fatal("unexpected saved transparency or button text")
+	}
 	if !c.Widgets.Compact || !c.Widgets.Proxmox || c.Home.Background != "#112233" || c.Management.Background != "#345678" {
 		t.Fatal("unexpected saved widgets or themes")
 	}

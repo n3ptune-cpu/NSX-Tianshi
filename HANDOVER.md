@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Spacing and transparency · work/tianshi-sites · base e308c75
+
+Management → Appearance now previews and saves independent panel transparency, button transparency, fill and text colours. Home keeps cluster totals in the toolbar with aligned meters. Management uses smaller white row actions and wider spacing. Go formatting, unit tests and the full sandbox suite passed, including PostgreSQL persistence and independent Home and Management settings. Review contrast on actual wallpapers before rollout. Live infrastructure checks remain outside this synthetic review.
+
 ## Dark UI and white actions · work/tianshi-sites · base 18f737d
 
 Restored dark defaults and Home wallpaper. Management action buttons use solid white with dark text. Verified the frontend build, nine Chromium scenarios and both preview sizes. Backend suites skipped for this presentation-only correction. Next review the refreshed demo and custom theme contrast.

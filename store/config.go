@@ -26,12 +26,14 @@ type Service struct {
 	Published, ShareHistory               bool
 }
 type Theme struct {
-	Font, Panel, Ink                string
-	Size                            int
-	Title                           string `json:",omitempty"`
-	Image                           string `json:",omitempty"`
-	Background, Accent, WallpaperID string
-	Dimming                         int
+	PanelTransparency, ButtonTransparency int
+	Button, ButtonInk                     string
+	Font, Panel, Ink                      string
+	Size                                  int
+	Title                                 string `json:",omitempty"`
+	Image                                 string `json:",omitempty"`
+	Background, Accent, WallpaperID       string
+	Dimming                               int
 }
 type Widgets struct {
 	City                                            string
