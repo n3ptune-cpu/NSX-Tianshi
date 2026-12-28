@@ -390,4 +390,5 @@ func TestPostgres(t *testing.T) {
 	if err != nil || stale.Unknown != 1 || stale.Down != 0 || len(stale.Outages) != 0 {
 		t.Fatal("stale Home outage", stale, err)
 	}
+	rehearseStorage(t, ctx, s, dir, u.Username, run)
 }

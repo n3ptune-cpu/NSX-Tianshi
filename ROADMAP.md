@@ -40,6 +40,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Deployment gates
 
+- [x] Rehearse schema upgrades, backup restoration and runtime grants in the local synthetic sandbox.
+
 - [ ] Confirm old Kuma credentials and webhooks were rotated with their owners. Review outstanding incident follow-up privately. Migrate only reviewed targets.
 - [ ] Back up the existing guest. Stage native systemd roles in an unprivileged Debian LXC on NSX-SNEZHNAYA. Verify socket-only PostgreSQL, peer mappings, control directory, separate grants, migrations, retention, restore and rollback.
 - [ ] Verify NGINX trust boundaries, proxy certificates, OpenWrt and host egress rules, IPv4, IPv6 and tailnet isolation. The public listener must serve only public assets and snapshots.

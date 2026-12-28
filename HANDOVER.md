@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Rehearse schema upgrades, backup restoration and runtime grants · work/tianshi-sites
+
+Base cde1d36. Go formatting, unit tests and race-enabled TestPostgres passed. The test compares six restored tables, upgrades v1 and v2, rejects future schemas and exercises core, publisher and notifier privileges using SET ROLE. OS peer mappings and production backups require staging. Browser checks deferred to the session milestone. Next verify idle revocation.
+
 ## Spacing and transparency · work/tianshi-sites · base e308c75
 
 Management → Appearance now previews and saves independent panel transparency, button transparency, fill and text colours. Home keeps cluster totals in the toolbar with aligned meters. Management uses smaller white row actions and wider spacing. Go formatting, unit tests and the full sandbox suite passed, including PostgreSQL persistence and independent Home and Management settings. Review contrast on actual wallpapers before rollout. Live infrastructure checks remain outside this synthetic review.
