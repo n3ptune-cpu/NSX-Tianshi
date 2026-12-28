@@ -4,9 +4,33 @@ These are unverified templates. Do not copy them onto a live host. The test suit
 
 ## First verification
 
-From an isolated checkout of your candidate revision, run `bash deploy/check-sandbox.sh` as a non-root user. Set PGBIN to the PostgreSQL 17 binary directory and PYTHON to the Playwright interpreter if necessary. The script installs locked frontend dependencies inside this checkout, builds all three frontends, compiles the command, runs vet, race and browser suites, and requires explicit passes from the database and editor tests. It lists Go formatting differences without rewriting the checkout. See [REVIEW.md](../REVIEW.md) for individual commands.
+From a development checkout of your candidate revision, run `bash deploy/check-sandbox.sh` as a non-root user. Set PGBIN to the PostgreSQL 17 binary directory and PYTHON to the Playwright interpreter if necessary. The script installs locked frontend dependencies inside this checkout, builds all three frontends, compiles the command, runs vet, race and browser suites, and requires explicit passes from the database and editor tests. It lists Go formatting differences without rewriting the checkout. See [REVIEW.md](../REVIEW.md) for individual commands.
 
 Check the complete Git diff before changing the sandbox. Never assume a previous checkout was fully pushed. The script does not install units, configure services or perform a production migration.
+
+### Windows checkout with Debian WSL2
+
+Use Windows for source edits and Git operations. Install Go 1.27 or newer, Node.js 22 or newer with npm, GCC, PostgreSQL 17 binaries and Chromium in Debian. Debian 13 provides Go 1.27 through its backports repository. A Playwright virtual environment can live at `~/.local/opt/tianshi/playwright`. Run the test runner as your normal Debian user. Each PostgreSQL test creates and shuts down its own Unix socket cluster, so only the runnable PostgreSQL binaries and runtime libraries are required.
+
+Keep the settings in a Debian-native file such as `~/.config/tianshi/sandbox.env`. Adapt these values to the local tool installation. Keep the Go, npm and pip caches at their Debian home defaults and keep temporary data in Debian's `/tmp`.
+
+```bash
+export PGBIN=/usr/lib/postgresql/17/bin
+export PYTHON="$HOME/.local/opt/tianshi/playwright/bin/python"
+export GIT=git.exe
+export GOFLAGS=-buildvcs=false
+export TMPDIR=/tmp
+```
+
+Add any user-local tool directories to `PATH` in that file. If PostgreSQL is unpacked instead of installed system-wide, set PGBIN and LD_LIBRARY_PATH to the unpacked binary and library locations. GIT can also be the full WSL path to the Windows executable. GOFLAGS disables build metadata that would otherwise make Go invoke Linux Git.
+
+From PowerShell in the existing checkout run the full suite with:
+
+```powershell
+wsl -d Debian -- bash -lc 'cd /mnt/e/Projects/NSX-Tianshi && source ~/.config/tianshi/sandbox.env && bash deploy/check-sandbox.sh'
+```
+
+For frontend work, run `(cd frontend && npm ci --ignore-scripts && npm run build)` in Debian after loading the same settings. Then run `"$PYTHON" frontend/preview_local.py` from the repository root for the synthetic Home, Management and Status preview.
 
 ## Service layout
 

@@ -3,9 +3,9 @@ package snapshot
 import (
 	"bytes"
 	"encoding/json"
-	"regexp"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"time"
 )
 

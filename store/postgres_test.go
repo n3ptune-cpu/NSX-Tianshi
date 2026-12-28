@@ -128,9 +128,13 @@ func TestPostgres(t *testing.T) {
 			}
 		}
 	}
+	libraryPath := dir + ":" + lib
+	if inherited := os.Getenv("LD_LIBRARY_PATH"); inherited != "" {
+		libraryPath += ":" + inherited
+	}
 	run := func(name string, args ...string) {
 		cmd := exec.Command(filepath.Join(*bin, name), args...)
-		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+dir+":"+lib)
+		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+libraryPath)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, out)

@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Debian sandbox · work/tianshi-sites · base 5a8f421
+
+Use the shared checkout and the WSL2 instructions in deploy/README.md. The complete sandbox suite passed with PostgreSQL 17 over Unix sockets, including editor persistence, mixed grants, logout and active revocation. Go formatting and unit tests passed. The browser fixture accepts a loopback test certificate and simulates identity. Live Pocket ID, proxy TLS, staging and deployment remain outside this local run. Next verify session behaviour after granting access again.
+
 ## Home refresh · work/tianshi-sites · after 49a7982
 
 Continue from this branch in a fresh clone. Home now tracks temporary collapse by unique group name across background reordering. Renaming a group can reset its expansion state. Chromium reproduced the old failure before the fix. All nine browser scenarios and both preview sizes passed after rebuilding, including keyboard toggling, long names, Escape and a mocked Google search. No real search left the sandbox.
