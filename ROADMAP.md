@@ -40,6 +40,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Deployment gates
 
+- [x] Verify idle-session revocation across identical regrants in the local synthetic sandbox.
+
 - [x] Rehearse schema upgrades, backup restoration and runtime grants in the local synthetic sandbox.
 
 - [ ] Confirm old Kuma credentials and webhooks were rotated with their owners. Review outstanding incident follow-up privately. Migrate only reviewed targets.

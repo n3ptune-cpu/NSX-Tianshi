@@ -21,9 +21,14 @@ func privateHandler(c access.Config, home, management fs.FS, db *store.Store, ca
 			routes.Directory = db.WithWidgets(cache.fill)
 		}
 		routes.Inventory = http.HandlerFunc(db.Inventory)
-		routes.Delegate = func(ctx context.Context, actor string) bool { return db.Delegated(ctx, c.Issuer, actor) }
+		routes.Delegation = func(ctx context.Context, actor string) (int64, bool) { return db.Delegation(ctx, c.Issuer, actor) }
 		routes.Manage = func(w http.ResponseWriter, r *http.Request, actor string, admin bool) {
-			db.Manage(w, r, actor, c.Issuer, admin)
+			generation, ok := access.SessionGeneration(r.Context())
+			if !ok {
+				http.Error(w, "Authentication required", 401)
+				return
+			}
+			db.ManageSession(w, r, actor, c.Issuer, admin, generation)
 		}
 	}
 	return access.New(c, routes)

@@ -145,6 +145,14 @@ func (s *Store) Editor(w http.ResponseWriter, r *http.Request, actor string) {
 }
 
 func (s *Store) Manage(w http.ResponseWriter, r *http.Request, actor, issuer string, admin bool) {
+	s.manage(w, r, actor, issuer, admin, nil)
+}
+
+func (s *Store) ManageSession(w http.ResponseWriter, r *http.Request, actor, issuer string, admin bool, generation int64) {
+	s.manage(w, r, actor, issuer, admin, &generation)
+}
+
+func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer string, admin bool, generation *int64) {
 	if actor == "" {
 		http.Error(w, "Forbidden", 403)
 		return
@@ -187,6 +195,13 @@ func (s *Store) Manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		return
 	}
 	roles := c.permissions(issuer, actor)
+	if !admin && generation != nil {
+		current, ok := c.generation(issuer, actor)
+		if !ok || current != *generation {
+			http.Error(w, "Authentication required", 401)
+			return
+		}
+	}
 	if !admin && (len(roles) == 0 || r.Method == "POST" && !c.delegatedChange(m, roles)) {
 		http.Error(w, "Forbidden", 403)
 		return

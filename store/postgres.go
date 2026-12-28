@@ -121,6 +121,28 @@ func (s *Store) Save(ctx context.Context, c Config, expected int64, actor string
 	if !text(actor, 512) || expected < 0 || c.Validate() != nil {
 		return ErrInvalid
 	}
+	if len(c.Grants) > 0 {
+		// The revision predicate on UPDATE rejects any concurrent grant change.
+		previous, rev, err := s.Load(ctx)
+		if err != nil {
+			return err
+		}
+		if rev != expected {
+			return ErrConflict
+		}
+		generations := map[[2]string]int64{}
+		for _, g := range previous.Grants {
+			generations[[2]string{g.Issuer, g.Subject}] = g.Generation
+		}
+		c.Grants = append([]Grant(nil), c.Grants...)
+		for i, g := range c.Grants {
+			generation, ok := generations[[2]string{g.Issuer, g.Subject}]
+			if !ok {
+				generation = expected + 1
+			}
+			c.Grants[i].Generation = generation
+		}
+	}
 	doc, err := json.Marshal(c)
 	if err != nil || len(doc) > 4<<20 {
 		return ErrInvalid

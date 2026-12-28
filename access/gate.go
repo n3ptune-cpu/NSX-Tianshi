@@ -24,6 +24,7 @@ type Config struct {
 	Proxies []netip.Addr
 }
 type Routes struct {
+	Delegation                             func(context.Context, string) (int64, bool)
 	Uptime                                 http.Handler
 	Delegate                               func(context.Context, string) bool
 	Manage                                 func(http.ResponseWriter, *http.Request, string, bool)
@@ -39,8 +40,9 @@ type login struct {
 	until                  time.Time
 }
 type session struct {
-	subject string
-	until   time.Time
+	generation int64
+	subject    string
+	until      time.Time
 }
 type gate struct {
 	csrfKey      string
@@ -134,8 +136,25 @@ func key(r *http.Request, name string) string {
 	}
 	return c.Value
 }
-func (g *gate) allowedSubject(ctx context.Context, subject string) bool {
-	return subject != "" && (g.subjects[subject] || g.routes.Delegate != nil && g.routes.Delegate(ctx, subject))
+func (g *gate) authorization(ctx context.Context, subject string) (int64, bool) {
+	if subject == "" {
+		return 0, false
+	}
+	if g.subjects[subject] {
+		return 0, true
+	}
+	if g.routes.Delegation != nil {
+		return g.routes.Delegation(ctx, subject)
+	}
+	return 0, g.routes.Delegate != nil && g.routes.Delegate(ctx, subject)
+}
+
+type generationKey struct{}
+
+// SessionGeneration lets the editor recheck access on the exact revision it edits.
+func SessionGeneration(ctx context.Context) (int64, bool) {
+	generation, ok := ctx.Value(generationKey{}).(int64)
+	return generation, ok
 }
 
 func (g *gate) sessionFor(r *http.Request) session {
@@ -154,8 +173,10 @@ func (g *gate) activeSession(r *http.Request) session {
 	if s.subject == "" {
 		return session{}
 	}
-	if time.Now().Before(s.until) && g.allowedSubject(r.Context(), s.subject) {
-		return s
+	if time.Now().Before(s.until) {
+		if generation, ok := g.authorization(r.Context(), s.subject); ok && generation == s.generation {
+			return s
+		}
 	}
 	// Once access fails, restoring grants must require a fresh sign-in.
 	g.mu.Lock()
@@ -283,6 +304,7 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.routes.Manage != nil {
+		r = r.WithContext(context.WithValue(r.Context(), generationKey{}, s.generation))
 		g.routes.Manage(w, r, s.subject, g.subjects[s.subject])
 		return
 	}

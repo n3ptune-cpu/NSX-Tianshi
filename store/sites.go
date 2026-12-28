@@ -22,6 +22,26 @@ type Site struct {
 
 type Grant struct {
 	ID, Issuer, Subject, SiteID, Role string
+	Generation                        int64 `json:",omitempty"`
+}
+
+// Keep a single generation while any grant survives for an issuer and subject.
+// The first grant after complete revocation starts a new login interval.
+func (c Config) generation(issuer, subject string) (int64, bool) {
+	for _, g := range c.Grants {
+		if g.Issuer == issuer && g.Subject == subject {
+			return g.Generation, true
+		}
+	}
+	return 0, false
+}
+
+func (s *Store) Delegation(ctx context.Context, issuer, actor string) (int64, bool) {
+	c, _, err := s.Load(ctx)
+	if err != nil {
+		return 0, false
+	}
+	return c.generation(issuer, actor)
 }
 
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,47}$")
@@ -85,8 +105,8 @@ func (c Config) permissions(issuer, actor string) map[string]string {
 }
 
 func (s *Store) Delegated(ctx context.Context, issuer, actor string) bool {
-	c, _, err := s.Load(ctx)
-	return err == nil && len(c.permissions(issuer, actor)) != 0
+	_, ok := s.Delegation(ctx, issuer, actor)
+	return ok
 }
 
 // Delegates receive only their presentation settings. Never return the private

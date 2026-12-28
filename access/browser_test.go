@@ -78,10 +78,15 @@ func TestBrowserStore(t *testing.T) {
 	server := httptest.NewUnstartedServer(nil)
 	origin := "https://" + server.Listener.Addr().String()
 	g, err := newGate(Config{Origin: origin, Subjects: []string{"owner"}, Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
-		Routes{Home: http.FileServerFS(os.DirFS("../frontend/dist/home")), Management: http.FileServerFS(os.DirFS("../frontend/dist/management")), Directory: http.HandlerFunc(database.Directory), Inventory: http.HandlerFunc(database.Inventory), Delegate: func(ctx context.Context, subject string) bool {
-			return database.Delegated(ctx, "https://id.example", subject)
+		Routes{Home: http.FileServerFS(os.DirFS("../frontend/dist/home")), Management: http.FileServerFS(os.DirFS("../frontend/dist/management")), Directory: http.HandlerFunc(database.Directory), Inventory: http.HandlerFunc(database.Inventory), Delegation: func(ctx context.Context, subject string) (int64, bool) {
+			return database.Delegation(ctx, "https://id.example", subject)
 		}, Manage: func(w http.ResponseWriter, r *http.Request, subject string, admin bool) {
-			database.Manage(w, r, subject, "https://id.example", admin)
+			generation, ok := SessionGeneration(r.Context())
+			if !ok {
+				http.Error(w, "Authentication required", 401)
+				return
+			}
+			database.ManageSession(w, r, subject, "https://id.example", admin, generation)
 		}}, &loopIdentity{})
 	if err != nil {
 		t.Fatal(err)

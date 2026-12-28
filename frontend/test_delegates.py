@@ -94,4 +94,14 @@ with sync_playwright() as pw:
     assert guest.request.get(config).status == 401
     login(guest, "guest")
     assert guest.request.get(config).status == 200
+    # Both sessions stay idle throughout revoke and identical regrant.
+    idle = browser.new_context(ignore_https_errors=True)
+    login(idle, "guest")
+    token = idle.request.get(config).headers["x-csrf-token"]
+    change(owner, "revoke", "south", {})
+    change(owner, "grant", "south", dict(ID="south", SiteID="south", Subject="guest", Role="viewer", Generation=0))
+    assert guest.request.get(config).status == 401
+    assert idle.request.post(config, data={}, headers={"Origin": origin, "X-CSRF-Token": token}).status == 401
+    login(guest, "guest")
+    assert guest.request.get(config).status == 200
     browser.close()

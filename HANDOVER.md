@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Verify idle-session revocation across identical regrants · work/tianshi-sites
+
+Base 28296c6. The store assigns a generation per uninterrupted issuer and subject grant interval. The gate and editor check it on protected requests. Go formatting, unit tests and race-enabled TestBrowserStore passed, including two idle sessions, a stale write, re-login and mixed permissions. The synthetic issuer leaves live Pocket ID and proxy behaviour for staging. Next exercise monitoring load and recovery.
+
 ## Rehearse schema upgrades, backup restoration and runtime grants · work/tianshi-sites
 
 Base cde1d36. Go formatting, unit tests and race-enabled TestPostgres passed. The test compares six restored tables, upgrades v1 and v2, rejects future schemas and exercises core, publisher and notifier privileges using SET ROLE. OS peer mappings and production backups require staging. Browser checks deferred to the session milestone. Next verify idle revocation.

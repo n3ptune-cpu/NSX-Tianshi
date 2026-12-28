@@ -144,7 +144,7 @@ func TestPrivate(t *testing.T) {
 	r.Header.Set("Origin", c.Origin)
 	send(r, 303)
 	send(req("/api/manage/services", sid), 401)
-	g.sessions[sid.Value] = session{"owner", time.Now().Add(-time.Minute)}
+	g.sessions[sid.Value] = session{subject: "owner", until: time.Now().Add(-time.Minute)}
 	send(req("/api/manage/services", sid), 401)
 	c.Subjects = nil
 	if _, err := newGate(c, Routes{}, f); err == nil {
@@ -168,7 +168,7 @@ func TestAssignedManagementAndAllowlistedHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.sessions["test"] = session{"guest", time.Now().Add(time.Minute)}
+	g.sessions["test"] = session{subject: "guest", until: time.Now().Add(time.Minute)}
 	check := func(path string, want int) {
 		t.Helper()
 		r := httptest.NewRequest("GET", c.Origin+path, nil)
