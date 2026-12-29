@@ -2,6 +2,17 @@
 
 This is a development build. Checked items describe code in the sandbox. Live acceptance is tracked separately. Tianshi watches, Fairy controls.
 
+## Next milestone — Fairy-inspired appearance across the suite
+
+- [x] Fix the collapsed sign-in and waiting strips on wide screens. Check usable text width in Chromium.
+- [ ] Start with Management → Appearance. Give Home, Management and each status page independent settings for wallpaper, logo, favicon, colours and panel opacity. Include image previews, positioning, replace, remove and reset. Persist changes across reloads without editing files.
+- [ ] Let administrators customise the pre-login wallpaper and icon. Use a full-width bottom strip with horizontal text and a clear Pocket ID action. Keep the waiting state, keyboard focus and mobile layout readable. Explain which artwork is visible before sign-in.
+- [ ] Design the asset permission model before enabling uploads. Validate image type, dimensions and size, re-encode raster images and isolate assets by audience. Only publish explicitly selected public artwork. Test that anonymous users and other sites cannot retrieve private assets.
+- [ ] Management — align sidebar, menus, forms, search and table controls. Give sparse lists a compact layout. Keep filters and common actions accessible with many services. Test empty, one-row and busy lists.
+- [ ] Home — retain dense groups and quick links, Google search, automatic five-minute weather and cluster-wide Proxmox usage at the top. Test realistic service counts and narrow displays without clipping.
+- [ ] Status — refine grouped uptime bars, availability summaries and dated incident and maintenance timelines. Keep public labels independent of internal service details.
+- [ ] Review all surfaces with synthetic fixtures at phone, laptop, desktop and ultrawide sizes. Check keyboard navigation, contrast on light and dark wallpapers, missing artwork and browser favicon refresh.
+
 ## Private directory and management
 
 - [x] Support separate origins for allowlisted Home and mutually authenticated proxy access to Management.
