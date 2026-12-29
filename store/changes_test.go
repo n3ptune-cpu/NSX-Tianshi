@@ -85,6 +85,20 @@ func TestStatusTitleReview(t *testing.T) {
 	}
 }
 
+func TestThemeArtwork(t *testing.T) {
+	c := fixture()
+	for _, id := range []string{"Home", "Status", "Management", "SignIn"} {
+		for _, bad := range []string{`{"Logo":"Server"}`, `{"Favicon":"png:invalid"}`, `{"Position":"url(bad)"}`} {
+			if c.apply(change{Kind: "theme", ID: id, Value: json.RawMessage(bad), Approved: true}) == nil {
+				t.Fatal(id, bad)
+			}
+		}
+	}
+	if c.apply(change{Kind: "theme", ID: "SignIn", Value: json.RawMessage(`{"WallpaperID":"lake"}`)}) == nil {
+		t.Fatal("unapproved branding")
+	}
+}
+
 func TestHomeIcons(t *testing.T) {
 	for _, raw := range []string{"https://example.invalid/icon.png", "png:invalid", "<svg/>"} {
 		if _, err := normalizeIcon(raw); err == nil {

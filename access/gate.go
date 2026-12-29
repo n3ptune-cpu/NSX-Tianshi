@@ -29,12 +29,12 @@ type Config struct {
 	Proxies []netip.Addr
 }
 type Routes struct {
-	Delegation                             func(context.Context, string) (int64, bool)
-	Uptime                                 http.Handler
-	Delegate                               func(context.Context, string) bool
-	Manage                                 func(http.ResponseWriter, *http.Request, string, bool)
-	Home, Management, Directory, Inventory http.Handler
-	Editor                                 func(http.ResponseWriter, *http.Request, string)
+	Delegation                                       func(context.Context, string) (int64, bool)
+	Uptime                                           http.Handler
+	Delegate                                         func(context.Context, string) bool
+	Manage                                           func(http.ResponseWriter, *http.Request, string, bool)
+	Home, Management, Directory, Inventory, Branding http.Handler
+	Editor                                           func(http.ResponseWriter, *http.Request, string)
 }
 type identity interface {
 	start(context.Context, string, string, string) (string, error)
@@ -299,6 +299,8 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	var h http.Handler
 	switch path {
+	case "/auth/branding":
+		h = g.routes.Branding
 	case "/home":
 		target := "/"
 		if g.homeOrigin != "" {

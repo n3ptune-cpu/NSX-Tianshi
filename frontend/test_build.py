@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).parent / "dist"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium"))
-    for width in (360, 1280, 1920):
+    for width in (360, 1280, 1920, 3440):
         for app in ("status", "home", "management"):
             p = browser.new_page(viewport={"width":width,"height":850})
             p.set_default_timeout(3000)
@@ -32,6 +32,8 @@ with sync_playwright() as pw:
                     return route.fulfill(path=root / app / (url.path[1:] or "index.html"))
                 if app=="management" and url.query=="view=monitors":
                     return route.fulfill(json={"149":[{"State":"up","Checked":datetime.now(timezone.utc).isoformat(),"MS":21}]},headers={"X-Tianshi-Exhausted":"0"})
+                if app=="management" and url.path=="/auth/branding":
+                    return route.fulfill(json={})
                 if url.path != endpoint:
                     errors.append(url.path)
                     return route.abort()
@@ -200,6 +202,19 @@ with sync_playwright() as pw:
                 assert p.locator('[name="Principal"]').input_value()=="group"
                 p.select_option('[name="Principal"]',"user")
                 assert p.locator('[name="Principal"]').input_value()=="user"
+                p.get_by_role("button",name="Cancel",exact=True).click()
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                p.get_by_role("button", name="Appearance",exact=True).click()
+                for target in ("Sign-in screen","Default status page"):
+                    p.locator("article").filter(has_text=target).get_by_text("Edit",exact=True).click()
+                    p.locator(".artPicker").first.wait_for()
+                    assert p.locator("fieldset").first.evaluate("el=>el.scrollWidth<=el.clientWidth")
+                    if target=="Default status page":
+                        p.fill('[name="Notice"]',"Keep this notice")
+                        p.get_by_role("button",name="Reset appearance").click()
+                        assert p.input_value('[name="Notice"]')=="Keep this notice"
+                    p.get_by_role("button",name="Cancel",exact=True).click()
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")

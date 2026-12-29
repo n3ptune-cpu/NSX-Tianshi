@@ -92,6 +92,16 @@ func (c Config) validateSites(services map[string]bool) error {
 }
 
 func validStyle(t Theme) bool {
+	switch t.Position {
+	case "", "center", "top", "bottom", "left", "right":
+	default:
+		return false
+	}
+	for _, icon := range []string{t.Logo, t.Favicon} {
+		if icon != "" && (len(icon) > 22000 || len(icon) < 5 || icon[:4] != "png:") {
+			return false
+		}
+	}
 	if t.PanelTransparency < 0 || t.PanelTransparency > 100 || t.ButtonTransparency < 0 || t.ButtonTransparency > 100 {
 		return false
 	}
@@ -157,6 +167,18 @@ func (c Config) scoped(roles map[string]string) Config {
 }
 
 func prepareImage(t *Theme, old Theme) error {
+	if !validStyle(*t) {
+		return ErrInvalid
+	}
+	for _, dst := range []*string{&t.Logo, &t.Favicon} {
+		if *dst != "" {
+			clean, err := normalizeIcon(*dst)
+			if err != nil {
+				return err
+			}
+			*dst = clean
+		}
+	}
 	if t.WallpaperID != "custom" {
 		if t.Image != "" {
 			return ErrInvalid
@@ -280,7 +302,7 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 		}
 	case "site":
 		var p Site
-		if parse(&p) != nil || !m.Approved || p.Alerts || p.Theme.Image != "" {
+		if parse(&p) != nil || !m.Approved || p.Alerts || p.Theme.Image != "" || p.Theme.Logo != "" || p.Theme.Favicon != "" {
 			return ErrInvalid
 		}
 		for _, old := range c.Sites {

@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Independent artwork · work/tianshi-sites · base 0147870
+
+Management → Appearance now lists Home, Management, sign-in and every status page. Sign-in artwork needs administrator approval and has a separate read-only projection at /auth/branding. Page editors use existing presentation grants. Keep the 540 KiB request and 4 MiB total configuration limits in mind. See access/README.md for audiences.
+
+Go formatting, go test ./... and the full Debian sandbox passed with synthetic fixtures, including Chromium at 360/1280/1920/3440, PostgreSQL 17, artwork upload and reload, scoped grants, revocation and pipeline recovery. Live proxy, real identity and browser tab favicon refresh were not exercised in this local milestone. Management authentication and certificate sync are reported working in staging. Next verify the new branding path in staging when authorised and continue Management layout polish. Home and public Status cutovers remain pending.
+
 ## Resume here · work/tianshi-sites · base 191c11e
 
 The shared main element capped the authentication screen at 960px while the strip used viewport-based padding. On wide screens the message column collapsed to zero. The fix scopes width and margin to .entryScreen in frontend/base.css. Keep it in source when rebuilding. Regression checks cover both unauthenticated and waiting states.

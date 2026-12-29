@@ -26,6 +26,9 @@ type Service struct {
 	Published, ShareHistory               bool
 }
 type Theme struct {
+	Logo                                  string `json:",omitempty"`
+	Favicon                               string `json:",omitempty"`
+	Position                              string `json:",omitempty"`
 	PanelTransparency, ButtonTransparency int
 	Button, ButtonInk                     string
 	Font, Panel, Ink                      string
@@ -59,15 +62,15 @@ func (e Event) Page() string {
 }
 
 type Config struct {
-	Sites                    []Site
-	Grants                   []Grant
-	DefaultNotice            string
-	DefaultAlerts            bool
-	HomeGroups, StatusGroups []Group
-	Services                 []Service
-	Home, Status, Management Theme
-	Widgets                  Widgets
-	Events                   []Event
+	Sites                            []Site
+	Grants                           []Grant
+	DefaultNotice                    string
+	DefaultAlerts                    bool
+	HomeGroups, StatusGroups         []Group
+	Services                         []Service
+	Home, Status, Management, SignIn Theme
+	Widgets                          Widgets
+	Events                           []Event
 }
 
 var identifier = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
@@ -103,7 +106,7 @@ func (c Config) Validate() error {
 	if e != nil {
 		return e
 	}
-	themes := []Theme{c.Home, c.Status, c.Management}
+	themes := []Theme{c.Home, c.Status, c.Management, c.SignIn}
 	for _, page := range c.Sites {
 		themes = append(themes, page.Theme)
 	}

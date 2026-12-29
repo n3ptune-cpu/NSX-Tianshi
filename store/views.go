@@ -7,6 +7,20 @@ import (
 	"time"
 )
 
+// Branding never serializes the private configuration or other page themes.
+func (s *Store) Branding(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var raw []byte
+	var t Theme
+	if s.pool.QueryRow(ctx, "SELECT COALESCE(document->'SignIn','{}'::jsonb) FROM tianshi.config WHERE singleton").Scan(&raw) != nil || json.Unmarshal(raw, &t) != nil {
+		http.Error(w, "Unavailable", 503)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(Theme{Logo: t.Logo, Favicon: t.Favicon, Position: t.Position, WallpaperID: t.WallpaperID, Image: t.Image, Dimming: t.Dimming, Background: t.Background})
+}
+
 type link struct {
 	ServiceKey   string   `json:"-"`
 	Stats        []string `json:"stats,omitempty"`

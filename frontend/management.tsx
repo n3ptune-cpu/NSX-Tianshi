@@ -2,11 +2,11 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Mark,mount,useTheme,type Theme} from './shared'
 import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
-export type Item={Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
+export type Item=Theme & {Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  HomeStats?:boolean,HomeUptime?:boolean,ClusterStats?:boolean,ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
-type Config={DefaultAlerts?:boolean,Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,Status:Item,Widgets:Item}
+type Config={DefaultAlerts?:boolean,Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,SignIn?:Item,Status:Item,Widgets:Item}
 const endpoint='/api/manage/config'
 const titles=['All services','Home groups','Status groups','Incidents & maintenance','Appearance','Widgets','Status pages','Monitors','Permissions']
 const kinds=['service','home-group','status-group','event','theme','widgets','site','monitor','grant']
@@ -69,7 +69,15 @@ function Management(){
    }).catch(()=>notify('Tianshi Management is unavailable right now.'))
    return ()=>abort.abort()
  },[])
- useTheme(cfg?.Management,'#000000','#7aa2ff',true)
+ const [branding,setBranding]=useState<Theme>()
+ useEffect(()=>{
+   if(cfg||(!message&&!waiting))return
+   const abort=new AbortController()
+   fetch('/auth/branding',{cache:'no-store',redirect:'error',signal:abort.signal})
+    .then(r=>r.ok?r.json():undefined).then(setBranding).catch(()=>{})
+   return ()=>abort.abort()
+ },[cfg,message,waiting])
+ useTheme(cfg?cfg.Management:branding,'#000000','#7aa2ff',!cfg)
  if(!cfg)return <AccessScreen waiting={waiting} detail={message}/>
  if(!admin&&Object.keys(roles).length===0)return <AccessScreen waiting/>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
@@ -90,11 +98,15 @@ function Management(){
  const pageName=(id?:string)=>{const site=sites.find(s=>s.ID===(id||'default'));return site?.Slug?'/status/'+site.Slug+'/':'Default'}
  const eventSite=eventSites.find(s=>s.ID===(draft?.SiteID||'default'))??eventSites[0]
  const siteRows:Item[]=sites.map(site=>({ID:site.ID,Name:site.Theme.Title||'Status',Site:site}))
- const pages:Item[][]=[services,homes,statuses,cfg.Events??[],(['Home','Status','Management'] as const).map(ID=>({...cfg[ID],ID,Name:ID})),[{...cfg.Widgets,ID:'Home',Name:'Home widgets'}],siteRows,[],(cfg.Grants??[]).map(g=>({ID:g.ID,Name:g.Subject,Grant:g}))]
+ const appearances:Item[]=[
+   ...(['Home','Management','SignIn'] as const).map(ID=>({...cfg[ID],ID,Name:ID==='SignIn'?'Sign-in screen':ID})),
+   ...sites.map(site=>({...site.Theme,Site:site,ID:site.ID,Name:site.ID==='default'?'Default status page':site.Theme.Title||site.Slug,Notice:site.Notice}))
+ ]
+ const pages:Item[][]=[services,homes,statuses,cfg.Events??[],appearances,[{...cfg.Widgets,ID:'Home',Name:'Home widgets'}],siteRows,[],(cfg.Grants??[]).map(g=>({ID:g.ID,Name:g.Subject,Grant:g}))]
  function design(site:Site){
    go(4);edit({...site.Theme,ID:site.ID,Name:site.Theme.Title||'Status',Site:site,Notice:site.Notice});notify('')
  }
- function cancel(){if(draft?.Site||(!admin&&page!==3))go(6);edit(undefined);notify('')}
+ function cancel(){if(!admin&&page!==3)go(6);edit(undefined);notify('')}
  const rows=pages[page].filter(x=>(page!==0||audience==='all'||(audience==='home'?x.ShowHome:audience==='paused'?x.Paused:audience==='public'?publicPages(x).length>0:!publicPages(x).length))&&(!group||x[scope]===group)&&[x.Name,x.Title,x.PublicLabel,page===3?pageName(x.SiteID):'',...(page===0?publicPages(x):[])].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
  const start=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/limit)*limit))
  function jump(n:number,g='',key:typeof scope='HomeGroup'){drawer.current?.close();setScope(key);show("all");inspect("");go(n);skip(0);search('');filter(g);edit(undefined);notify('')}
@@ -103,7 +115,7 @@ function Management(){
    if(!draft||busy)return
    const f=new FormData(e.currentTarget),str=(k:string)=>String(f.get(k)??'').trim()
    const ID=draft.ID
-   const style:Theme={Title:draft.Site||ID==='Status'?str('Title'):'',Font:str('Font'),Size:Number(str('Size')),Panel:str('Panel'),Ink:str('Ink'),WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming')),
+   const style:Theme={Logo:str('Logo'),Favicon:str('Favicon'),Position:str('Position'),Title:draft.Site||ID==='Status'?str('Title'):'',Font:str('Font'),Size:Number(str('Size')),Panel:str('Panel'),Ink:str('Ink'),WallpaperID:str('WallpaperID'),Background:str('Background'),Accent:str('Accent'),Dimming:Number(str('Dimming')),
      PanelTransparency:Number(str('PanelTransparency')),ButtonTransparency:Number(str('ButtonTransparency')),Button:str('Button'),ButtonInk:str('ButtonInk')}
    let Value:object
    if(page===0)Value={ID,Icon:str('Icon'),Name:str('Name'),Description:str('Description'),URL:str('URL'),HomeGroup:str('HomeGroup'),ShowHome:f.has('ShowHome'),ClusterStats:f.has('ClusterStats'),
@@ -132,20 +144,22 @@ function Management(){
          image=btoa(binary)
        }catch{notify('Unable to read the selected image.');return}
        Value={...Value,Image:image}
-     }else if(!draft.Image){notify('Select a JPEG first.');return}
+     }else if(!f.has('KeepImage')){notify('Select a JPEG first.');return}
    }
-   const publicChange=page===6||!!draft.Site||(page===0&&f.has('Published'))||page===2||page===3||
-     (page===4&&ID==='Status'&&(str('WallpaperID')==='custom'||str('Title')!==(draft.Title||'')))
+   const artwork=!!(image||style.Logo||style.Favicon)
+   if(page===4&&JSON.stringify(Value).length>535*1024){notify('Choose a smaller JPEG or save the wallpaper before adding icons.');return}
+   const signIn=page===4&&!draft.Site&&ID==='SignIn'
+   const publicChange=signIn||page===6||!!draft.Site||(page===0&&f.has('Published'))||page===2||page===3
    if(publicChange){
      const details=page===6?[str('Slug'),f.has('Enabled')?'Published':'Disabled',...JSON.parse(str('Listings')).map((x:{Label:string,Group:string,History:boolean})=>x.Group+' / '+x.Label+(x.History?' + history':''))]:page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
        f.has('ShareHistory')?'30 days of history and response times':'Current status only']:
        page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[pageName(eventSite?.ID),str('ServiceID')?'Service-specific':'Entire page',str('Title'),str('Message'),str('Start'),str('End')]:
-       [str('Title')||'Tianshi',str('Notice'),str('WallpaperID'),upload instanceof File&&upload.size?upload.name:'']
-     if(!confirm(['Approve for public display?',...details].join('\n')))return
+       [draft.Name,style.Logo?'Custom logo':'Default logo',style.Favicon?'Custom favicon':'Default favicon',str('Title')||'Tianshi',str('Notice'),str('WallpaperID'),upload instanceof File&&upload.size?upload.name:'']
+     if(!confirm([signIn?'Allow anyone visiting the sign-in screen to see this artwork?':'Approve for public display?',...details].join('\n')))return
    }
    if(page===4&&draft.Site){
-     await submit('presentation',ID,{Theme:Value,Notice:str('Notice')},true,!!image)
-   }else await submit(kinds[page],ID,Value,publicChange,!!image)
+     await submit('presentation',ID,{Theme:Value,Notice:str('Notice')},true,artwork)
+   }else await submit(kinds[page],ID,Value,publicChange,artwork)
  }
  async function submit(Kind:string,ID:string,Value:object,Approved=false,image=false){
    if(busy)return
@@ -157,7 +171,7 @@ function Management(){
      if(res.status===401||res.status===403){configure(undefined);notify('Please sign in again.');return}
      if(res.status===422||res.status===400){notify(page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
-     accept(await res.json());if(Kind==='presentation')go(6);edit(undefined);search('');notify('Saved')
+     accept(await res.json());if(Kind==='presentation'&&!admin)go(6);edit(undefined);search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
  }
  function actions(x:Item){
@@ -271,7 +285,7 @@ function Management(){
  <label>Start · UTC<input name="Start" type="datetime-local" required defaultValue={utc(draft.Start)}/></label>
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
- {page===4&&<Appearance value={draft} home={draft.ID==='Home'&&!draft.Site} publicPage={!!draft.Site||draft.ID==='Status'} notice={draft.Notice}/>}
+ {page===4&&<Appearance signIn={!draft.Site&&draft.ID==='SignIn'} value={draft} home={draft.ID==='Home'&&!draft.Site} publicPage={!!draft.Site} notice={draft.Notice}/>}
  {page===6&&<SiteSettings site={draft.Site??{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
  {page===8&&<section><h2>Assign page access</h2>
  <label>Assign to<select name="Principal" defaultValue={(draft.Grant?draft.Grant.Group:groupsEnabled)?'group':'user'}>
@@ -296,10 +310,11 @@ function Management(){
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>Add {['service','home group','status group','event'][page]}</button>)}</div>
  <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
- <article key={x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
+ <article key={page===4&&x.Site?'site:'+x.ID:x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
+ page===4?(x.Site?(x.Site.Slug?'/status/'+x.Site.Slug+'/':'Public status page'):x.ID==='SignIn'?'Visible before sign-in':x.ID==='Home'?'Allowed networks':'Signed-in administrators'):
  page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
  {page===0&&<><button className="inspect" aria-label={'Monitor '+x.Name} onClick={()=>{jump(7);inspect(x.ID)}}><Mark kind="pulse"/>{x.Paused?'Paused':'Monitor'}</button>{visibility(x)}</>}
- {x.Site?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
+ {x.Site&&page!==4?<><small>{x.Site.Slug?'/status/'+x.Site.Slug+'/':'/'} · {x.Site.Enabled?'Published':'Draft'}</small>
  {admin&&<details className="pageAlerts"><summary>Discord · {x.Site.Alerts?'Enabled':'Off'}</summary>
  <p>Page ID <code>{x.ID}</code></p><small>Configure this ID in the notifier credential first. Only published services use this channel. Page maintenance suppresses alerts for this page.</small>
  <button disabled={busy} onClick={()=>{if(confirm((x.Site?.Alerts?'Disable':'Enable')+' Discord outage and recovery alerts for '+pageName(x.ID)+'?'))void submit('alerts',x.ID,{Enabled:!x.Site?.Alerts},true)}}>{x.Site.Alerts?'Disable alerts':'Enable alerts'}</button></details>}

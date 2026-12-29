@@ -1,5 +1,11 @@
 # Private origin integration
 
+## Artwork audiences
+
+Administrators edit Home, Management and sign-in artwork under Appearance. Home images travel with the network-restricted directory. Management images stay in the administrator configuration. The Management proxy must forward GET and HEAD for `/auth/branding` through the same trusted connection as `/manage/`. This endpoint intentionally works before login. It selects only the separately approved SignIn theme and returns wallpaper, position, dimming, background, logo and favicon. Missing branding falls back to the built-in appearance.
+
+Administrators and editors assigned to a status page can approve its artwork for publication. Each feed uses only its own theme. There is no shared asset catalogue or filename lookup. Upload PNG logos and favicons up to 128 × 128 and 16 KiB, and JPEG wallpapers up to 2560 × 1600 and 384 KiB. Both formats are decoded and re-encoded. The combined request still has a 540 KiB ceiling including base64 and JSON. For large changes, save the wallpaper first, then add icons. All artwork counts toward the 4 MiB configuration limit. Back up the configuration before upgrades and avoid mixed writer versions.
+
 Go 1.27+. Run go test ./... from the repository root. Tests use an ephemeral HTTPS issuer and synthetic identities. No live credentials are needed.
 
 Construct access.New once per process. Mount it as the sole handler on the private origin. Supply distinct home and management file handlers rooted in the corresponding compiled build directories, and directory and inventory handlers. Missing dependencies return 503. The public status handler must run separately with no access to private credentials or assets. Never serve the combined HTML prototype.

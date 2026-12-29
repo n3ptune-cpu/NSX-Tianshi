@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {Mark,serverClock,surface,type Theme} from './shared'
+import {Mark,pngURL,serverClock,surface,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
@@ -14,9 +14,18 @@ const presets={
   Night:['#151421','#201e30','#f1edf9','#c9afff']
 }
 const fonts={system:'System',sans:'Arial',serif:'Georgia',mono:'Monospace',humanist:'Trebuchet MS'}
-export function Appearance({value,home=false,publicPage=false,notice=''}:{value:Theme,home?:boolean,publicPage?:boolean,notice?:string}){
+type AppearanceProps={value:Theme,home?:boolean,publicPage?:boolean,notice?:string,signIn?:boolean}
+export function Appearance(props:AppearanceProps){
+ const [reset,setReset]=useState(0)
+ const [copy,setCopy]=useState({title:props.value.Title,notice:props.notice})
+ return <ThemeFields key={String(reset)} {...props} notice={copy.notice} reset={(title,notice)=>{setCopy({title,notice});setReset(n=>n+1)}} value={reset?{Title:copy.title}:props.value}/>
+}
+function ThemeFields({value,home=false,publicPage=false,notice='',signIn=false,reset}:AppearanceProps & {reset:(title:string,notice:string)=>void}){
+ const [position,setPosition]=useState(value.Position||'center')
+ const [icons,setIcons]=useState({Logo:value.Logo||'',Favicon:value.Favicon||''})
+ const [removed,remove]=useState(false)
  const [colors,setColors]=useState([value.Background||'#000000',value.Panel||'#0a0a0a',value.Ink||'#ededed',value.Accent||'#7aa2ff'])
- const [wall,setWall]=useState(value.WallpaperID||(home?'lake':'flat'))
+ const [wall,setWall]=useState(value.WallpaperID||(home||signIn?'lake':'flat'))
  const [panelFade,setPanelFade]=useState(value.Panel?value.PanelTransparency??0:wall==='flat'?0:18)
  const [buttonFade,setButtonFade]=useState(value.Button?value.ButtonTransparency??0:home?100:0)
  const [button,setButton]=useState(value.Button||'#ffffff')
@@ -28,11 +37,32 @@ export function Appearance({value,home=false,publicPage=false,notice=''}:{value:
  const [dim,setDim]=useState(value.WallpaperID?value.Dimming??60:60)
  const [photo,photoURL]=useState('')
 
- const image=wall==='custom'?(photo||(value.Image?'data:image/jpeg;base64,'+value.Image:'')):''
+ const image=wall==='custom'?(photo||(!removed&&value.Image?'data:image/jpeg;base64,'+value.Image:'')):''
  return <div className="spread">
   <section>
    {publicPage&&<><label>Public status page title<input name="Title" maxLength={80} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Tianshi"/></label>
     <label>Public notice<textarea name="Notice" maxLength={2000} defaultValue={notice} placeholder="Leave blank to remove the notice"/></label></>}
+   <h2>Artwork</h2>
+   <small>{signIn?'Anyone who reaches the sign-in screen can see these images.':publicPage?'This artwork will be public on this status page.':'These images are only used on this page.'} Logo and favicon accept PNG up to 128 × 128 and 16 KiB.</small>
+   {(['Logo','Favicon'] as const).map(name=><div className="artPicker" key={name}>
+    {icons[name]&&<img alt={name+' preview'} src={pngURL(icons[name])}/>}
+    <input type="hidden" name={name} value={icons[name]}/>
+    <label>{icons[name]?'Replace '+name.toLowerCase():name}<input type="file" accept="image/png" onChange={e=>{
+     const input=e.currentTarget,file=input.files?.[0]
+     if(!file)return
+     if(file.type!=='image/png'||file.size>16384){input.value='';alert('Choose a PNG up to 16 KiB.');return}
+     const reader=new FileReader()
+     reader.onload=()=>{
+      if(input.files?.[0]===file)setIcons(prev=>({...prev,[name]:'png:'+String(reader.result).split(',')[1]}))
+     }
+     reader.readAsDataURL(file)
+    }}/></label>
+    {icons[name]&&<button type="button" onClick={e=>{
+     e.currentTarget.parentElement!.querySelector<HTMLInputElement>('input[type=file]')!.value=''
+     setIcons({...icons,[name]:''})
+    }}>Remove {name.toLowerCase()}</button>}
+   </div>)}
+   {signIn?<label>Background<input type="color" name="Background" value={colors[0]} onChange={e=>setColors([e.target.value,...colors.slice(1)])}/></label>:<>
    <h2>Colour palette</h2>
    <div className="presets">{Object.entries(presets).map(([name,p])=><button type="button" key={name} onClick={()=>setColors(p)}><i style={{background:p[3]}}/>{name}</button>)}</div>
    <div className="palette">{['Background','Panel','Ink','Accent'].map((key,i)=>
@@ -46,8 +76,10 @@ export function Appearance({value,home=false,publicPage=false,notice=''}:{value:
    <div className="pair"><label>Font<select name="Font" value={font} onChange={e=>setFont(e.target.value)}>
     {Object.entries(fonts).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>Text size · {size}px<input name="Size" type="range" min="12" max="20" value={size} onChange={e=>setSize(+e.target.value)}/></label></div>
-   <label>Wallpaper<select name="WallpaperID" value={wall} onChange={e=>setWall(e.target.value)}>
+   </>}
+   <label>Wallpaper<select name="WallpaperID" value={wall} onChange={e=>{photoURL('');setWall(e.target.value)}}>
     <option value="flat">Solid colour</option><option value="lake">Moonlit lake</option><option value="custom">Custom JPEG</option></select></label>
+   {!removed&&value.Image&&<input type="hidden" name="KeepImage" value="yes"/>}
    {wall==='custom'&&<label>JPEG · up to 384 KiB and 2560 × 1600<input type="file" name="Image" accept="image/jpeg" onChange={e=>{
     const file=e.target.files?.[0]
     photoURL('')
@@ -57,14 +89,22 @@ export function Appearance({value,home=false,publicPage=false,notice=''}:{value:
      reader.readAsDataURL(file)
     }
    }}/></label>}
-   <label>Wallpaper dimming · {dim}%<input type="range" name="Dimming" min="0" max="100" value={dim} onChange={e=>setDim(+e.target.value)}/></label>
+   {wall!=='flat'&&<>
+    <label>Wallpaper position<select name="Position" value={position} onChange={e=>setPosition(e.target.value)}>
+     {['center','top','bottom','left','right'].map(p=><option key={p} value={p}>{p[0].toUpperCase()+p.slice(1)}</option>)}
+    </select></label>
+    <button type="button" onClick={()=>{remove(true);photoURL('');setWall('flat')}}>Remove wallpaper</button>
+   <label>Wallpaper dimming · {dim}%<input type="range" name="Dimming" min="0" max="100" value={dim} onChange={e=>setDim(+e.target.value)}/></label></>}
+   <button type="button" onClick={e=>reset(title,String(new FormData(e.currentTarget.form!).get('Notice')??''))}>Reset appearance</button>
   </section>
   <section className="sampleWrap"><h2>Preview</h2>
-   <div className={'sample '+wall} style={{backgroundColor:colors[0],backgroundImage:image?'url("'+image+'")':undefined,color:colors[2],fontSize:size,fontFamily:font==='system'?'system-ui':fonts[font as keyof typeof fonts]}}>
+   <div className={'sample '+wall+(signIn?' entrySample':'')} style={{backgroundPosition:position,backgroundColor:colors[0],backgroundImage:image?'url("'+image+'")':undefined,color:colors[2],fontSize:size,fontFamily:font==='system'?'system-ui':fonts[font as keyof typeof fonts]}}>
     <div style={{background:wall==='flat'?'transparent':'rgba(6,13,30,'+dim/100+')'}}>
+     {signIn?<footer>{icons.Logo&&<img src={pngURL(icons.Logo)} alt=""/>}<strong>Tianshi</strong><span className="sampleAction">Sign in with Pocket ID</span></footer>:<>
+     {icons.Logo&&<img src={pngURL(icons.Logo)} alt=""/>}
      <strong style={{borderLeft:'4px solid '+colors[3],paddingLeft:12}}>{title||'Tianshi'}</strong>
      <div style={{background:surface(colors[1],panelFade)}}><Mark kind={publicPage?'pulse':home?'folder':'server'}/> {publicPage?'Service status':home?'Infrastructure':'All services'}
-      <p><span className="sampleAction" style={{background:surface(button,buttonFade),color:ink}}>{publicPage?'All services':home?'Management':'Edit'}</span></p></div>
+      <p><span className="sampleAction" style={{background:surface(button,buttonFade),color:ink}}>{publicPage?'All services':home?'Management':'Edit'}</span></p></div></>}
     </div>
    </div>
   </section>

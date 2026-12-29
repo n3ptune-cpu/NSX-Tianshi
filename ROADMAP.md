@@ -5,9 +5,10 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 ## Next milestone — Fairy-inspired appearance across the suite
 
 - [x] Fix the collapsed sign-in and waiting strips on wide screens. Check usable text width in Chromium.
-- [ ] Start with Management → Appearance. Give Home, Management and each status page independent settings for wallpaper, logo, favicon, colours and panel opacity. Include image previews, positioning, replace, remove and reset. Persist changes across reloads without editing files.
-- [ ] Let administrators customise the pre-login wallpaper and icon. Use a full-width bottom strip with horizontal text and a clear Pocket ID action. Keep the waiting state, keyboard focus and mobile layout readable. Explain which artwork is visible before sign-in.
-- [ ] Design the asset permission model before enabling uploads. Validate image type, dimensions and size, re-encode raster images and isolate assets by audience. Only publish explicitly selected public artwork. Test that anonymous users and other sites cannot retrieve private assets.
+- [x] Management → Appearance provides independent wallpaper positioning, logos, favicons, colours, transparency, previews, replacement, removal and reset. Each status page has its own presentation and notice.
+- [x] Administrators can approve separate artwork for the sign-in and waiting strip. The editor identifies who can see it.
+- [x] Keep artwork inside its owning theme. Validate and re-encode PNG icons and JPEG wallpaper. Restrict changes by page and project sign-in and public artwork separately.
+- [ ] Check the sign-in artwork route through the staging proxy and review favicon changes in actual browser tabs.
 - [ ] Management — align sidebar, menus, forms, search and table controls. Give sparse lists a compact layout. Keep filters and common actions accessible with many services. Test empty, one-row and busy lists.
 - [ ] Home — retain dense groups and quick links, Google search, automatic five-minute weather and cluster-wide Proxmox usage at the top. Test realistic service counts and narrow displays without clipping.
 - [ ] Status — refine grouped uptime bars, availability summaries and dated incident and maintenance timelines. Keep public labels independent of internal service details.

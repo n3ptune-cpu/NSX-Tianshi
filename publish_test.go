@@ -20,14 +20,15 @@ func TestFeedPrivacy(t *testing.T) {
 		Events: []store.Event{
 			{ID: "e1", Kind: "incident", Start: now, Title: "File delay", Message: "Investigating", ServiceID: "one"},
 			{ID: "e2", Kind: "incident", Start: now, Title: "PRIVATE event", Message: "Internal", ServiceID: "two"}},
-		Widgets: store.Widgets{City: "PRIVATE city"}, Status: store.Theme{WallpaperID: "PRIVATE_file", Accent: "#abc123"}}
+		Home: store.Theme{Logo: "png:PRIVATEhome"}, Management: store.Theme{Favicon: "png:PRIVATEadmin"}, SignIn: store.Theme{Logo: "png:PRIVATElogin"},
+		Widgets: store.Widgets{City: "PRIVATE city"}, Status: store.Theme{Logo: "png:public", Position: "top", WallpaperID: "PRIVATE_file", Accent: "#abc123"}}
 	results := map[string]Monitor{"one": {Checked: now, State: "up", Target: "PRIVATE host", Diagnostic: "PRIVATE error"}}
 	raw, e := BuildFeed(c, results, now, time.Minute)
 	if e != nil || strings.Contains(string(raw), "PRIVATE") {
 		t.Fatal("unsafe projection", e)
 	}
 	var out publicFeed
-	if json.Unmarshal(raw, &out) != nil || len(out.Services) != 1 || out.Services[0].State != "up" || len(out.Events) != 1 || out.Events[0].Scope != "Files" || out.Theme.Accent != "#abc123" {
+	if json.Unmarshal(raw, &out) != nil || len(out.Services) != 1 || out.Services[0].State != "up" || len(out.Events) != 1 || out.Events[0].Scope != "Files" || out.Theme.Logo != "png:public" || out.Theme.Position != "top" || out.Theme.Accent != "#abc123" {
 		t.Fatal(string(raw))
 	}
 	raw, e = BuildFeed(c, results, now.Add(time.Minute), time.Minute)

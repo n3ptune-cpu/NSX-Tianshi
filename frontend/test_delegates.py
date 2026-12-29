@@ -35,12 +35,49 @@ with sync_playwright() as pw:
     guest.set_default_timeout(5000)
     login(owner, "owner")
     login(guest, "guest", 403)
+    import base64
+    demo = owner.new_page()
+    demo.goto(origin + "/manage/")
+    demo.get_by_role("button", name="Appearance", exact=True).click()
+    demo.locator("article").filter(has_text="Sign-in screen").get_by_text("Edit").click()
+    png = demo.evaluate("""() => {const c=document.createElement('canvas');c.width=c.height=32;
+        c.getContext('2d').fillRect(0,0,20,20);return c.toDataURL().split(',')[1]}""")
+    for field in ("Logo","Favicon"):
+        demo.get_by_label(field, exact=True).set_input_files(dict(name="mark.png",mimeType="image/png",buffer=base64.b64decode(png)))
+        demo.get_by_alt_text(field+" preview").wait_for()
+    demo.select_option('[name="Position"]',"right")
+    demo.once("dialog",lambda d:d.accept())
+    demo.get_by_role("button",name="Save changes").click()
+    demo.get_by_text("Saved",exact=True).wait_for()
+    brand = guest.request.get(origin+"/auth/branding").json()
+    assert brand["Position"]=="right" and brand["Logo"]==brand["Favicon"] and brand["Logo"].startswith("png:")
+    assert "Services" not in brand and "Management" not in brand
+    visitor=guest.new_page()
+    visitor.goto(origin+"/manage/")
+    visitor.locator('body[data-logo="custom"]').wait_for()
+    visitor.locator('link[rel=icon][href^="data:image/png"]').wait_for(state="attached")
+    assert visitor.evaluate("document.body.style.backgroundPosition.includes('right') || document.body.style.backgroundPosition.includes('100%')")
+    visitor.close()
+    demo.reload()
+    demo.get_by_role("button", name="Appearance", exact=True).click()
+    demo.locator("article").filter(has_text="Sign-in screen").get_by_text("Edit").click()
+    demo.get_by_alt_text("Logo preview").wait_for()
+    demo.get_by_role("button",name="Remove logo").click()
+    assert not demo.get_by_alt_text("Logo preview").count()
+    demo.get_by_role("button",name="Reset appearance").click()
+    assert not demo.get_by_alt_text("Favicon preview").count()
+    demo.close()
     for site in ("north", "south", "west"):
         change(owner, "site", site, dict(ID=site, Slug=site, Theme=dict(Title=site.title())))
+    change(owner,"presentation","west",dict(Theme=dict(Title="West",Logo=brand["Logo"])))
+    change(owner,"theme","Management",dict(Favicon=brand["Logo"]))
+    assert guest.request.get(origin+"/auth/branding").json()==brand
     for site, role in (("north", "editor"), ("south", "viewer")):
         change(owner, "grant", site, dict(ID=site, SiteID=site, Subject="guest", Role=role))
 
     login(guest, "guest")
+    change(guest,"theme","SignIn",dict(Logo=brand["Logo"]),403)
+    assert brand["Logo"] not in guest.request.get(config).text()
     page = guest.new_page()
     page.goto(origin + "/manage/")
     page.get_by_text("South", exact=True).wait_for()
@@ -53,11 +90,14 @@ with sync_playwright() as pw:
         change(guest, "presentation", site, dict(Theme=dict(Title="Denied")), 403)
 
     page.get_by_text("Appearance & notice", exact=True).click()
+    page.get_by_label("Logo",exact=True).set_input_files(dict(name="mark.png",mimeType="image/png",buffer=base64.b64decode(png)))
+    page.get_by_alt_text("Logo preview").wait_for()
     page.fill('[name="Notice"]', "North update")
     page.once("dialog", lambda d: d.accept())
     page.get_by_role("button", name="Save changes", exact=True).click()
     page.get_by_text("Saved", exact=True).wait_for()
     sites = owner.request.get(config).json()["Config"]["Sites"]
+    assert {s["ID"] for s in sites if s["Theme"].get("Logo")}=={"north","west"}
     assert {s["ID"]: s["Notice"] for s in sites} == {"north":"North update", "south":"", "west":""}
 
     change(owner, "revoke", "north", {})

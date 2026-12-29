@@ -129,6 +129,7 @@ def main():
         home.assets = assets("home") | assets("management", "/manage/")
         home.fixtures = {"/api/directory": directory, "/api/manage/config": lambda: {"Admin": True, "Revision": 1, "Config": CONFIG}}
         home.fixtures["/api/manage/config?view=monitors"] = readings
+        home.fixtures["/auth/branding"] = lambda: {}
         home.fixtures["/api/uptime"] = lambda: dict(up=8, down=1, degraded=0, unknown=0, uptime24h=99.7, outages=["Orchard"])
         report.assets = assets("status") | assets("status", "/status/studio/")
         report.fixtures = {"/status.json": status, "/status/studio/status.json": lambda: {

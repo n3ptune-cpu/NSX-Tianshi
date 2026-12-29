@@ -28,6 +28,9 @@ type publicRow struct {
 	State   string         `json:"state"`
 }
 type publicAppearance struct {
+	Logo                                  string `json:",omitempty"`
+	Favicon                               string `json:",omitempty"`
+	Position                              string `json:",omitempty"`
 	PanelTransparency, ButtonTransparency int
 	Button, ButtonInk                     string
 	Font, Panel, Ink                      string
@@ -62,7 +65,7 @@ func buildFeed(c store.Config, results map[string]Monitor, now time.Time, ttl ti
 
 func renderFeed(c store.Config, results map[string]Monitor, now time.Time, ttl time.Duration, histories map[string]store.History) ([]byte, error) {
 	feed := publicFeed{Notice: c.DefaultNotice, Title: strings.TrimSpace(c.Status.Title), Generated: now.UTC(), Services: []publicRow{}, Events: []publicEvent{},
-		Theme: publicAppearance{Font: c.Status.Font, Size: c.Status.Size, Ink: c.Status.Ink, Panel: c.Status.Panel, Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming,
+		Theme: publicAppearance{Logo: c.Status.Logo, Favicon: c.Status.Favicon, Position: c.Status.Position, Font: c.Status.Font, Size: c.Status.Size, Ink: c.Status.Ink, Panel: c.Status.Panel, Background: c.Status.Background, Accent: c.Status.Accent, Dimming: c.Status.Dimming,
 			PanelTransparency: c.Status.PanelTransparency, ButtonTransparency: c.Status.ButtonTransparency, Button: c.Status.Button, ButtonInk: c.Status.ButtonInk}}
 	if c.Status.WallpaperID == "lake" || c.Status.WallpaperID == "flat" {
 		feed.Theme.WallpaperID = c.Status.WallpaperID

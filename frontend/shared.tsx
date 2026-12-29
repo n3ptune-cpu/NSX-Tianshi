@@ -36,11 +36,14 @@ export function useFeed<T>(path:string,decode:(x:unknown)=>T,interval:number){
   return {data,failed,clock}
 }
 
-export type Theme={Title?:string,Font?:string,Size?:number,Panel?:string,Ink?:string,Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number,
+export type Theme={Logo?:string,Favicon?:string,Position?:string,Title?:string,Font?:string,Size?:number,Panel?:string,Ink?:string,Image?:string,Background?:string,Accent?:string,WallpaperID?:string,Dimming?:number,
   PanelTransparency?:number,ButtonTransparency?:number,Button?:string,ButtonInk?:string}
 export function surface(hex:string,transparency:number){
   const alpha=Number.isFinite(transparency)?1-Math.max(0,Math.min(100,transparency))/100:1
   return hex+Math.round(alpha*255).toString(16).padStart(2,'0')
+}
+export function pngURL(icon?:string){
+ return icon&&icon.length<=22000&&/^png:[A-Za-z0-9+/]+={0,2}$/.test(icon)?'data:image/png;base64,'+icon.slice(4):''
 }
 export function useTheme(t:Theme|undefined,background:string,accent:string,lake=false){
   useEffect(()=>{
@@ -48,6 +51,14 @@ export function useTheme(t:Theme|undefined,background:string,accent:string,lake=
     const bg=colour(t?.Background,background)
     const image=t?.WallpaperID==='lake'||(!t?.WallpaperID&&lake)
     const body=document.body
+    body.style.backgroundPosition=t?.Position||'center'
+    const logo=pngURL(t?.Logo)
+    body.dataset.logo=logo?'custom':'default'
+    body.style.setProperty('--brand-logo',logo?'url("'+logo+'")':'none')
+    const favicon=pngURL(t?.Favicon)
+    let link=document.querySelector<HTMLLinkElement>('link[data-tianshi]')
+    if(!link){link=document.createElement('link');link.rel='icon';link.dataset.tianshi='';document.head.append(link)}
+    if(link.href!==(favicon||'data:,'))link.href=favicon||'data:,'
     body.dataset.theme='active'
     body.dataset.wall=image?'lake':'flat'
     const custom=t?.WallpaperID==='custom'&&t.Image&&t.Image.length<=524288&&/^[a-zA-Z0-9+/]+={0,2}$/.test(t.Image)

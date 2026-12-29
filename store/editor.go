@@ -103,6 +103,11 @@ func (c *Config) apply(m change) error {
 			dest = &c.Home
 		case "Status":
 			dest = &c.Status
+		case "SignIn":
+			if !m.Approved {
+				return ErrInvalid
+			}
+			dest = &c.SignIn
 		case "Management":
 			dest = &c.Management
 		default:
@@ -111,23 +116,10 @@ func (c *Config) apply(m change) error {
 		if t.Title != dest.Title && !m.Approved {
 			return ErrInvalid
 		}
-		if t.WallpaperID == "custom" {
-			if m.ID == "Status" && !m.Approved {
-				return ErrInvalid
-			}
-			if t.Image == "" {
-				t.Image = dest.Image
-				if t.Image == "" {
-					return ErrInvalid
-				}
-			} else {
-				image, err := wallpaper(t.Image)
-				if err != nil {
-					return err
-				}
-				t.Image = image
-			}
-		} else if t.Image != "" {
+		if m.ID == "Status" && !m.Approved && (t.WallpaperID == "custom" || t.Logo != dest.Logo || t.Favicon != dest.Favicon) {
+			return ErrInvalid
+		}
+		if prepareImage(&t, *dest) != nil {
 			return ErrInvalid
 		}
 		*dest = t
