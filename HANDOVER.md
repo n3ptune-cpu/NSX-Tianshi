@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Monitoring recovery · work/tianshi-sites · base 0d3e6c2
+
+Go formatting, unit tests and the full sandbox suite passed. The runner requires an explicit TestPipelineRecovery pass alongside TestPostgres and TestBrowserStore. The three tests share a disposable socket-only cluster helper. Synthetic runs at 167 and 256 services verified threshold transitions, database restart, replay, deduplication, public projection, ordered outage and recovery delivery and missing handoff handling.
+
+The handoff keeps eight readings per service. Ten missed rounds displace two per service and can hide short incidents. Review that loss budget before rollout. Next obtain independent review and assess sustained load, network controls, peer mappings, live identity and providers in separately authorised staging. Local tests use synthetic checks and loopback TLS.
+
 ## Verify idle-session revocation across identical regrants · work/tianshi-sites
 
 Base 28296c6. The store assigns a generation per uninterrupted issuer and subject grant interval. The gate and editor check it on protected requests. Go formatting, unit tests and race-enabled TestBrowserStore passed, including two idle sessions, a stale write, re-login and mixed permissions. The synthetic issuer leaves live Pocket ID and proxy behaviour for staging. Next exercise monitoring load and recovery.

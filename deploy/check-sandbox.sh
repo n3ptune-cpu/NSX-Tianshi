@@ -28,7 +28,7 @@ go test -count=1 -race ./...
 go test -count=10 -race -run '^TestCollector' .
 "$PYTHON" frontend/test_build.py
 "$PYTHON" test_preview.py
-for suite in store:TestPostgres access:TestBrowserStore; do
+for suite in store:TestPostgres access:TestBrowserStore .:TestPipelineRecovery; do
   pkg=${suite%:*}
   name=${suite#*:}
   flags=(-pgbin "$PGBIN")

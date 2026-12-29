@@ -5,10 +5,9 @@ import (
 	"errors"
 	"flag"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"os/user"
-	"path/filepath"
+
+	"tianshi/internal/testpg"
+
 	"strings"
 	"testing"
 	"time"
@@ -108,49 +107,15 @@ func TestPostgres(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	u, err := user.Current()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := os.MkdirTemp("", "tianshi-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
-	// Some portable builds omit shared library aliases. Keep any links in
-	// the disposable test directory, never in the installation.
-	lib := filepath.Join(filepath.Dir(*bin), "lib")
-	for _, file := range []string{"libpq.so.5.17", "libicudata.so.60.2", "libicui18n.so.60.2", "libicuuc.so.60.2"} {
-		src := filepath.Join(lib, file)
-		if _, e := os.Stat(src); e == nil {
-			if e = os.Symlink(src, filepath.Join(dir, file[:len(file)-len(filepath.Ext(file))])); e != nil {
-				t.Fatal(e)
-			}
-		}
-	}
-	libraryPath := dir + ":" + lib
-	if inherited := os.Getenv("LD_LIBRARY_PATH"); inherited != "" {
-		libraryPath += ":" + inherited
-	}
-	run := func(name string, args ...string) {
-		cmd := exec.Command(filepath.Join(*bin, name), args...)
-		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+libraryPath)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-	}
-	db := filepath.Join(dir, "db")
-	run("initdb", "-D", db, "--auth-local=peer", "--auth-host=reject", "--no-locale", "-E", "UTF8")
-	run("pg_ctl", "-D", db, "-l", filepath.Join(dir, "pg.log"), "-o", "-c listen_addresses= -k "+dir, "-w", "start")
-	defer run("pg_ctl", "-D", db, "-m", "fast", "-w", "stop")
+	cluster := testpg.New(t, *bin)
 	open := func() *Store {
-		s, e := Open(ctx, dir, u.Username, "postgres")
+		s, e := Open(ctx, cluster.Dir, cluster.User, "postgres")
 		if e != nil {
 			t.Fatal(e)
 		}
 		return s
 	}
+	var err error
 	s := open()
 	defer func() { s.Close() }()
 	for range 2 {
@@ -390,5 +355,5 @@ func TestPostgres(t *testing.T) {
 	if err != nil || stale.Unknown != 1 || stale.Down != 0 || len(stale.Outages) != 0 {
 		t.Fatal("stale Home outage", stale, err)
 	}
-	rehearseStorage(t, ctx, s, dir, u.Username, run)
+	rehearseStorage(t, ctx, s, cluster.Dir, cluster.User, cluster.Run)
 }

@@ -26,6 +26,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Monitoring and notifications
 
+- [x] Rehearse database and handoff outages at 167 and 256 services, including replay, history gaps and ordered delivery in the synthetic pipeline.
+
 - [x] Approved HTTP and HTTPS checks, bounded execution, pause and resume, failure thresholds, 30-day UTC history and outage/recovery delivery.
 - [x] Optional Discord payloads with mentions disabled. Keep the installation-wide channel private.
 - [x] Add pinned TCP, DNS TXT and TLS expiry registry checks and a standalone external canary checker.

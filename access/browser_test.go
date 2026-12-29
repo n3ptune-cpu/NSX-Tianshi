@@ -8,8 +8,8 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"os/user"
-	"path/filepath"
+	"tianshi/internal/testpg"
+
 	"testing"
 	"tianshi/store"
 	"time"
@@ -30,44 +30,9 @@ func TestBrowserStore(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	u, err := user.Current()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := os.MkdirTemp("", "tianshi-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
-	// Some portable builds omit shared library aliases. Keep any links in
-	// the disposable test directory, never in the installation.
-	lib := filepath.Join(filepath.Dir(*bin), "lib")
-	for _, file := range []string{"libpq.so.5.17", "libicudata.so.60.2", "libicui18n.so.60.2", "libicuuc.so.60.2"} {
-		src := filepath.Join(lib, file)
-		if _, e := os.Stat(src); e == nil {
-			if e = os.Symlink(src, filepath.Join(dir, file[:len(file)-len(filepath.Ext(file))])); e != nil {
-				t.Fatal(e)
-			}
-		}
-	}
-	libraryPath := dir + ":" + lib
-	if inherited := os.Getenv("LD_LIBRARY_PATH"); inherited != "" {
-		libraryPath += ":" + inherited
-	}
-	run := func(name string, args ...string) {
-		cmd := exec.Command(filepath.Join(*bin, name), args...)
-		cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+libraryPath)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-	}
-	db := filepath.Join(dir, "db")
-	run("initdb", "-D", db, "--auth-local=peer", "--auth-host=reject", "--no-locale", "-E", "UTF8")
-	run("pg_ctl", "-D", db, "-l", filepath.Join(dir, "pg.log"), "-o", "-c listen_addresses= -k "+dir, "-w", "start")
-	defer run("pg_ctl", "-D", db, "-m", "fast", "-w", "stop")
+	cluster := testpg.New(t, *bin)
 
-	database, err := store.Open(ctx, dir, u.Username, "postgres")
+	database, err := store.Open(ctx, cluster.Dir, cluster.User, "postgres")
 	if err != nil {
 		t.Fatal(err)
 	}
