@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"testing"
+	"tianshi/internal/membership"
 	"time"
 )
 
@@ -19,11 +20,11 @@ func (f *fake) start(_ context.Context, s, n, v string) (string, error) {
 	f.verifier = v
 	return "https://id.example/login", nil
 }
-func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, error) {
+func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, membership.Groups, error) {
 	if f.nonce != n || f.verifier != v || n == "" || v == "" {
-		return "", time.Time{}, invalid
+		return "", time.Time{}, nil, invalid
 	}
-	return code, time.Now().Add(time.Hour), nil
+	return code, time.Now().Add(time.Hour), nil, nil
 }
 func TestSplitOrigins(t *testing.T) {
 	c := Config{
@@ -256,4 +257,18 @@ func TestAssignedManagementAndAllowlistedHome(t *testing.T) {
 	check("/api/manage/config", 200)
 	active = false
 	check("/api/manage/config", 401)
+}
+
+func TestGroupOnlyAdministrator(t *testing.T) {
+	c := Config{Origin: "https://admin.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, AdminGroups: []string{"operators"}}
+	g, err := newGate(c, Routes{}, new(fake))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := g.authorization(context.Background(), "operators"); ok {
+		t.Fatal("subject treated as group")
+	}
+	if _, ok := g.authorization(membership.With(context.Background(), membership.Groups{"operators": true}), "person"); !ok {
+		t.Fatal("missing administrator")
+	}
 }

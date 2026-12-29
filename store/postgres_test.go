@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"net/http/httptest"
+	"tianshi/internal/membership"
 
 	"tianshi/internal/testpg"
 
@@ -271,6 +272,7 @@ func TestPostgres(t *testing.T) {
 		{ID: "two", Slug: "other", Theme: Theme{Title: "Other"}},
 	}
 	got.Grants = []Grant{
+		{ID: "team", Group: true, Issuer: "issuer", Subject: "editors", Role: "editor", SiteID: "one"},
 		{ID: "a", Issuer: "issuer", Subject: "guest", Role: "editor", SiteID: "one"},
 		{ID: "b", Issuer: "issuer", Subject: "reader", Role: "viewer", SiteID: "one"},
 	}
@@ -294,6 +296,25 @@ func TestPostgres(t *testing.T) {
 		}
 	}
 	body := `{"Revision":8,"Approved":true,"Kind":"presentation","ID":"one","Value":{"Theme":{"Title":"Updated"},"Notice":"Planned work"}}`
+	groupCtx := membership.With(ctx, membership.Groups{"editors": true})
+	generation, allowed := s.Delegation(groupCtx, "issuer", "group-user")
+	if !allowed {
+		t.Fatal("group delegation denied")
+	}
+	if _, allowed := s.Delegation(ctx, "issuer", "editors"); allowed {
+		t.Fatal("group treated as subject")
+	}
+	for _, check := range []struct {
+		method, payload string
+		want            int
+	}{{"GET", "", 200}, {"POST", strings.Replace(body, "one", "two", 1), 403}} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest(check.method, "/api/manage/config", strings.NewReader(check.payload)).WithContext(groupCtx)
+		s.ManageSession(rr, req, "group-user", "issuer", false, generation)
+		if rr.Code != check.want || strings.Contains(rr.Body.String(), "Private host") {
+			t.Fatal("group scope", rr.Code)
+		}
+	}
 	request("guest", "GET", "", "", 200)
 	request("guest", "GET", "?view=monitors", "", 403)
 	request("reader", "POST", "", body, 403)

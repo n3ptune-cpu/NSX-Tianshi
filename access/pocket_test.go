@@ -50,6 +50,14 @@ func TestOIDC(t *testing.T) {
 			now := time.Now()
 			claims := map[string]any{"iss": issuer, "aud": "app", "nonce": ch.nonce, "sub": "owner", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()}
 			switch r.FormValue("code") {
+			case "group":
+				claims["sub"] = "member"
+				claims["groups"] = []string{"ops"}
+			case "malformed":
+				claims["groups"] = "ops"
+			case "wrongcase":
+				claims["sub"] = "member"
+				claims["groups"] = []string{"Ops"}
 			case "wrongnonce":
 				claims["nonce"] = "no"
 			case "wrongissuer":
@@ -78,13 +86,13 @@ func TestOIDC(t *testing.T) {
 	}))
 	defer server.Close()
 	issuer = server.URL
-	config := Config{Origin: "https://private.example", ClientID: "app", ClientSecret: "test", Issuer: issuer, Subjects: []string{"owner"}, Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
+	config := Config{Origin: "https://private.example", ClientID: "app", ClientSecret: "test", Issuer: issuer, AdminGroups: []string{"ops"}, Subjects: []string{"owner"}, Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
 	handler, err := New(config, Routes{Inventory: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })})
 	if err != nil {
 		t.Fatal(err)
 	}
 	handler.(*gate).id.(*pocket).client.Transport = server.Client().Transport
-	for _, code := range []string{"wrongnonce", "wrongissuer", "wrongaud", "expired", "unauthorised", "badsig", "valid"} {
+	for _, code := range []string{"wrongnonce", "wrongissuer", "wrongaud", "expired", "unauthorised", "badsig", "malformed", "wrongcase", "group", "valid"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest("GET", config.Origin+"/auth/login", nil))
 		if w.Code != 303 {
@@ -100,7 +108,7 @@ func TestOIDC(t *testing.T) {
 		req.AddCookie(w.Result().Cookies()[0])
 		cb := httptest.NewRecorder()
 		handler.ServeHTTP(cb, req)
-		if code != "valid" {
+		if code != "valid" && code != "group" {
 			if cb.Code != 403 {
 				t.Fatalf("%s returned %d", code, cb.Code)
 			}
@@ -112,6 +120,9 @@ func TestOIDC(t *testing.T) {
 		api := httptest.NewRequest("GET", config.Origin+"/api/manage/services", nil)
 		for _, c := range cb.Result().Cookies() {
 			if c.Name == sessionCookie {
+				if code == "group" && (c.MaxAge > 300 || c.MaxAge < 1) {
+					t.Fatal("group session lifetime")
+				}
 				api.AddCookie(c)
 			}
 		}

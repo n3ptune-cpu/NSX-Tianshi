@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Pocket ID groups · work/tianshi-sites · base dd5d351
+
+This supersedes the earlier requirement to obtain the owner's subject. Configure Access.AdminGroups in the private core credential, allow the desired sign-in groups in Pocket ID, and assign per-page groups in Permissions. See access/README.md. Group-enabled sessions last at most five minutes. Conflicting roles deny that page. Existing individual grants stay distinct. Keep group names and real configuration out of Git.
+
+An isolated sandbox clone passed go fmt, go test and the complete deploy/check-sandbox.sh suite including synthetic OIDC login, PostgreSQL restore, page isolation, browser layouts and pipeline recovery. No live identity provider or routing changes. Next verify actual ID-token group names, group removal and cross-page access in staging before rollout. Use GitHub as the checkpoint, the sandbox copy has uncommitted source edits.
+
 ## Fairy-style Pocket ID entry screens · work/tianshi-sites
 
 Management now shows a Fairy-inspired full-screen sign-in strip and a waiting-for-access state. The unauthed Management origin serves only its compiled shell and assets after existing origin and proxy checks; configuration, inventory and writes remain session- and permission-protected. Pocket ID groups can restrict client sign-in, while Tianshi administrator identity and per-page roles remain explicit.

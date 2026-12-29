@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strings"
+	"tianshi/internal/membership"
 	"unicode"
 	"unicode/utf8"
 )
@@ -21,19 +22,29 @@ type Site struct {
 }
 
 type Grant struct {
+	Group                             bool `json:",omitempty"`
 	ID, Issuer, Subject, SiteID, Role string
 	Generation                        int64 `json:",omitempty"`
 }
 
 // Keep a single generation while any grant survives for an issuer and subject.
 // The first grant after complete revocation starts a new login interval.
+func (g Grant) matches(issuer, subject string, groups membership.Groups) bool {
+	return g.Issuer == issuer && ((!g.Group && g.Subject == subject) || (g.Group && groups[g.Subject]))
+}
 func (c Config) generation(issuer, subject string) (int64, bool) {
+	return c.groupGeneration(issuer, subject, nil)
+}
+func (c Config) groupGeneration(issuer, subject string, groups membership.Groups) (int64, bool) {
+	var newest int64
+	var found bool
 	for _, g := range c.Grants {
-		if g.Issuer == issuer && g.Subject == subject {
-			return g.Generation, true
+		if g.matches(issuer, subject, groups) {
+			newest = max(newest, g.Generation)
+			found = true
 		}
 	}
-	return 0, false
+	return newest, found
 }
 
 func (s *Store) Delegation(ctx context.Context, issuer, actor string) (int64, bool) {
@@ -41,7 +52,7 @@ func (s *Store) Delegation(ctx context.Context, issuer, actor string) (int64, bo
 	if err != nil {
 		return 0, false
 	}
-	return c.generation(issuer, actor)
+	return c.groupGeneration(issuer, actor, membership.From(ctx))
 }
 
 var slugPattern = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,47}$")
@@ -64,9 +75,13 @@ func (c Config) validateSites(services map[string]bool) error {
 	}
 	ids["default"] = true
 	grants := map[string]bool{}
-	pairs := map[[3]string]bool{}
+	type pair struct {
+		issuer, name, site string
+		group              bool
+	}
+	pairs := map[pair]bool{}
 	for _, g := range c.Grants {
-		k := [3]string{g.Issuer, g.Subject, g.SiteID}
+		k := pair{g.Issuer, g.Subject, g.SiteID, g.Group}
 		if grants[g.ID] || !identifier.MatchString(g.ID) || pairs[k] || !ids[g.SiteID] || !text(g.Issuer, 512) ||
 			!text(g.Subject, 512) || strings.TrimSpace(g.Subject) != g.Subject || (g.Role != "viewer" && g.Role != "editor" && g.Role != "responder") {
 			return ErrInvalid
@@ -95,10 +110,19 @@ func validStyle(t Theme) bool {
 }
 
 func (c Config) permissions(issuer, actor string) map[string]string {
+	return c.groupPermissions(issuer, actor, nil)
+}
+func (c Config) groupPermissions(issuer, actor string, groups membership.Groups) map[string]string {
 	out := map[string]string{}
+	conflicts := map[string]bool{}
 	for _, g := range c.Grants {
-		if g.Issuer == issuer && g.Subject == actor {
-			out[g.SiteID] = g.Role
+		if g.matches(issuer, actor, groups) && !conflicts[g.SiteID] {
+			if old := out[g.SiteID]; old != "" && old != g.Role {
+				delete(out, g.SiteID)
+				conflicts[g.SiteID] = true
+			} else {
+				out[g.SiteID] = g.Role
+			}
 		}
 	}
 	return out

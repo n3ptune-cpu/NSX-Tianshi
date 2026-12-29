@@ -46,14 +46,15 @@ function Management(){
    media.addEventListener('change',close)
    return ()=>media.removeEventListener('change',close)
  },[])
+ const [groupsEnabled,enableGroups]=useState(false)
  const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({}),[waiting,setWaiting]=useState(false)
  const [cfg,configure]=useState<Config>(),[rev,version]=useState(0),[csrf,token]=useState('')
  const [page,go]=useState(0),[offset,skip]=useState(0),[q,search]=useState(''),[group,filter]=useState('')
  const [limit,resize]=useState(10),[audience,show]=useState('all'),[monitor,inspect]=useState('')
  const [draft,edit]=useState<Item>(),[message,notify]=useState(''),[busy,lock]=useState(false)
- function accept(body:{Revision:number,Config:Config,Admin:boolean,Roles?:Record<string,string>}){
+ function accept(body:{Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
-   setAdmin(body.Admin===true);setRoles(body.Roles??{})
+   enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
    if(body.Admin!==true&&page!==3)go(6)
    version(body.Revision);configure(body.Config)
  }
@@ -113,7 +114,7 @@ function Management(){
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
    else if(page===4)Value=style
    else if(page===6)Value={ID,Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
-   else if(page===8)Value={ID,Subject:str('Subject'),SiteID:str('SiteID'),Role:str('Role')}
+   else if(page===8)Value={ID,Group:str('Principal')==='group',Subject:str('Subject'),SiteID:str('SiteID'),Role:str('Role')}
    else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact'),Clock:f.has('Clock'),Hour12:f.has('Hour12'),SameTab:f.has('SameTab'),Alphabetical:f.has('Alphabetical'),HideIcons:f.has('HideIcons'),Columns:Number(str('Columns'))}
    let image=''
    const upload=f.get('Image')
@@ -154,7 +155,7 @@ function Management(){
        body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
      if(res.status===401||res.status===403){configure(undefined);notify('Please sign in again.');return}
-     if(res.status===422||res.status===400){notify(page===6?'Check the unique address, service names and groups.':page===8?'Check the subject and existing page assignments.':'Check the required fields, image size and group assignments.');return}
+     if(res.status===422||res.status===400){notify(page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
      accept(await res.json());if(Kind==='presentation')go(6);edit(undefined);search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
@@ -273,7 +274,10 @@ function Management(){
  {page===4&&<Appearance value={draft} home={draft.ID==='Home'&&!draft.Site} publicPage={!!draft.Site||draft.ID==='Status'} notice={draft.Notice}/>}
  {page===6&&<SiteSettings site={draft.Site??{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
  {page===8&&<section><h2>Assign page access</h2>
- <label>Pocket ID subject<input name="Subject" required defaultValue={draft.Grant?.Subject}/><small>Use the exact issuer subject ID, not an email address.</small></label>
+ <label>Assign to<select name="Principal" defaultValue={(draft.Grant?draft.Grant.Group:groupsEnabled)?'group':'user'}>
+ <option value="group" disabled={!groupsEnabled&&!draft.Grant?.Group}>Pocket ID group</option><option value="user">Individual user</option></select></label>
+ <label>Group name or user ID<input name="Subject" required maxLength={512} defaultValue={draft.Grant?.Subject}/></label>
+ <small>{groupsEnabled?'Use the exact group name from Pocket ID or the user’s sub for an individual grant. Conflicting roles deny access to that page.':'Group access is disabled. Configure Access.AdminGroups or Access.UseGroups on the server and sign in again.'}</small>
  <label>Page<select name="SiteID" required defaultValue={draft.Grant?.SiteID||''}><option value="">Choose page</option>{sites.map(v=><option key={v.ID} value={v.ID}>{v.Theme.Title||'Status'} /{v.Slug}</option>)}</select></label>
  <label>Role<select name="Role" defaultValue={draft.Grant?.Role||'viewer'}><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="responder">Responder</option></select></label>
  <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Responders can post and update page-wide incidents and maintenance. Administrators control membership, publishing and permissions.</small></section>}
@@ -301,7 +305,7 @@ function Management(){
  <button disabled={busy} onClick={()=>{if(confirm((x.Site?.Alerts?'Disable':'Enable')+' Discord outage and recovery alerts for '+pageName(x.ID)+'?'))void submit('alerts',x.ID,{Enabled:!x.Site?.Alerts},true)}}>{x.Site.Alerts?'Disable alerts':'Enable alerts'}</button></details>}
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:
- <>{x.Grant&&<><small>{sites.find(v=>v.ID===x.Grant?.SiteID)?.Theme.Title||'Status'} · {x.Grant.Role}</small>
+ <>{x.Grant&&<><small>{x.Grant.Group?'Group':'User'} · {sites.find(v=>v.ID===x.Grant?.SiteID)?.Theme.Title||'Status'} · {x.Grant.Role}</small>
  <button disabled={busy} onClick={()=>{if(confirm('Revoke access to this page?'))void submit('revoke',x.ID,{})}}>Revoke</button></>}
  <button disabled={busy} onClick={()=>{edit(x);notify('')}}><Mark kind="edit"/>Edit</button></>}
  {(page===1||page===2)&&actions(x)}</article>)}</div>

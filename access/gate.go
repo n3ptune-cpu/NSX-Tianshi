@@ -13,15 +13,18 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"tianshi/internal/membership"
 	"time"
 )
 
 type Config struct {
 	Origin, Issuer, ClientID, ClientSecret string
 	// HomeOrigin opts into a separate Home host and proxy-only Management.
-	HomeOrigin string
-	Subjects   []string
-	Allowed    []netip.Prefix
+	HomeOrigin  string
+	Subjects    []string
+	AdminGroups []string
+	UseGroups   bool
+	Allowed     []netip.Prefix
 	// Exact reverse proxy peers. A proxy must overwrite X-Real-IP.
 	Proxies []netip.Addr
 }
@@ -35,13 +38,14 @@ type Routes struct {
 }
 type identity interface {
 	start(context.Context, string, string, string) (string, error)
-	finish(context.Context, string, string, string) (string, time.Time, error)
+	finish(context.Context, string, string, string) (string, time.Time, membership.Groups, error)
 }
 type login struct {
 	state, nonce, verifier string
 	until                  time.Time
 }
 type session struct {
+	groups     membership.Groups
 	generation int64
 	subject    string
 	until      time.Time
@@ -53,6 +57,7 @@ type gate struct {
 	allowed              []netip.Prefix
 	proxies              map[netip.Addr]bool
 	subjects             map[string]bool
+	adminGroups          membership.Groups
 	routes               Routes
 	id                   identity
 	mu                   sync.Mutex
@@ -70,7 +75,7 @@ func httpsOrigin(s string) bool {
 	return e == nil && u.Scheme == "https" && u.Hostname() != "" && s == "https://"+u.Host
 }
 func newGate(c Config, r Routes, id identity) (*gate, error) {
-	if !httpsOrigin(c.Origin) || len(c.Allowed) == 0 || len(c.Subjects) == 0 || id == nil {
+	if !httpsOrigin(c.Origin) || len(c.Allowed) == 0 || len(c.Subjects)+len(c.AdminGroups) == 0 || id == nil {
 		return nil, invalid
 	}
 	u, _ := url.Parse(c.Origin)
@@ -96,6 +101,13 @@ func newGate(c Config, r Routes, id identity) (*gate, error) {
 			return nil, invalid
 		}
 		g.proxies[p.Unmap()] = true
+	}
+	g.adminGroups = membership.Groups{}
+	for _, name := range c.AdminGroups {
+		if !validGroup(name) {
+			return nil, invalid
+		}
+		g.adminGroups[name] = true
 	}
 	for _, s := range c.Subjects {
 		if s == "" || strings.TrimSpace(s) != s {
@@ -157,11 +169,28 @@ func key(r *http.Request, name string) string {
 	}
 	return c.Value
 }
+func validGroup(name string) bool {
+	return len(name) > 0 && len(name) <= 512 && strings.TrimSpace(name) == name && !strings.ContainsAny(name, "\r\n\x00")
+}
+func (g *gate) admin(s session) bool {
+	if s.subject == "" {
+		return false
+	}
+	if g.subjects[s.subject] {
+		return true
+	}
+	for name := range s.groups {
+		if g.adminGroups[name] {
+			return true
+		}
+	}
+	return false
+}
 func (g *gate) authorization(ctx context.Context, subject string) (int64, bool) {
 	if subject == "" {
 		return 0, false
 	}
-	if g.subjects[subject] {
+	if g.admin(session{subject: subject, groups: membership.From(ctx)}) {
 		return 0, true
 	}
 	if g.routes.Delegation != nil {
@@ -195,7 +224,7 @@ func (g *gate) activeSession(r *http.Request) session {
 		return session{}
 	}
 	if time.Now().Before(s.until) {
-		if generation, ok := g.authorization(r.Context(), s.subject); ok && generation == s.generation {
+		if generation, ok := g.authorization(membership.With(r.Context(), s.groups), s.subject); ok && generation == s.generation {
 			return s
 		}
 	}
@@ -307,7 +336,7 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Authentication required", 401)
 			return
 		}
-		if !g.subjects[g.sessionFor(r).subject] {
+		if !g.admin(g.sessionFor(r)) {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
@@ -330,7 +359,7 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Authentication required", 401)
 		return
 	}
-	if (g.routes.Manage == nil && (g.routes.Editor == nil || !g.subjects[s.subject])) || g.csrfKey == "" {
+	if (g.routes.Manage == nil && (g.routes.Editor == nil || !g.admin(s))) || g.csrfKey == "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -360,8 +389,8 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.routes.Manage != nil {
-		r = r.WithContext(context.WithValue(r.Context(), generationKey{}, s.generation))
-		g.routes.Manage(w, r, s.subject, g.subjects[s.subject])
+		r = r.WithContext(context.WithValue(membership.With(r.Context(), s.groups), generationKey{}, s.generation))
+		g.routes.Manage(w, r, s.subject, g.admin(s))
 		return
 	}
 	g.routes.Editor(w, r, s.subject)

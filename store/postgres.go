@@ -130,13 +130,17 @@ func (s *Store) Save(ctx context.Context, c Config, expected int64, actor string
 		if rev != expected {
 			return ErrConflict
 		}
-		generations := map[[2]string]int64{}
+		type principal struct {
+			issuer, name string
+			group        bool
+		}
+		generations := map[principal]int64{}
 		for _, g := range previous.Grants {
-			generations[[2]string{g.Issuer, g.Subject}] = g.Generation
+			generations[principal{g.Issuer, g.Subject, g.Group}] = g.Generation
 		}
 		c.Grants = append([]Grant(nil), c.Grants...)
 		for i, g := range c.Grants {
-			generation, ok := generations[[2]string{g.Issuer, g.Subject}]
+			generation, ok := generations[principal{g.Issuer, g.Subject, g.Group}]
 			if !ok {
 				generation = expected + 1
 			}

@@ -192,6 +192,14 @@ with sync_playwright() as pw:
                 p.locator(".miniTrend .up").wait_for(state="attached")
                 p.locator(".monitorFilters .up").click()
                 assert p.locator(".monitorName").count()==1
+                visit({"Admin":True,"GroupsEnabled":True,"Revision":1,"Config":{}}, "No entries yet.")
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                p.get_by_role("button",name="Permissions",exact=True).click()
+                p.get_by_role("button",name="Assign access",exact=True).click()
+                assert p.locator('[name="Principal"]').input_value()=="group"
+                p.select_option('[name="Principal"]',"user")
+                assert p.locator('[name="Principal"]').input_value()=="user"
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")

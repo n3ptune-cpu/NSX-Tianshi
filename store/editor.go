@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"tianshi/internal/membership"
 	"time"
 )
 
@@ -194,9 +195,9 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		json.NewEncoder(w).Encode(recent)
 		return
 	}
-	roles := c.permissions(issuer, actor)
+	roles := c.groupPermissions(issuer, actor, membership.From(ctx))
 	if !admin && generation != nil {
-		current, ok := c.generation(issuer, actor)
+		current, ok := c.groupGeneration(issuer, actor, membership.From(ctx))
 		if !ok || current != *generation {
 			http.Error(w, "Authentication required", 401)
 			return
@@ -234,9 +235,10 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
-		Revision int64
-		Config   Config
-		Admin    bool
-		Roles    map[string]string
-	}{rev, c, admin, roles})
+		Revision      int64
+		Config        Config
+		GroupsEnabled bool
+		Admin         bool
+		Roles         map[string]string
+	}{rev, c, admin && membership.From(ctx) != nil, admin, roles})
 }
