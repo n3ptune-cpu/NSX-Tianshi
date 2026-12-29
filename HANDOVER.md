@@ -1,5 +1,13 @@
 # Tianshi development handover
 
+## Resume here · work/tianshi-sites · base 191c11e
+
+The shared main element capped the authentication screen at 960px while the strip used viewport-based padding. On wide screens the message column collapsed to zero. The fix scopes width and margin to .entryScreen in frontend/base.css. Keep it in source when rebuilding. Regression checks cover both unauthenticated and waiting states.
+
+Verified an isolated frontend build using npm ci, npm run build and test_build.py with Chromium. Home, Management and Status passed at 360, 1280 and 1920px. Isolated authentication layouts were also checked up to 3840px. No Go or directory changes. The backend, PostgreSQL and deployment suites were not rerun for this CSS checkpoint. Recheck the served build after release.
+
+Next read the [appearance milestone](ROADMAP.md). Compare Fairy's sign-in and settings screens before implementing the asset picker. Custom uploads, favicon settings and the broader redesign are pending. Keep sign-in branding separate from authenticated settings and verify site permissions before exposing assets. Preserve the existing group-based Pocket ID design below. Deployment notes and operator-specific evidence stay outside Git.
+
 ## Pocket ID groups · work/tianshi-sites · base dd5d351
 
 This supersedes the earlier requirement to obtain the owner's subject. Configure Access.AdminGroups in the private core credential, allow the desired sign-in groups in Pocket ID, and assign per-page groups in Permissions. See access/README.md. Group-enabled sessions last at most five minutes. Conflicting roles deny that page. Existing individual grants stay distinct. Keep group names and real configuration out of Git.
