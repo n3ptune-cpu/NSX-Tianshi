@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Release layout pass · work/tianshi-sites · base 6537a4f
+
+Compact Management lists, aligned controls, Home toolbar spacing and a dated Status timeline passed the full Debian sandbox, including 150-service fixtures, four widths, PostgreSQL, Chromium permissions and both replay sizes. No rollout or live provider changes. Next verify actual tab icons, contrast, the branding proxy route with the new build and independent alert delivery. Keep both cutovers pending.
+
 ## Independent artwork · work/tianshi-sites · base 0147870
 
 Management → Appearance now lists Home, Management, sign-in and every status page. Sign-in artwork needs administrator approval and has a separate read-only projection at /auth/branding. Page editors use existing presentation grants. Keep the 540 KiB request and 4 MiB total configuration limits in mind. See access/README.md for audiences.

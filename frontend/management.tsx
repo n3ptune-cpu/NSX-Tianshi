@@ -302,14 +302,14 @@ function Management(){
  <small>Weather refreshes automatically every five minutes.</small>
  {check('Proxmox','Proxmox cluster')}<small>Combined CPU, RAM and root disk usage from the configured cluster.</small></section></div>}
  </fieldset><div className="row editorActions"><button type="button" disabled={busy} onClick={cancel}>Cancel</button><button disabled={busy}>Save changes</button></div></form>:<>
- <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder={page===0?'Search services or pages…':'Search…'} value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
+ <div className="row tools"><div className="searchbox"><Mark kind="search"/><input type="search" aria-label={page===0?"Search services":"Search "+titles[page]} placeholder={page===0?'Search services or pages…':'Search '+titles[page].toLowerCase()+'…'} value={q} onChange={e=>{search(e.target.value);skip(0)}}/>
  </div>
  {page===0&&<select className="audience" aria-label="Filter services" value={audience} onChange={e=>{show(e.target.value);skip(0)}}>
  <option value="all">All services</option><option value="home">On Home</option><option value="public">Public</option><option value="private">Private</option><option value="paused">Paused</option></select>}
  {admin&&(page===6||page===8)&&<button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>{page===6?'Add status page':'Assign access'}</button>}
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>Add {['service','home group','status group','event'][page]}</button>)}</div>
- <div className="scroll inventory" key={start}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
+ <div className="scroll inventory" key={page+':'+start+':'+audience+':'+group}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
  <article key={page===4&&x.Site?'site:'+x.ID:x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
  page===4?(x.Site?(x.Site.Slug?'/status/'+x.Site.Slug+'/':'Public status page'):x.ID==='SignIn'?'Visible before sign-in':x.ID==='Home'?'Allowed networks':'Signed-in administrators'):
  page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>
@@ -324,10 +324,11 @@ function Management(){
  <button disabled={busy} onClick={()=>{if(confirm('Revoke access to this page?'))void submit('revoke',x.ID,{})}}>Revoke</button></>}
  <button disabled={busy} onClick={()=>{edit(x);notify('')}}><Mark kind="edit"/>Edit</button></>}
  {(page===1||page===2)&&actions(x)}</article>)}</div>
- <div className="row"><small>{rows.length?start+1:0}–{Math.min(start+limit,rows.length)} of {rows.length}</small>
+ {rows.length>0&&rows.length<=10&&(q||audience!=='all')&&<small role="status">1–{rows.length} of {rows.length}</small>}
+ {rows.length>10&&<div className="row pagination"><small>{rows.length?start+1:0}–{Math.min(start+limit,rows.length)} of {rows.length}</small>
  <select aria-label="Rows per page" className="rowLimit" value={limit} onChange={e=>{resize(Number(e.target.value));skip(0)}}>{[10,25,50,100].map(n=><option key={n} value={n}>{n} rows</option>)}</select>
  <button disabled={!start} onClick={()=>skip(start-limit)}>Previous</button>
- <button disabled={start+limit>=rows.length} onClick={()=>skip(start+limit)}>Next</button></div></>}
+ <button disabled={start+limit>=rows.length} onClick={()=>skip(start+limit)}>Next</button></div>}</>}
  </section></main>
 }
 mount(<Management/>)

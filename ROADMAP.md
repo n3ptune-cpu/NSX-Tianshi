@@ -9,9 +9,9 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Administrators can approve separate artwork for the sign-in and waiting strip. The editor identifies who can see it.
 - [x] Keep artwork inside its owning theme. Validate and re-encode PNG icons and JPEG wallpaper. Restrict changes by page and project sign-in and public artwork separately.
 - [ ] Check the sign-in artwork route through the staging proxy and review favicon changes in actual browser tabs.
-- [ ] Management — align sidebar, menus, forms, search and table controls. Give sparse lists a compact layout. Keep filters and common actions accessible with many services. Test empty, one-row and busy lists.
-- [ ] Home — retain dense groups and quick links, Google search, automatic five-minute weather and cluster-wide Proxmox usage at the top. Test realistic service counts and narrow displays without clipping.
-- [ ] Status — refine grouped uptime bars, availability summaries and dated incident and maintenance timelines. Keep public labels independent of internal service details.
+- [x] Align Management controls and verify compact empty, filtered and busy lists.
+- [x] Check Home at 150 services with narrow layouts, search, cluster totals and existing weather refresh.
+- [x] Refine grouped Status history, compact filters and dated timelines with active events first.
 - [ ] Review all surfaces with synthetic fixtures at phone, laptop, desktop and ultrawide sizes. Check keyboard navigation, contrast on light and dark wallpapers, missing artwork and browser favicon refresh.
 
 ## Private directory and management

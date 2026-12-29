@@ -95,6 +95,26 @@ input::placeholder{color:var(--muted)}
 .report .trend details summary:hover{color:var(--accent)}
 .report .health{padding:20px 24px;margin-bottom:16px}
 .report .statusTools{gap:12px;margin-bottom:16px}
+.report .timeline summary{position:relative;padding:4px 0 4px 22px;list-style:none}
+.timeline summary::before{content:"";position:absolute;left:1px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.timeline [data-phase="In progress"] summary::before{background:var(--amber)}
+.timeline [data-phase="Scheduled"] summary::before{background:var(--accent)}
+.timeline summary strong{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.timeline summary strong::after{content:"+";color:var(--muted)}
+.timeline details[open] strong::after{content:"−"}
+.timeline small{margin-top:4px}
+.timeline p{margin:8px 0 6px 5px;padding-left:16px;border-left:1px solid var(--line)}
+.report .trend .axis{margin:5px 0}
+.report .trend .bars{gap:clamp(2px,.4vw,5px)}
+.report .trend .bars i{height:12px;border-radius:3px}
+.report .trend .bars .gap{background:var(--line)}
+.report .stateFilters button{min-height:36px}
+.report article>strong{font-size:15px}
+@media(max-width:600px){
+ .report section>h2,.report article,.report section>details,.report .health{padding:14px}
+ .report .stateFilters{display:flex;flex-wrap:wrap;width:100%}
+ .report .stateFilters button{flex:1 1 auto;gap:6px;font-size:12px;padding:6px;overflow-wrap:anywhere}
+}
 body:has(.directory){min-height:100dvh}
 .availability{margin:0 0 16px;overflow-wrap:anywhere;font-size:14px;font-variant-numeric:tabular-nums}
 .availability>div,.availability aside{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
@@ -149,6 +169,21 @@ body:has(.directory){min-height:100dvh}
 @media(max-width:510px){.grid{--max:1}}
 .grid section,.toolbar{border-radius:10px}
 .cardStats{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.directory .toolbar{border-radius:10px;gap:20px 32px}
+.directory .clusterWidget small{margin:0}
+.directory .clusterWidget .metrics{gap:18px;margin-top:14px}
+.directory .metrics meter::-webkit-meter-bar,.directory .metrics meter::-webkit-meter-optimum-value{border-radius:4px}
+.directory .availability>div{gap:8px 18px;font-variant-numeric:tabular-nums}
+.availability>div span:last-child{margin-left:auto}
+.directory .groupToggle{overflow-wrap:anywhere}
+.directory .entries a:focus-visible,.directory .groupToggle:focus-visible{outline-offset:-3px}
+.directory .entries a small{margin-top:3px}
+@media(max-width:600px){
+ .directory .toolbar{padding:16px;gap:16px}
+ .directory .clusterWidget .metrics{gap:12px}
+ .directory .availability>div{gap:6px 12px}
+ .directory .availability>div span:last-child{margin-left:0}
+}
 .workspace{display:grid;grid-template-columns:264px minmax(0,1fr);height:100dvh;width:100%}
 .workspace.rail{grid-template-columns:64px minmax(0,1fr)}
 .sidebar,.workspace dialog{background:var(--panel);border:0;border-right:1px solid var(--line);padding:0;color:inherit;overflow-y:auto}
@@ -269,6 +304,19 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .workspace .inventory button:focus-visible,.workspace nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 @media(min-width:961px){.workspace .inventory article{padding:12px 20px;gap:16px}.workspace .inventory .visibility{width:clamp(7rem,15vw,16rem)}}
 
+.workspace .inventory{flex:0 1 auto}
+.workspace .inventory .identity{overflow-wrap:anywhere}
+.workspace .pagination{gap:10px}
+.workspace .tools input,.workspace .tools select{min-height:40px;padding-block:8px}
+.workspace :is(input,textarea,select,button,fieldset){border-radius:6px}
+.workspace .editor fieldset{padding:clamp(14px,2vw,28px)}
+.workspace .editor label{line-height:1.45}
+.workspace .sideHead{position:sticky;top:0;z-index:1;background:var(--panel);backdrop-filter:blur(16px)}
+.workspace nav button{min-height:36px;margin-block:2px}
+.workspace .tools .searchbox{max-width:620px;margin-right:auto}
+.workspace .inventory article:not(:has(.visibility)) .identity{flex-basis:160px}
+.workspace .inventory .empty{color:var(--muted);padding:24px}
+@media(max-width:760px){.workspace .tools .searchbox{max-width:none}.workspace .inventory article{padding:12px}}
 .workspace .resultCount{display:inline}
 .miniTrend{display:flex;align-items:center}
 .monitorFilters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:12px}

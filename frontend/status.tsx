@@ -38,9 +38,10 @@ function Status(){
   const age=data?now-Date.parse(data.generated_at):Infinity
   const stale=!Number.isFinite(age)||age< -1000||age>=120000
   const rows=data?.services??[]
-  const events=data?.events??[]
   const phase=(e:Notice)=>Date.parse(e.start)>now?'Scheduled':e.end&&Date.parse(e.end)<=now?
     (e.kind==='maintenance'?'Completed':'Resolved'):'In progress'
+  const rank=(e:Notice)=>phase(e)==='In progress'?0:phase(e)==='Scheduled'?1:2
+  const events=[...(data?.events??[])].sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?1:-1)*(Date.parse(a.start)-Date.parse(b.start)))
   const active=events.filter(e=>phase(e)==='In progress')
   const summary=!data?(failed?'Status unavailable':'Checking services…'):stale?'Updates delayed':
     active.some(e=>e.kind==='incident')?'Incident in progress':
@@ -79,19 +80,19 @@ function Status(){
             const day=new Date(Date.parse(data!.generated_at)-(29-j)*86400000).toISOString().slice(0,10)
             return <i key={j} title={day+' · '+(p<0?'No checks':p+'% successful')} className={p<0?'gap':p===100?'good':p===0?'bad':'mixed'}/>
           })}</div>
-          <div className="axis"><span>29 days ago</span><span>Today</span></div>
-          <small>30 days · UTC · {s.history.days[29]<0?'No checks today':s.history.days[29]+'% successful today · '+s.history.ms+' ms average'}</small>
+          <div className="axis"><span>29 days ago · UTC</span><span>Today</span></div>
+          <small>{s.history.days[29]<0?'No checks today':s.history.days[29]+'% successful today · '+s.history.ms+' ms average'}</small>
           {s.history.latency&&<details>
             <summary><Mark kind="pulse"/>Response time</summary>
             <ResponseGraph samples={s.history.latency} end={Date.parse(data!.generated_at)}/>
           </details>}
         </div>}</article>})}
     </section>)}
-    <section><h2><Mark kind="clock"/>Incidents &amp; maintenance</h2>
+    <section className="timeline"><h2><Mark kind="clock"/>Incidents &amp; maintenance</h2>
       {!events.length&&<small>{!data||stale?'Current notices unavailable':'No published events'}</small>}
-      {events.map((e,i)=><details key={e.start+e.title+i} open={!stale&&phase(e)==='In progress'}>
+      {events.map((e,i)=><details data-phase={stale?'stale':phase(e)} key={e.start+e.title+i} open={!stale&&phase(e)==='In progress'}>
         <summary><strong>{e.title}</strong><small>{e.kind==='incident'?'Incident':'Maintenance'} · {e.scope||'All services'} · {stale?'Last known notice':phase(e)}</small>
-        <small>{new Date(e.start).toUTCString()}{e.end?' — '+new Date(e.end).toUTCString():''}</small></summary>
+        <small><time dateTime={e.start}>{new Date(e.start).toUTCString()}</time>{e.end&&<> — <time dateTime={e.end}>{new Date(e.end).toUTCString()}</time></>}</small></summary>
         <p>{e.message}</p>
       </details>)}
     </section>

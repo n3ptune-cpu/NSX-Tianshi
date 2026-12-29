@@ -59,6 +59,11 @@ with sync_playwright() as pw:
                                  {"kind":"maintenance","title":"Upgrade","message":"Planned","start":(now+timedelta(days=1)).isoformat(),
                                   "end":(now+timedelta(days=2)).isoformat()}]}, "Incident in progress")
                 p.get_by_text("Checking <b>storage</b>").wait_for()
+                assert p.locator(".timeline summary time").count()==3
+                assert p.locator(".timeline details").first.get_attribute("data-phase")=="In progress"
+                p.locator(".timeline summary").last.focus()
+                p.keyboard.press("Enter")
+                assert p.locator(".timeline details").last.evaluate("el=>el.open")
                 assert p.locator(".health svg").count()==1
                 assert p.locator("article .up svg").count()==1
                 assert p.locator(".bars i").count()==30
@@ -149,6 +154,16 @@ with sync_playwright() as pw:
                 link["icon"]="proxmox.svg"
                 visit([{"name":"Hosts","links":[link]}], "Example")
                 p.wait_for_function("document.querySelector('.entries img')?.naturalWidth===32")
+                directory=[{"name":"Group "+str(i),"links":[dict(link,name=f"Service {i*15+j}",description="X"*90) for j in range(15)]} for i in range(10)]
+                visit({"Groups":directory,"Widgets":{"Columns":6,"Compact":True,"Proxmox":True},
+                       "Cluster":{"Nodes":3,"CPU":21,"RAM":43,"RootDisk":51}},"Service 149")
+                assert p.locator(".entries a").count()==150
+                assert p.locator(".toolbar meter").count()==3
+                p.locator(".groupToggle").first.focus()
+                p.keyboard.press("Space")
+                assert p.locator(".entries a").count()==135
+                p.fill("input","Service 149")
+                assert p.locator(".entries a").count()==1
                 link["url"]="javascript:void(0)"
                 visit([{"name":"Hosts","links":[link]}],"Directory unavailable")
                 visit([], "Directory unavailable",403)
@@ -180,6 +195,10 @@ with sync_playwright() as pw:
                 assert row.locator(".visibility").inner_text()=="Private"
                 p.select_option('[aria-label="Filter services"]',"public")
                 p.get_by_text("1–1 of 1").wait_for()
+                p.locator(".inventory article").first.wait_for()
+                assert p.locator(".inventory article").count()==1
+                assert p.locator(".inventory").bounding_box()["height"]<190
+                assert not p.locator(".pagination").count()
                 p.select_option('[aria-label="Filter services"]',"all")
                 p.select_option('[aria-label="Rows per page"]',"25")
                 p.get_by_text("1–25 of 150").wait_for()
@@ -195,6 +214,7 @@ with sync_playwright() as pw:
                 p.locator(".monitorFilters .up").click()
                 assert p.locator(".monitorName").count()==1
                 visit({"Admin":True,"GroupsEnabled":True,"Revision":1,"Config":{}}, "No entries yet.")
+                assert p.locator(".inventory").bounding_box()["height"]<120
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
                 p.get_by_role("button",name="Permissions",exact=True).click()
