@@ -32,6 +32,14 @@ wsl -d Debian -- bash -lc 'cd /mnt/e/Projects/NSX-Tianshi && source ~/.config/ti
 
 For frontend work, run `(cd frontend && npm ci --ignore-scripts && npm run build)` in Debian after loading the same settings. Then run `"$PYTHON" frontend/preview_local.py` from the repository root for the synthetic Home, Management and Status preview.
 
+## First staging gate — independent warning and recovery
+
+1. On a separate host with a synced clock, schedule the external check below every minute. Use a fixed staging URL and a synthetic canary. Route nonzero exits, timeouts and missed runs to a notification service independent of Tianshi and its Discord sender. Require two consecutive failures to open an incident and one healthy result to clear it. Use a separate heartbeat watchdog for a stopped scheduler.
+2. Verify a baseline success. Force a failed run and a missed run, then confirm the intended recipient receives an independent warning and recovery. Stop here until delivery works.
+3. Stop only the staging publisher. Keep the public listener serving its last snapshot. The checker must reject a snapshot aged 120 seconds even with HTTP 200 and a healthy-looking canary. Confirm the warning arrives after the second failed check. Restart the publisher, wait for renewed probe approval and a fresh healthy sample, and confirm the recovery message. Keep the independent check running.
+4. Verify Pocket ID, read-only Proxmox and then a dedicated Discord test destination. For the Discord drill, block only the staging sender's delivery path for ten minutes. Trigger a confirmed synthetic outage and recovery during the block. Restore delivery and allow the next retry deadline to pass. Confirm the outage arrives before recovery. Record sample times, receipt times, retry delays, rate limits and duplicates privately. Measure backlog delivery separately from ingestion.
+5. Add AdGuard only if requested. Keep Kuma retired. Require separate production approval after reviewing the evidence.
+
 ## Service layout
 
 Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The template expects the binary at /usr/local/bin/tianshi. Use a separate unprivileged user and group named tianshi-ROLE per instance. The template and each instance's role.conf belong together. Dropping the instance directories loses restrictions. Verify effective properties in the sandbox before trialling any network access.

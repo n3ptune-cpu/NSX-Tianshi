@@ -64,6 +64,8 @@ Record each finding with severity, affected file, failing test or reproduction s
 
 ## 5. Before any production migration
 
+Begin isolated staging with the [independent warning and recovery drill](deploy/README.md#first-staging-gate--independent-warning-and-recovery). Record receipt of the actual messages before enabling integrations. A checker exit code alone is insufficient.
+
 These are future operator checks. Keep deployment evidence in a private location.
 
 - [ ] Verify guest identity, unprivileged mode, nesting, mounts, listeners, existing credentials and effective network permissions. Back up the existing service and rehearse restoring it separately.

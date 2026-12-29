@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Follow-up review · work/tianshi-sites · base b7d428b
+
+The supplied follow-up review found no blocker for isolated staging. Start with the independent scheduler and actual recipient verification in deploy/README.md. Both Python canary tests passed, including a simulated frozen HTTP 200 response and fresh recovery. Go and UI checks were skipped for this documentation and Python test change. No external scheduler, publisher process or Discord destination was changed. Live warning and recovery receipt, missed-run detection and ordered delivery after ten minutes offline remain unverified. Production approval is separate.
+
 ## Buffered incident replay · work/tianshi-sites · base b359d6b
 
 The monitor now retains 120 samples per service. The publisher bulk-inserts up to 30,720 samples, applies new transitions in timestamp order and preserves original alert times. Go formatting, unit tests and the complete sandbox suite passed. Both load sizes replayed the full window and a recorded incident during a simulated database outage. Approval expiry still stops probes after 90 seconds. Missing checks cannot be reconstructed. Worker restart clears history in memory.
