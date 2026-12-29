@@ -84,6 +84,11 @@ class Preview(BaseHTTPRequestHandler):
         port = self.server.server_port
         if self.headers.get("Host") != f"127.0.0.1:{port}":
             return self.send_error(403)
+        if port == HOME and self.path == "/home":
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
         if self.path in self.server.assets:
             mime, body = self.server.assets[self.path]
         elif self.path in self.server.fixtures:

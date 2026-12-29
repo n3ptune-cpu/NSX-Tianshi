@@ -2,6 +2,8 @@ package access
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -23,6 +25,71 @@ func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, 
 	}
 	return code, time.Now().Add(time.Hour), nil
 }
+func TestSplitOrigins(t *testing.T) {
+	c := Config{
+		Origin: "https://manage.example", HomeOrigin: "https://home.example",
+		Allowed:  []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")},
+		Subjects: []string{"owner"}, Proxies: []netip.Addr{netip.MustParseAddr("198.51.100.1")},
+	}
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
+	g, err := newGate(c, Routes{Home: ok, Directory: ok, Uptime: ok, Management: ok, Inventory: ok, Editor: func(w http.ResponseWriter, r *http.Request, _ string) { ok.ServeHTTP(w, r) }}, new(fake))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.sessions["owner-session"] = session{subject: "owner", until: time.Now().Add(time.Hour)}
+	send := func(method, url, peer, client string, verified, signedIn bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, url, nil)
+		r.RemoteAddr = peer
+		r.Header.Set("X-Real-IP", client)
+		if verified {
+			r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{}}}}
+		}
+		if signedIn {
+			r.AddCookie(&http.Cookie{Name: sessionCookie, Value: "owner-session"})
+		}
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, r)
+		return w
+	}
+	proxy, direct := "198.51.100.1:1234", "203.0.113.7:1234"
+	for _, tc := range []struct {
+		method, origin, path, peer, client string
+		verified, signedIn                 bool
+		code                               int
+		location                           string
+	}{
+		{"GET", c.HomeOrigin, "/", proxy, "192.0.2.2", true, false, 200, ""},
+		{"GET", c.HomeOrigin, "/api/directory", proxy, "203.0.113.7", true, false, 403, ""},
+		{"GET", c.HomeOrigin, "/manage/", proxy, "192.0.2.2", true, false, 303, c.Origin + "/manage/"},
+		{"GET", c.HomeOrigin, "/auth/callback", proxy, "192.0.2.2", true, false, 404, ""},
+		{"POST", c.HomeOrigin, "/api/manage/config", proxy, "192.0.2.2", true, true, 404, ""},
+		{"GET", c.Origin, "/manage/", direct, "192.0.2.2", true, true, 403, ""},
+		{"GET", c.Origin, "/manage/", proxy, "203.0.113.7", false, true, 403, ""},
+		{"GET", c.Origin, "/manage/", proxy, "", true, true, 403, ""},
+		{"GET", c.Origin, "/manage/", proxy, "203.0.113.7", true, false, 303, "/auth/login"},
+		{"GET", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, false, 401, ""},
+		{"GET", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, true, 200, ""},
+		{"POST", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, true, 403, ""},
+		{"GET", c.Origin, "/home", proxy, "203.0.113.7", true, true, 303, c.HomeOrigin + "/"},
+		{"GET", c.Origin, "/", proxy, "203.0.113.7", true, false, 200, ""},
+		{"GET", "https://other.example", "/manage/", proxy, "203.0.113.7", true, true, 403, ""},
+	} {
+		w := send(tc.method, tc.origin+tc.path, tc.peer, tc.client, tc.verified, tc.signedIn)
+		if w.Code != tc.code || w.Header().Get("Location") != tc.location {
+			t.Errorf("%s %s%s: %d %q, want %d %q", tc.method, tc.origin, tc.path, w.Code, w.Header().Get("Location"), tc.code, tc.location)
+		}
+	}
+	for _, path := range []string{"/api/directory", "/api/uptime", "/app.js", "/app.css"} {
+		if w := send("GET", c.Origin+path, proxy, "203.0.113.7", true, true); w.Code != 404 {
+			t.Errorf("Home path %s leaked: %d", path, w.Code)
+		}
+	}
+	c.Proxies = nil
+	if _, err := newGate(c, Routes{}, new(fake)); err == nil {
+		t.Fatal("split mode accepted without a trusted proxy")
+	}
+}
+
 func TestPrivate(t *testing.T) {
 	c := Config{Origin: "https://private.example", Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Subjects: []string{"owner"}, Proxies: []netip.Addr{netip.MustParseAddr("198.51.100.1")}}
 	f := new(fake)

@@ -18,8 +18,10 @@ import (
 
 type Config struct {
 	Origin, Issuer, ClientID, ClientSecret string
-	Subjects                               []string
-	Allowed                                []netip.Prefix
+	// HomeOrigin opts into a separate Home host and proxy-only Management.
+	HomeOrigin string
+	Subjects   []string
+	Allowed    []netip.Prefix
 	// Exact reverse proxy peers. A proxy must overwrite X-Real-IP.
 	Proxies []netip.Addr
 }
@@ -45,16 +47,17 @@ type session struct {
 	until      time.Time
 }
 type gate struct {
-	csrfKey      string
-	origin, host string
-	allowed      []netip.Prefix
-	proxies      map[netip.Addr]bool
-	subjects     map[string]bool
-	routes       Routes
-	id           identity
-	mu           sync.Mutex
-	pending      map[string]login
-	sessions     map[string]session
+	csrfKey              string
+	origin, host         string
+	homeOrigin, homeHost string
+	allowed              []netip.Prefix
+	proxies              map[netip.Addr]bool
+	subjects             map[string]bool
+	routes               Routes
+	id                   identity
+	mu                   sync.Mutex
+	pending              map[string]login
+	sessions             map[string]session
 }
 
 const flowCookie = "__Host-tianshi-flow"
@@ -73,6 +76,16 @@ func newGate(c Config, r Routes, id identity) (*gate, error) {
 	u, _ := url.Parse(c.Origin)
 	g := &gate{csrfKey: random(), origin: c.Origin, host: u.Host, allowed: append([]netip.Prefix(nil), c.Allowed...), routes: r, id: id,
 		proxies: map[netip.Addr]bool{}, subjects: map[string]bool{}, pending: map[string]login{}, sessions: map[string]session{}}
+	if c.HomeOrigin != "" {
+		if !httpsOrigin(c.HomeOrigin) || len(c.Proxies) == 0 {
+			return nil, invalid
+		}
+		home, _ := url.Parse(c.HomeOrigin)
+		if strings.EqualFold(home.Hostname(), u.Hostname()) {
+			return nil, invalid
+		}
+		g.homeOrigin, g.homeHost = c.HomeOrigin, home.Host
+	}
 	for _, p := range g.allowed {
 		if !p.IsValid() || p.Bits() == 0 || p.Addr().Is4In6() {
 			return nil, invalid
@@ -93,7 +106,8 @@ func newGate(c Config, r Routes, id identity) (*gate, error) {
 	return g, nil
 }
 func (g *gate) accepts(r *http.Request) bool {
-	if !strings.EqualFold(r.Host, g.host) {
+	management := strings.EqualFold(r.Host, g.host)
+	if !management && (g.homeHost == "" || !strings.EqualFold(r.Host, g.homeHost)) {
 		return false
 	}
 	peer, err := netip.ParseAddrPort(r.RemoteAddr)
@@ -101,7 +115,11 @@ func (g *gate) accepts(r *http.Request) bool {
 		return false
 	}
 	ip := peer.Addr().Unmap()
-	if g.proxies[ip] {
+	proxied := g.proxies[ip]
+	if g.homeHost != "" && management && (!proxied || r.TLS == nil || len(r.TLS.VerifiedChains) == 0) {
+		return false
+	}
+	if proxied {
 		vals := r.Header.Values("X-Real-IP")
 		if len(vals) != 1 {
 			return false
@@ -111,6 +129,9 @@ func (g *gate) accepts(r *http.Request) bool {
 			return false
 		}
 		ip = ip.Unmap()
+		if g.homeHost != "" && management {
+			return !ip.IsUnspecified() && !ip.IsMulticast()
+		}
 	} else if r.TLS == nil {
 		return false
 	}
@@ -194,6 +215,38 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.EscapedPath()
+	read := r.Method == "GET" || r.Method == "HEAD"
+	if g.homeHost != "" {
+		if strings.EqualFold(r.Host, g.homeHost) {
+			switch path {
+			case "/manage", "/manage/":
+				if read {
+					http.Redirect(w, r, g.origin+"/manage/", http.StatusSeeOther)
+					return
+				}
+				http.NotFound(w, r)
+				return
+			case "/", "/app.css", "/app.js", "/api/directory", "/api/uptime":
+			default:
+				http.NotFound(w, r)
+				return
+			}
+		} else {
+			switch path {
+			case "/api/directory", "/api/uptime", "/app.css", "/app.js":
+				http.NotFound(w, r)
+				return
+			case "/":
+				if read {
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+					if r.Method == "GET" {
+						w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>Tianshi Management</title><h1>Tianshi Management</h1><a href="/manage/">Open Management</a>`))
+					}
+					return
+				}
+			}
+		}
+	}
 	if path == "/api/manage/config" {
 		g.editor(w, r)
 		return
@@ -217,6 +270,13 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	var h http.Handler
 	switch path {
+	case "/home":
+		target := "/"
+		if g.homeOrigin != "" {
+			target = g.homeOrigin + "/"
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
 	case "/", "/app.css", "/app.js":
 		h = g.routes.Home
 	case "/api/directory":

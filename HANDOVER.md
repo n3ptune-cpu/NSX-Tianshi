@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Separate Home and Management origins · work/tianshi-sites · base ee70c70
+
+Opt-in HomeOrigin separates allowlisted Home routes from Management, which accepts only trusted proxy peers with verified TLS client certificates and still enforces sessions and permissions. Documented exact Status path mappings for per-site domains. Go formatting, unit tests, the full sandbox suite and Linux ARM64 cross-build passed. Live proxy, Pocket ID and per-domain DNS and certificate checks remain pending. Next verify the NGINX host and private upstream route, then stage these routes without replacing existing services.
+
 ## Follow-up review · work/tianshi-sites · base b7d428b
 
 The supplied follow-up review found no blocker for isolated staging. Start with the independent scheduler and actual recipient verification in deploy/README.md. Both Python canary tests passed, including a simulated frozen HTTP 200 response and fresh recovery. Go and UI checks were skipped for this documentation and Python test change. No external scheduler, publisher process or Discord destination was changed. Live warning and recovery receipt, missed-run detection and ordered delivery after ten minutes offline remain unverified. Production approval is separate.

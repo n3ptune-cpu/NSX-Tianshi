@@ -4,6 +4,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Private directory and management
 
+- [x] Support separate origins for allowlisted Home and mutually authenticated proxy access to Management.
+
 - [x] Add an expandable response-time graph and optional Proxmox cluster statistics on Home service cards.
 - [x] Add AdGuard Home, Pi-hole, TrueNAS, Jellyfin, Plex, Portainer, Sonarr, Radarr, qBittorrent and Home Assistant card adapters.
 - [x] Add opt-in Home uptime API, 24-hour sample success and dismissible outage banner.

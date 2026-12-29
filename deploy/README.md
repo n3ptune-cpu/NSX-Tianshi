@@ -40,6 +40,19 @@ For frontend work, run `(cd frontend && npm ci --ignore-scripts && npm run build
 4. Verify Pocket ID, read-only Proxmox and then a dedicated Discord test destination. For the Discord drill, block only the staging sender's delivery path for ten minutes. Trigger a confirmed synthetic outage and recovery during the block. Restore delivery and allow the next retry deadline to pass. Confirm the outage arrives before recovery. Record sample times, receipt times, retry delays, rate limits and duplicates privately. Measure backlog delivery separately from ingestion.
 5. Add AdGuard only if requested. Keep Kuma retired. Require separate production approval after reviewing the evidence.
 
+## Separate Management and Status hosts
+
+Use the configured Management host as the NGINX virtual host and preserve its Host header at core. Connect to core over a private route with server certificate verification and a dedicated proxy client certificate. Set X-Real-IP to the verified client address. Avoid logging OIDC callback queries. Home uses a separate internal HTTPS hostname with the same protected core connection. If the Home hostname is internal, use a certificate trusted by its clients.
+
+Use the dedicated Status process as the upstream for public domains. An additional status domain maps exactly four paths to one configured slug, as shown below. Return 404 for other paths on that domain so a visitor cannot select a different site's feed. The default status domain maps the same four paths to the upstream root. Register the DNS record and certificate for each domain separately, and test that each host serves only its intended page and feed.
+
+| Public path | Upstream path for an additional page |
+| --- | --- |
+| `/` | `/status/example/` |
+| `/app.js` | `/status/example/app.js` |
+| `/app.css` | `/status/example/app.css` |
+| `/status.json` | `/status/example/status.json` |
+
 ## Service layout
 
 Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The template expects the binary at /usr/local/bin/tianshi. Use a separate unprivileged user and group named tianshi-ROLE per instance. The template and each instance's role.conf belong together. Dropping the instance directories loses restrictions. Verify effective properties in the sandbox before trialling any network access.

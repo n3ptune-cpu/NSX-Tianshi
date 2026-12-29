@@ -207,7 +207,7 @@ function Management(){
  <section className="work"><div className="topbar">
  <button className="menu" aria-label="Open navigation" onClick={()=>drawer.current?.showModal()}><SymbolIcon id={7}/></button>
  <h1>{draft?(page===0?(draft.Name?'Edit service':'Add service'):page===4?'Appearance · '+draft.Name:heading):heading}{!draft&&page!==7&&<small className="resultCount">{rows.length}</small>}</h1>
- {admin&&<a href="/">Home</a>}
+ {admin&&<a href="/home">Home</a>}
  <button disabled={busy} onClick={async()=>{
         lock(true)
         try{
