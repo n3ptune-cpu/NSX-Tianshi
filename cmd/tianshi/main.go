@@ -165,10 +165,21 @@ func run(ctx context.Context, role string, s settings) error {
 			pages[h.SiteID] = hook
 			used[h.DiscordWebhookID] = true
 		}
-		return repeat(ctx, 2*time.Second, func() error {
-			_, err := db.DeliverRouted(ctx, send, pages)
-			return err
-		})
+		for ctx.Err() == nil {
+			claimed, err := db.DeliverRouted(ctx, send, pages)
+			delay := 2 * time.Second
+			if claimed {
+				delay = 500 * time.Millisecond
+			}
+			if err != nil && ctx.Err() == nil {
+				log.Print("notification delivery failed")
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(delay):
+			}
+		}
+		return ctx.Err()
 	}
 	return invalid
 }

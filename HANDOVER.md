@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Notification retry review · work/tianshi-sites · base 1c0e8b5
+
+Go formatting, unit tests and race-enabled TestPostgres passed with advanced retry deadlines, capped backoff, ordered recovery, expiry and restricted roles. Review previously exhausted rows before upgrade. Live Discord delivery and provider credentials remain outside the local suite. Next extend the handoff and repeat the complete sandbox checks.
+
 ## Monitoring recovery · work/tianshi-sites · base 0d3e6c2
 
 Go formatting, unit tests and the full sandbox suite passed. The runner requires an explicit TestPipelineRecovery pass alongside TestPostgres and TestBrowserStore. The three tests share a disposable socket-only cluster helper. Synthetic runs at 167 and 256 services verified threshold transitions, database restart, replay, deduplication, public projection, ordered outage and recovery delivery and missing handoff handling.

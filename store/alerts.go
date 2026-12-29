@@ -9,6 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Five exponential waits followed by 95 fifteen-minute waits span about a day.
+const deliveryAttempts = 101
+
 type Alert struct {
 	Service string    `json:"service"`
 	Checked time.Time `json:"checked"`
@@ -51,13 +54,18 @@ func (s *Store) DeliverRouted(ctx context.Context, send func(context.Context, Al
 	}
 	var a Alert
 	var route, label string
+	// Retain expired rows for review, including old five-attempt failures on upgrade.
+	if _, err := s.pool.Exec(ctx, `UPDATE tianshi.outbox SET attempts=$1
+ WHERE attempts<$1 AND sampled<=now()-interval '24 hours'`, deliveryAttempts); err != nil {
+		return false, err
+	}
 	err := s.pool.QueryRow(ctx, `UPDATE tianshi.outbox SET attempts=attempts+1,
- retry_at=now()+interval '30 seconds'*(1 << attempts)
+ retry_at=now()+least(interval '15 minutes',interval '30 seconds'*(1 << least(attempts,5)))
  WHERE (route,service,sampled)=(SELECT q.route,q.service,q.sampled FROM tianshi.outbox q
- WHERE q.route<>ALL($2::text[]) AND (q.route='' OR $1) AND q.retry_at<=now() AND q.attempts<5 AND NOT EXISTS
- (SELECT 1 FROM tianshi.outbox p WHERE p.route=q.route AND p.service=q.service AND p.sampled<q.sampled AND p.attempts<5)
- ORDER BY q.sampled LIMIT 1 FOR UPDATE SKIP LOCKED)
- RETURNING service,sampled,down,route,label`, pages != nil, blocked).Scan(&a.Service, &a.Checked, &a.Down, &route, &label)
+ WHERE q.route<>ALL($2::text[]) AND (q.route='' OR $1) AND q.retry_at<=now() AND q.attempts<$3 AND NOT EXISTS
+ (SELECT 1 FROM tianshi.outbox p WHERE p.route=q.route AND p.service=q.service AND p.sampled<q.sampled AND p.attempts<$3)
+ ORDER BY q.retry_at,q.sampled LIMIT 1 FOR UPDATE SKIP LOCKED)
+ RETURNING service,sampled,down,route,label`, pages != nil, blocked, deliveryAttempts).Scan(&a.Service, &a.Checked, &a.Down, &route, &label)
 	if err == pgx.ErrNoRows {
 		return false, nil
 	}
@@ -93,7 +101,7 @@ func (s *Store) DeliverRouted(ctx context.Context, send func(context.Context, Al
 				_, err = s.pool.Exec(ctx, `UPDATE tianshi.outbox SET
  attempts=CASE WHEN route=$1 AND service=$2 AND sampled=$3 THEN attempts-1 ELSE attempts END,
  retry_at=CASE WHEN route=$1 AND service=$2 AND sampled=$3 THEN $4::timestamptz ELSE greatest(retry_at,$4) END
- WHERE (route=$1 OR $5) AND (attempts<5 OR (route=$1 AND service=$2 AND sampled=$3))`, route, internal, a.Checked, until, limit.Global)
+ WHERE (route=$1 OR $5) AND (attempts<$6 OR (route=$1 AND service=$2 AND sampled=$3))`, route, internal, a.Checked, until, limit.Global, deliveryAttempts)
 				return true, err
 			}
 			return true, err

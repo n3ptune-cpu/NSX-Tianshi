@@ -219,8 +219,47 @@ func TestPostgres(t *testing.T) {
 	if len(sent) != 2 || !sent[0] || sent[1] {
 		t.Fatal("incorrect alert sequence", sent)
 	}
-	if _, err := s.pool.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down,attempts) VALUES('sample',now(),true,5)"); err != nil {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO tianshi.outbox(service,sampled,down) VALUES
+	('retry',now()-interval '10 minutes',true),('retry',now()-interval '9 minutes',false),
+	('sample',now()-interval '25 hours',true)`); err != nil {
 		t.Fatal(err)
+	}
+	// Advance only the retry deadline. The recovery must stay blocked for every failed claim.
+	for i, seconds := range []int{30, 60, 120, 240, 480, 900, 900} {
+		claimed, err := s.Deliver(ctx, func(_ context.Context, a Alert) error {
+			if a.Service != "retry" || !a.Down {
+				t.Fatal("out-of-order retry", a)
+			}
+			return ErrInvalid
+		})
+		if !claimed || err != ErrInvalid {
+			t.Fatal("failure lost", i, err)
+		}
+		var ok bool
+		if err := s.pool.QueryRow(ctx, `SELECT attempts=$1 AND abs(extract(epoch from retry_at-now())-$2)<5 FROM tianshi.outbox WHERE service='retry' AND down`, i+1, seconds).Scan(&ok); err != nil || !ok {
+			t.Fatal("retry backoff", i, err)
+		}
+		if claimed, err := s.Deliver(ctx, nil); err != nil || claimed {
+			t.Fatal("recovery bypassed outage", err)
+		}
+		if _, err := s.pool.Exec(ctx, "UPDATE tianshi.outbox SET retry_at=now() WHERE service='retry' AND down"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, down := range []bool{true, false} {
+		claimed, err := s.Deliver(ctx, func(_ context.Context, a Alert) error {
+			if a.Service != "retry" || a.Down != down {
+				t.Fatal("delivery order", a)
+			}
+			return nil
+		})
+		if !claimed || err != nil {
+			t.Fatal("retry failed", err)
+		}
+	}
+	var expired int
+	if err := s.pool.QueryRow(ctx, "SELECT attempts FROM tianshi.outbox WHERE service='sample'").Scan(&expired); err != nil || expired != deliveryAttempts {
+		t.Fatal("expired alert", expired, err)
 	}
 	report := httptest.NewRecorder()
 	s.Manage(report, httptest.NewRequest("GET", "/api/manage/config?view=monitors", nil), "owner", "issuer", true)

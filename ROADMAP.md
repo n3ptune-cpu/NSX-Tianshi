@@ -26,6 +26,9 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Monitoring and notifications
 
+- [x] Retry failed notifications for up to a day with capped backoff and shorter waits during a backlog.
+- [ ] Stage Pocket ID, read-only Proxmox and Discord first. Leave other providers disabled. Add AdGuard only for its optional card. Compare known failures and recoveries with an independent checker on another host. Keep Kuma retired and require production approval last.
+
 - [x] Rehearse database and handoff outages at 167 and 256 services, including replay, history gaps and ordered delivery in the synthetic pipeline.
 
 - [x] Approved HTTP and HTTPS checks, bounded execution, pause and resume, failure thresholds, 30-day UTC history and outage/recovery delivery.

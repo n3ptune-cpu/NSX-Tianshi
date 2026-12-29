@@ -72,6 +72,6 @@ These are future operator checks. Keep deployment evidence in a private location
 - [ ] Test approved worker destinations and default denial across all network paths. Verify local account permissions independently of guest-level policy.
 - [ ] Simulate a stopped worker, stopped publisher, database outage, identity provider outage and failed notification provider. Document alarms, user-visible behaviour and recovery.
 - [ ] Record the previous working build, configuration, schema version and backup. Rehearse switching back in isolation. Check migration compatibility before rolling back binaries.
-- [ ] Run in parallel, compare results, resolve review findings and agree cutover criteria. Keep existing services available until recovery has been demonstrated.
+- [ ] Inject known synthetic failures and recoveries, compare notification timestamps with an independent canary on another host, resolve findings and obtain production approval. Keep the retired Kuma instance offline.
 
 If access boundaries fail, private data is exposed or status becomes unreliable, stop the trial. Restore the previous routing and service configuration using the rehearsed procedure. Preserve evidence privately and reconcile any writes before restoring database state.
