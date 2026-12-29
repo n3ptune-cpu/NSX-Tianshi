@@ -25,6 +25,18 @@ const paths=[
 function SymbolIcon({id}:{id:number}){
  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>
 }
+function AccessScreen({waiting=false,detail=''}:{waiting?:boolean,detail?:string}){
+ return <main className="entryScreen">
+  <section className="entryBar" aria-labelledby="entryTitle">
+   <div className="entryBrand"><span className="entryLogo"><Mark kind="pulse"/></span><h1 id="entryTitle">{waiting?'Waiting for access':'Tianshi'}</h1></div>
+   <div className="entryMessage" role="status">
+    <p>{waiting?'You are signed in with Pocket ID, but no Tianshi page access has been assigned yet. Ask an administrator to grant a role.':detail||'Sign in with your Pocket ID account to manage services and status pages.'}</p>
+    {!waiting&&<small>Management access is restricted to approved accounts.</small>}
+   </div>
+   {waiting?<form className="entrySignout" method="post" action="/auth/logout"><button className="entryAction" type="submit">Sign out</button></form>:<a className="entryAction" href="/auth/login">Sign in with Pocket ID</a>}
+  </section>
+ </main>
+}
 function Management(){
  const [rail,collapse]=useState(false),[scope,setScope]=useState<'HomeGroup'|'StatusGroup'>('HomeGroup')
  const drawer=useRef<HTMLDialogElement>(null)
@@ -34,7 +46,7 @@ function Management(){
    media.addEventListener('change',close)
    return ()=>media.removeEventListener('change',close)
  },[])
- const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({})
+ const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({}),[waiting,setWaiting]=useState(false)
  const [cfg,configure]=useState<Config>(),[rev,version]=useState(0),[csrf,token]=useState('')
  const [page,go]=useState(0),[offset,skip]=useState(0),[q,search]=useState(''),[group,filter]=useState('')
  const [limit,resize]=useState(10),[audience,show]=useState('all'),[monitor,inspect]=useState('')
@@ -48,14 +60,17 @@ function Management(){
  useEffect(()=>{
    const abort=new AbortController()
    fetch(endpoint,{cache:'no-store',redirect:'error',signal:abort.signal}).then(async res=>{
+     if(res.status===401){notify('Sign in with Pocket ID to continue.');return}
+     if(res.status===403){setWaiting(true);return}
      const key=res.headers.get('X-CSRF-Token')
      if(!res.ok||!key)throw Error()
      token(key);accept(await res.json())
-   }).catch(()=>notify('Session or service unavailable.'))
+   }).catch(()=>notify('Tianshi Management is unavailable right now.'))
    return ()=>abort.abort()
  },[])
- useTheme(cfg?.Management,'#000000','#7aa2ff')
- if(!cfg)return <main><h1>Management</h1>{message?<><p>{message}</p><a className="button" href="/auth/login">Sign in with Pocket ID</a></>:'Checking session…'}</main>
+ useTheme(cfg?.Management,'#000000','#7aa2ff',true)
+ if(!cfg)return <AccessScreen waiting={waiting} detail={message}/>
+ if(!admin&&Object.keys(roles).length===0)return <AccessScreen waiting/>
  const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
  function publicPages(item:Item){

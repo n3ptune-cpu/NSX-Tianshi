@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Fairy-style Pocket ID entry screens · work/tianshi-sites
+
+Management now shows a Fairy-inspired full-screen sign-in strip and a waiting-for-access state. The unauthed Management origin serves only its compiled shell and assets after existing origin and proxy checks; configuration, inventory and writes remain session- and permission-protected. Pocket ID groups can restrict client sign-in, while Tianshi administrator identity and per-page roles remain explicit.
+
+Verified with `go fmt ./...`, `go vet ./...`, `go test -count=1 -race ./...`, PostgreSQL `TestPostgres`, browser-backed `TestBrowserStore`, `TestPipelineRecovery`, ten collector stress runs, `deploy/test_status.py`, the Chromium UI suite at 360, 1280 and 1920 pixels, and `test_preview.py`. The command binary also built. The full `deploy/check-sandbox.sh` wrapper was skipped because its `npm ci` would replace `frontend/node_modules` on the shared Windows mount; `npm run build` used the existing locked dependencies instead. Next obtain the owner's Pocket ID `sub` from Data Preview, apply group-based sign-in policy in Pocket ID, then stage the protected client secret and Management route. Public DNS cutover is still separate.
+
 ## Separate Home and Management origins · work/tianshi-sites · base ee70c70
 
 Opt-in HomeOrigin separates allowlisted Home routes from Management, which accepts only trusted proxy peers with verified TLS client certificates and still enforces sessions and permissions. Documented exact Status path mappings for per-site domains. Go formatting, unit tests, the full sandbox suite and Linux ARM64 cross-build passed. Live proxy, Pocket ID and per-domain DNS and certificate checks remain pending. Next verify the NGINX host and private upstream route, then stage these routes without replacing existing services.

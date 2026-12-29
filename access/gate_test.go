@@ -66,7 +66,9 @@ func TestSplitOrigins(t *testing.T) {
 		{"GET", c.Origin, "/manage/", direct, "192.0.2.2", true, true, 403, ""},
 		{"GET", c.Origin, "/manage/", proxy, "203.0.113.7", false, true, 403, ""},
 		{"GET", c.Origin, "/manage/", proxy, "", true, true, 403, ""},
-		{"GET", c.Origin, "/manage/", proxy, "203.0.113.7", true, false, 303, "/auth/login"},
+		{"GET", c.Origin, "/manage/", proxy, "203.0.113.7", true, false, 200, ""},
+		{"GET", c.Origin, "/manage/app.css", proxy, "203.0.113.7", true, false, 200, ""},
+		{"GET", c.Origin, "/manage/app.js", proxy, "203.0.113.7", true, false, 200, ""},
 		{"GET", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, false, 401, ""},
 		{"GET", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, true, 200, ""},
 		{"POST", c.Origin, "/api/manage/config", proxy, "203.0.113.7", true, true, 403, ""},
@@ -134,12 +136,13 @@ func TestPrivate(t *testing.T) {
 	send(req("/manage/", viewer), 200)
 	send(req("/api/manage/services", viewer), 403)
 	granted = false
-	send(req("/manage/", viewer), 303)
+	send(req("/manage/", viewer), 200)
 	send(req("/api/manage/services", viewer), 401)
 	send(req("/", nil), 200)
 	send(req("/api/directory", nil), 200)
-	send(req("/manage/", nil), 303)
-	send(req("/manage/app.js", nil), 401)
+	send(req("/manage/", nil), 200)
+	send(req("/manage/app.css", nil), 200)
+	send(req("/manage/app.js", nil), 200)
 	send(req("/api/manage/services", nil), 401)
 	send(req("/socket.io/", nil), 404)
 	send(req("/manage/%2e%2e/app.js", nil), 404)

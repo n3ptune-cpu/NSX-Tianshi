@@ -6,6 +6,19 @@ body[data-light=yes]{color-scheme:light;--muted:#596474;--line:#dce1e8;--panel:w
 body:is([data-wall=lake],[data-wall=custom]){--panel:rgb(8 10 16/.82);--line:#ffffff26;--muted:#bdc4d2}
 body[data-wall=lake]{background-image:linear-gradient(rgb(6 13 30 / var(--dim)),rgb(6 13 30 / var(--dim))),var(--lake);background-size:cover;background-position:center;background-attachment:fixed}
 body[data-wall=custom]{background-image:linear-gradient(rgb(6 13 30 / var(--dim)),rgb(6 13 30 / var(--dim))),var(--photo);background-size:cover;background-position:center;background-attachment:fixed}
+.entryScreen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;overflow-y:auto;background:transparent}
+.entryBar{margin-top:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px max(24px,calc(50vw - 600px)) max(18px,env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.78);backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1);color:#f1f7ff}
+.entryBrand{display:flex;align-items:center;gap:12px;min-width:0}
+.entryBrand h1{font-size:20px;line-height:1.2}
+.entryLogo{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.1);color:#fff}
+.entryMessage{min-width:0}
+.entryMessage p{font-size:13px;color:#d6d6d6;overflow-wrap:anywhere}
+.entryMessage small{margin-top:4px;color:#b4b4b4}
+.entryAction{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:10px 16px;border:1px solid rgba(255,255,255,.82);border-radius:6px;background:#fff;color:#111;font-weight:600;text-align:center;white-space:normal}
+.entryAction:hover{background:#f1f1f1}
+.entryAction:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.entrySignout{margin:0}
+@media(max-width:720px){.entryBar{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 16px max(16px,env(safe-area-inset-bottom))}.entryBrand,.entryMessage{grid-column:1}.entryAction{width:100%}.entrySignout{width:100%}}
 main{width:min(94%,960px);margin:auto}
 header,article,.row,.topbar,.sideHead,.axis{display:flex;align-items:center;justify-content:space-between;gap:12px}
 article,.row,header{flex-wrap:wrap}

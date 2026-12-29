@@ -84,6 +84,19 @@ class Preview(BaseHTTPRequestHandler):
         port = self.server.server_port
         if self.headers.get("Host") != f"127.0.0.1:{port}":
             return self.send_error(403)
+        if port == HOME and self.path in ("/manage/?sign-in-preview", "/manage/?waiting-preview"):
+            mode = "signin" if self.path.endswith("sign-in-preview") else "waiting"
+            self.send_response(303)
+            self.send_header("Location", "/manage/")
+            self.send_header("Set-Cookie", f"tianshi-preview={mode}; Path=/; Max-Age=300; HttpOnly; SameSite=Strict")
+            self.end_headers()
+            return
+        if port == HOME and self.path == "/api/manage/config":
+            mode = next((part.strip() for part in self.headers.get("Cookie", "").split(";") if part.strip().startswith("tianshi-preview=")), "")
+            if mode == "tianshi-preview=signin":
+                return self.send_error(401)
+            if mode == "tianshi-preview=waiting":
+                return self.send_error(403)
         if port == HOME and self.path == "/home":
             self.send_response(303)
             self.send_header("Location", "/")
@@ -121,7 +134,7 @@ def main():
         report.fixtures = {"/status.json": status, "/status/studio/status.json": lambda: {
             **status(), "title":"Studio", "notice":"Studio updates", "services":status()["services"][:1]}}
         Thread(target=report.serve_forever, daemon=True).start()
-        print("Read-only preview on 127.0.0.1 ports 8765 and 8766. Ctrl+C to stop.", flush=True)
+        print("Read-only preview on 127.0.0.1 ports 8765 and 8766. Use /manage/?sign-in-preview or /manage/?waiting-preview to review entry states. Ctrl+C to stop.", flush=True)
         try:
             home.serve_forever()
         except KeyboardInterrupt:

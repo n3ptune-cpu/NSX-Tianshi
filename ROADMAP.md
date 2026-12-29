@@ -21,6 +21,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Search, Google fallback, grouped services, compact layout, per-page themes, icons and custom JPEG wallpapers.
 - [x] Independent status pages with public labels, service selection, history, notices and page-specific incident and maintenance timelines.
 - [x] Per-page viewer, editor and responder grants. Keep membership and target selection administrator-only.
+- [x] Fairy-style Pocket ID sign-in and waiting-for-access screens with server-protected Management APIs.
 - [x] Search service publication paths and remove a service from all public pages and drafts in one change.
 - [ ] Rehearse mixed grants, revocation during live Pocket ID sessions and issuer outages behind the actual proxy.
 - [ ] Review the three layouts with realistic service counts, keyboard navigation, contrast, long names and phone widths. Verify automatic Google search, five-minute weather refresh and cluster totals from one read-only Proxmox token.

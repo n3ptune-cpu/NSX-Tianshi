@@ -207,6 +207,12 @@ with sync_playwright() as pw:
                         assert not p.locator('[name="ServiceID"]').count()
                 visit({}, "Sign in with Pocket ID",401)
                 assert not p.locator("article").count()
+                assert p.locator(".entryScreen").count()==1
+                assert p.get_by_role("link",name="Sign in with Pocket ID").get_attribute("href")=="/auth/login"
+                assert p.evaluate("document.body.dataset.wall==='lake'")
+                visit({},"Waiting for access",403)
+                assert p.get_by_role("button",name="Sign out").count()==1
+                assert p.locator(".entryScreen").count()==1
             assert not errors, errors
             print(width, app, "passed", flush=True)
             p.close()

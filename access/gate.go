@@ -294,28 +294,24 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			g.callback(w, r)
 		}
 		return
-	case "/manage", "/manage/", "/manage/app.css", "/manage/app.js", "/api/manage/services":
-		if !g.current(r) {
-			if path == "/manage" || path == "/manage/" {
-				http.Redirect(w, r, "/auth/login", 303)
-			} else {
-				http.Error(w, "Authentication required", 401)
-			}
-			return
-		}
-		if path == "/manage" {
-			http.Redirect(w, r, "/manage/", 303)
-			return
-		}
-		if path == "/api/manage/services" {
-			if !g.subjects[g.sessionFor(r).subject] {
-				http.Error(w, "Forbidden", http.StatusForbidden)
-				return
-			}
-			h = g.routes.Inventory
-		} else if g.routes.Management != nil {
+	case "/manage":
+		http.Redirect(w, r, "/manage/", http.StatusSeeOther)
+		return
+	case "/manage/", "/manage/app.css", "/manage/app.js":
+		// The compiled shell contains no account data. Its APIs remain session-gated below.
+		if g.routes.Management != nil {
 			h = http.StripPrefix("/manage", g.routes.Management)
 		}
+	case "/api/manage/services":
+		if !g.current(r) {
+			http.Error(w, "Authentication required", 401)
+			return
+		}
+		if !g.subjects[g.sessionFor(r).subject] {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		h = g.routes.Inventory
 	default:
 		http.NotFound(w, r)
 		return

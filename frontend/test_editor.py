@@ -11,6 +11,8 @@ with sync_playwright() as pw:
     session.set_default_timeout(3500)
     p = session.new_page()
     p.goto(origin+"/manage/")
+    p.get_by_role("link",name="Sign in with Pocket ID",exact=True).click()
+    p.get_by_role("button",name="Home groups",exact=True).wait_for()
     def button(name):
         p.get_by_role("button", name=name, exact=True).click()
     def save():
