@@ -41,6 +41,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Monitoring and notifications
 
+- [x] Package independent feed and missed-run timers, Discord retry handling and a rehearsal guide in deploy/WATCH.md.
+
 - [x] Retain an hour of recorded samples at nominal cadence and replay buffered incidents with original timestamps. Verify expired control prevents probing.
 
 - [x] Retry failed notifications for up to a day with capped backoff and shorter waits during a backlog.

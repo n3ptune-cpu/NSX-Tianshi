@@ -3,9 +3,36 @@ import json
 from unittest.mock import patch
 from check_status import check, healthy
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import watch_status
 
 
 class Canary(unittest.TestCase):
+    @patch("watch_status.notify", side_effect=[False, True, True])
+    def test_delivery_retry_and_recovery(self, send):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "feed.json"
+            for now, ok in enumerate([False, True, False, False, True, True, True]):
+                delivered = watch_status.record(path, "feed", ok, 2, now)
+                self.assertEqual(delivered, now != 3)
+            self.assertEqual(send.call_count, 3)
+            self.assertEqual(send.call_args_list[0], send.call_args_list[1])
+            self.assertIn("warning", send.call_args_list[0].args[0])
+            self.assertIn("recovery", send.call_args_list[2].args[0])
+
+    @patch("watch_status.notify", return_value=True)
+    def test_missing_runs(self, send):
+        with TemporaryDirectory() as tmp, patch.dict("os.environ", STATE_DIRECTORY=tmp):
+            path = Path(tmp) / "feed.json"
+            watch_status.save(path, {"last": 100})
+            for now in [249, 250, 310, 370]:
+                if now == 370:
+                    watch_status.save(path, {"last": 369})
+                with patch("watch_status.time.time", return_value=now):
+                    self.assertTrue(watch_status.run("watchdog"))
+            self.assertEqual(send.call_count, 2)
+
     @patch("check_status.HTTPSConnection")
     @patch("check_status.datetime", wraps=datetime)
     def test_publisher_stops_and_recovers(self, clock, connect):

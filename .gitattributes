@@ -1,2 +1,4 @@
 *.go text eol=lf
 deploy/check-sandbox.sh text eol=lf
+deploy/install-watch.sh text eol=lf
+deploy/tianshi-watch@.* text eol=lf

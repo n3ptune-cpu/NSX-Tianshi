@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Independent feed checker · work/tianshi-sites · base 8d11c29
+
+See deploy/WATCH.md for the standalone systemd installer and drills. Four offline Python tests, Bash syntax and systemd-analyze verify on native Linux copies passed. No host installation or real Discord delivery attempted. Next confirm warning, recovery, missed runs and a synthetic publisher stop with the operator. Both timers share a host and systemd, so loss of that host still needs an external heartbeat. Go and UI suites passed at the preceding layout milestone and were not repeated for packaging.
+
 ## Release layout pass · work/tianshi-sites · base 6537a4f
 
 Compact Management lists, aligned controls, Home toolbar spacing and a dated Status timeline passed the full Debian sandbox, including 150-service fixtures, four widths, PostgreSQL, Chromium permissions and both replay sizes. No rollout or live provider changes. Next verify actual tab icons, contrast, the branding proxy route with the new build and independent alert delivery. Keep both cutovers pending.
