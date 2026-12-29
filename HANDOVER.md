@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Independent delivery verified · work/tianshi-sites · base cbcda7e
+
+Operator confirmed warnings and recoveries for canary failure, missed feed checks and a real synthetic publisher pause with a stale HTTP 200 response. Fresh publication resumed. ARM64 core cross-build passed. No source changes requiring another sandbox run. Next update isolated staging, verify effective systemd protections (container overrides can disable NoNewPrivileges, ProtectKernelTunables and ProtectControlGroups), test branding through the proxy and review integrations. Host loss, provider outage ordering and production cutovers remain outstanding.
+
 ## Independent feed checker · work/tianshi-sites · base 8d11c29
 
 See deploy/WATCH.md for the standalone systemd installer and drills. Four offline Python tests, Bash syntax and systemd-analyze verify on native Linux copies passed. No host installation or real Discord delivery attempted. Next confirm warning, recovery, missed runs and a synthetic publisher stop with the operator. Both timers share a host and systemd, so loss of that host still needs an external heartbeat. Go and UI suites passed at the preceding layout milestone and were not repeated for packaging.

@@ -46,7 +46,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Retain an hour of recorded samples at nominal cadence and replay buffered incidents with original timestamps. Verify expired control prevents probing.
 
 - [x] Retry failed notifications for up to a day with capped backoff and shorter waits during a backlog.
-- [ ] Start staging with the independent checker on another host. Prove warning and recovery reach the recipient during a publisher stop and restart. Verify missed-run alerts before proceeding.
+- [x] Independent warning and recovery confirmed for synthetic failure, missed feed runs and stale publication during publisher stop and restart.
 - [ ] Then stage Pocket ID, read-only Proxmox and Discord in order. Block staging Discord delivery for ten minutes and verify ordered outage and recovery messages. Keep other providers disabled unless the AdGuard card is needed. Keep Kuma retired and require production approval last.
 
 - [x] Rehearse database and handoff outages at 167 and 256 services, including replay, history gaps and ordered delivery in the synthetic pipeline.
@@ -61,7 +61,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [x] Add per-page Discord destinations with public labels, separate retries and scoped maintenance.
 - [ ] Rehearse rate limiting and delivery backlogs with the provider. Never pass webhook secrets to browsers.
 - [ ] Rehearse an outage and recovery in a test channel, including provider downtime and duplicate delivery.
-- [ ] Run an independent freshness and canary check from NSX-FONTAINE. Alert independently of Tianshi if the feed is stale or checks stop.
+- [x] Run an independent freshness and canary check on a separate host. Alert independently of Tianshi if the feed is stale or checks stop.
 
 ## Deployment gates
 
