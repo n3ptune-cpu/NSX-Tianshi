@@ -107,6 +107,32 @@ func TestProbeResponse(t *testing.T) {
 	}
 }
 
+func TestControlExpiryDuringPublisherOutage(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	check := Controlled(dir, map[string]HealthCheck{"sample": func(context.Context) Outcome { calls++; return Healthy }})["sample"]
+	for _, step := range []struct {
+		expires time.Duration
+		want    Outcome
+	}{
+		{time.Minute, Healthy}, {-time.Second, Unknown}, {time.Minute, Healthy},
+	} {
+		raw, err := json.Marshal(Control{Expires: time.Now().Add(step.expires), Active: map[string]bool{"sample": true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = atomicFile(filepath.Join(dir, "control.json"), raw); err != nil {
+			t.Fatal(err)
+		}
+		if got := check(context.Background()); got != step.want {
+			t.Fatal("control expiry", got)
+		}
+	}
+	if calls != 2 {
+		t.Fatal("ran probe without current approval")
+	}
+}
+
 func TestMeasurementHandoff(t *testing.T) {
 	dir := t.TempDir()
 	c, err := NewCollector(map[string]HealthCheck{"demo": func(context.Context) Outcome { return Healthy }}, time.Second, 2, 8)

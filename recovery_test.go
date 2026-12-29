@@ -48,7 +48,7 @@ func TestPipelineRecovery(t *testing.T) {
 				cfg.Services = append(cfg.Services, store.Service{ID: id, Name: id, URL: "https://private.invalid", HomeGroup: "home", ShowHome: true, HomeUptime: true, Published: true, StatusGroup: "apps", PublicLabel: fmt.Sprintf("App %03d", i), ShareHistory: true})
 			}
 			must(db.Save(ctx, cfg, 0, "fixture"))
-			collector, err := NewCollector(checks, time.Second, 2, 8)
+			collector, err := NewCollector(checks, time.Second, 2, store.SamplesPerService)
 			must(err)
 			private, public := t.TempDir(), t.TempDir()
 			handler, err := StatusFromFiles(os.DirFS("frontend/dist/status"), os.DirFS(public))
@@ -83,6 +83,65 @@ func TestPipelineRecovery(t *testing.T) {
 				must(collector.Export(private))
 			}
 			ingest := func() { t.Helper(); must(Ingest(ctx, db, private, public)) }
+			// Simulate a full handoff. The database is unavailable for the final
+			// ten minutes. A short incident completes before control expires.
+			cluster.Stop()
+			end := time.Now().UTC()
+			for _, series := range collector.series {
+				for i := range store.SamplesPerService {
+					state := "up"
+					switch i {
+					case 100:
+						state = "degraded"
+					case 101:
+						state = "down"
+					case 102:
+						state = "up"
+					default:
+						if i > 102 {
+							state = "unknown"
+						}
+					}
+					series.samples = append(series.samples, Sample{Checked: end.Add(time.Duration(i-119) * 30 * time.Second), state: state})
+				}
+			}
+			must(collector.Export(private))
+			samples, err := readSamples(private)
+			must(err)
+			if len(samples) != size*store.SamplesPerService {
+				t.Fatal("truncated handoff", len(samples))
+			}
+			if Ingest(ctx, db, private, public) == nil {
+				t.Fatal("database outage ignored")
+			}
+			cluster.Start()
+			replay := time.Now()
+			ingest()
+			t.Logf("%d services: ingested %d samples in %s", size, len(samples), time.Since(replay))
+			check("unknown")
+			ingest()
+			replayed := map[string][]bool{}
+			for range size * 2 {
+				claimed, err := db.Deliver(ctx, func(_ context.Context, a store.Alert) error {
+					if time.Since(a.Checked) < 8*time.Minute {
+						t.Fatal("replaced historical timestamp")
+					}
+					replayed[a.Service] = append(replayed[a.Service], a.Down)
+					return nil
+				})
+				must(err)
+				if !claimed {
+					t.Fatal("missing buffered incident")
+				}
+			}
+			for id, series := range collector.series {
+				seq := replayed[id]
+				if len(seq) != 2 || !seq[0] || seq[1] {
+					t.Fatal("buffered transition order", id, seq)
+				}
+				series.samples = nil
+			}
+			liveStart := time.Now()
 			round(Healthy)
 			ingest()
 			check("up")
@@ -111,11 +170,17 @@ func TestPipelineRecovery(t *testing.T) {
 			history, err := db.RecentChecks(ctx, cfg)
 			must(err)
 			for id := range checks {
-				if len(history[id]) != 11 {
-					t.Fatalf("%s: expected 3 original and 8 buffered readings, got %d", id, len(history[id]))
+				n := 0
+				for _, x := range history[id] {
+					if !x.Checked.Before(liveStart.Truncate(time.Microsecond)) {
+						n++
+					}
+				}
+				if n != 13 {
+					t.Fatalf("%s: expected 3 original and 10 buffered readings, got %d", id, n)
 				}
 			}
-			t.Logf("%d services: replayed %d samples in %s, %d displaced during ten rounds without ingest", size, 8*size, elapsed, 2*size)
+			t.Logf("%d services: replayed %d samples in %s", size, 10*size, elapsed)
 			states := map[string][]bool{}
 			for range 2 * size {
 				claimed, err := db.Deliver(ctx, func(_ context.Context, a store.Alert) error {

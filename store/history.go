@@ -22,6 +22,10 @@ CREATE TABLE tianshi.outbox (
  PRIMARY KEY(service,sampled));
 INSERT INTO tianshi.migrations(version) VALUES(2)`
 
+// One hour of 30-second samples at the registry's maximum capacity.
+const SamplesPerService = 120
+const MaxHandoffSamples = 256 * SamplesPerService
+
 type Observation struct {
 	ID      string
 	Checked time.Time
@@ -39,47 +43,79 @@ type History struct {
 // gaps but cannot rewind an alert. A recovery requires a confirmed up sample.
 func (s *Store) Record(ctx context.Context, c Config, samples []Observation, now time.Time) error {
 	routes := c.destinations()
-	known := map[string]bool{}
-	for _, v := range c.Services {
-		known[v.ID] = !v.Paused
-	}
-	if len(samples) > 4096 {
+	if len(samples) > MaxHandoffSamples {
 		return ErrInvalid
 	}
+	var ids, states []string
+	var times []time.Time
+	var elapsed []int32
+	for _, x := range samples {
+		if len(routes[x.ID]) == 0 || x.Checked.After(now) || now.Sub(x.Checked) >= time.Hour {
+			continue
+		}
+		if x.MS < 0 || x.MS > 60000 {
+			return ErrInvalid
+		}
+		ids = append(ids, x.ID)
+		states = append(states, x.State)
+		times = append(times, x.Checked)
+		elapsed = append(elapsed, int32(x.MS))
+	}
+	if len(ids) == 0 {
+		return nil
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		for _, x := range samples {
-			if !known[x.ID] || x.Checked.After(now) || now.Sub(x.Checked) >= 10*time.Minute {
-				continue
-			}
-			tag, err := tx.Exec(ctx, "INSERT INTO tianshi.observations VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", x.ID, x.Checked, x.State, x.MS)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() == 0 || (x.State != "down" && x.State != "up") || now.Sub(x.Checked) >= 2*time.Minute {
-				continue
-			}
+		// The handoff overlaps previous polls. Only newly inserted samples can transition alerts.
+		rows, err := tx.Query(ctx, `WITH fresh AS (
+ INSERT INTO tianshi.observations(service,sampled,state,elapsed_ms)
+ SELECT * FROM unnest($1::text[],$2::timestamptz[],$3::text[],$4::integer[])
+ ON CONFLICT DO NOTHING RETURNING service,sampled,state)
+ SELECT service,sampled,state FROM fresh WHERE state IN ('up','down') ORDER BY service,sampled`, ids, times, states, elapsed)
+		if err != nil {
+			return err
+		}
+		fresh, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Observation, error) {
+			var x Observation
+			err := row.Scan(&x.ID, &x.Checked, &x.State)
+			return x, err
+		})
+		if err != nil {
+			return err
+		}
+		type alertState struct {
+			last time.Time
+			down bool
+		}
+		pending := map[[2]string]alertState{}
+		for _, x := range fresh {
 			for _, dest := range routes[x.ID] {
 				if pageMaintenance(c, x, dest.page) {
 					continue
 				}
-				var last time.Time
-				var down bool
-				err = tx.QueryRow(ctx, "SELECT sampled,down FROM tianshi.alert_state WHERE service=$1 AND route=$2 FOR UPDATE", x.ID, dest.page).Scan(&last, &down)
-				if err != nil && err != pgx.ErrNoRows {
-					return err
-				}
-				if !x.Checked.After(last) {
-					continue
-				}
-				if _, err = tx.Exec(ctx, `INSERT INTO tianshi.alert_state(service,sampled,down,route) VALUES($1,$2,$3,$4)
-ON CONFLICT(route,service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`, x.ID, x.Checked, x.State == "down", dest.page); err != nil {
-					return err
-				}
-				if down != (x.State == "down") {
-					if _, err = tx.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down,route,label) VALUES($1,$2,$3,$4,$5)", x.ID, x.Checked, !down, dest.page, dest.label); err != nil {
+				key := [2]string{x.ID, dest.page}
+				prior, ok := pending[key]
+				if !ok {
+					err = tx.QueryRow(ctx, "SELECT sampled,down FROM tianshi.alert_state WHERE service=$1 AND route=$2 FOR UPDATE", x.ID, dest.page).Scan(&prior.last, &prior.down)
+					if err != nil && err != pgx.ErrNoRows {
 						return err
 					}
 				}
+				if !x.Checked.After(prior.last) {
+					continue
+				}
+				current := alertState{x.Checked, x.State == "down"}
+				pending[key] = current
+				if prior.down != current.down {
+					if _, err = tx.Exec(ctx, "INSERT INTO tianshi.outbox(service,sampled,down,route,label) VALUES($1,$2,$3,$4,$5)", x.ID, x.Checked, current.down, dest.page, dest.label); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		for key, state := range pending {
+			if _, err = tx.Exec(ctx, `INSERT INTO tianshi.alert_state(service,sampled,down,route) VALUES($1,$2,$3,$4)
+ ON CONFLICT(route,service) DO UPDATE SET sampled=excluded.sampled,down=excluded.down`, key[0], state.last, state.down, key[1]); err != nil {
+				return err
 			}
 		}
 		return nil

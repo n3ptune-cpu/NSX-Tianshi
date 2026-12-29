@@ -46,7 +46,7 @@ go test -count=1 -race -v . -run '^TestPipelineRecovery$' -args -pgbin "$PGBIN"
 
 Require an explicit PASS for each named test. A successful package result can include skipped tests. The browser test requires the compiled assets from step 2. It drives the editor with a test identity and temporary database. The OIDC tests use a simulated issuer. Live Pocket ID, TLS termination and real proxy behaviour remain separate deployment checks.
 
-TestPipelineRecovery requires the compiled Status assets. It drives synthetic measurement rounds for 167 and 256 services, stops and restarts its own PostgreSQL cluster, replays the handoff and checks the public HTTP response and queued transitions. With ten rounds between ingests, only the last eight samples per service survive. The test also removes the worker handoff and verifies unknown status followed by recovery. TestRegistryCapacity separately exercises scheduling and timeout limits.
+TestPipelineRecovery requires the compiled Status assets. It drives synthetic measurement rounds for 167 and 256 services, stops and restarts its own PostgreSQL cluster, replays the handoff and checks the public HTTP response and queued transitions. It checks all ten missed rounds, then verifies delivery order. A full 120-reading fixture includes an incident and recovery early in a simulated ten-minute database outage, followed by unknown readings after control expiry. The test measures ingestion separately from notification delivery. The test also removes the worker handoff and verifies unknown status followed by recovery. TestRegistryCapacity separately exercises scheduling and timeout limits.
 
 ## 4. Review failure cases
 

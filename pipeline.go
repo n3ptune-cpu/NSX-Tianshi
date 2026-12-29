@@ -55,9 +55,10 @@ func readSamples(dir string) ([]store.Observation, error) {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, errPolicy
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	const maxBytes = 8 << 20
+	raw, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	var samples []store.Observation
-	if err != nil || len(raw) >= 1<<20 || json.Unmarshal(raw, &samples) != nil || len(samples) > 4096 {
+	if err != nil || len(raw) > maxBytes || json.Unmarshal(raw, &samples) != nil || len(samples) > store.MaxHandoffSamples {
 		return nil, errPolicy
 	}
 	for _, x := range samples {

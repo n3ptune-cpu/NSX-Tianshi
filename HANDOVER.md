@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Buffered incident replay · work/tianshi-sites · base b359d6b
+
+The monitor now retains 120 samples per service. The publisher bulk-inserts up to 30,720 samples, applies new transitions in timestamp order and preserves original alert times. Go formatting, unit tests and the complete sandbox suite passed. Both load sizes replayed the full window and a recorded incident during a simulated database outage. Approval expiry still stops probes after 90 seconds. Missing checks cannot be reconstructed. Worker restart clears history in memory.
+
+Next rehearse known failures with an independent checker on another host, measure actual Discord delivery and confirm provider permissions. Live integrations and deployment were skipped under the local-only scope. Keep Kuma retired. Review the retry upgrade note and update the publisher before enabling larger worker exports.
+
 ## Notification retry review · work/tianshi-sites · base 1c0e8b5
 
 Go formatting, unit tests and race-enabled TestPostgres passed with advanced retry deadlines, capped backoff, ordered recovery, expiry and restricted roles. Review previously exhausted rows before upgrade. Live Discord delivery and provider credentials remain outside the local suite. Next extend the handoff and repeat the complete sandbox checks.

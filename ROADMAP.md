@@ -26,6 +26,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 
 ## Monitoring and notifications
 
+- [x] Retain an hour of recorded samples at nominal cadence and replay buffered incidents with original timestamps. Verify expired control prevents probing.
+
 - [x] Retry failed notifications for up to a day with capped backoff and shorter waits during a backlog.
 - [ ] Stage Pocket ID, read-only Proxmox and Discord first. Leave other providers disabled. Add AdGuard only for its optional card. Compare known failures and recoveries with an independent checker on another host. Keep Kuma retired and require production approval last.
 
