@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Staging ICMP socket permission · work/tianshi-sites
+
+A dedicated monitor group range was configured in the staging guest and persisted in sysctl.d. Opening an unprivileged IPv4 ping socket succeeded as monitor and failed as core. No packets sent, imported checks still paused. No code change or repeat sandbox run. Confirm after reboot and check authorized reachability, egress denial and thresholds before activation. Reconcile private worksheet overrides before using destination data.
+
 ## Offline destination worksheet · work/tianshi-sites
 
 Five synthetic Kuma tests passed including tenant isolation, holds, unsafe host rejection and draft digest checks. No runtime change or full sandbox rerun. Destination fields are outside the approved draft digest. Verify them independently on the inventory host and reconcile IDs before configuring pins. No imported targets activated.

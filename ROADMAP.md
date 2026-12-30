@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Verify staging IPv4 ping socket access for the monitor and denial for core without transmitting probes.
+
 - [x] Generate private scoped destination worksheets offline without probing or approving targets.
 
 - [x] Verify the policy-capable staging monitor with the existing canary while imported checks remain paused.
