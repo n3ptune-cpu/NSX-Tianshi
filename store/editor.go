@@ -67,9 +67,11 @@ func (c *Config) apply(m change) error {
 		}
 		x.Icon = icon
 		x.Paused = false
+		x.Timing = Timing{}
 		for _, old := range c.Services {
 			if old.ID == x.ID {
 				x.Paused = old.Paused
+				x.Timing = old.Timing
 			}
 		}
 		return replace(&c.Services, m.ID, x, func(v Service) string { return v.ID })

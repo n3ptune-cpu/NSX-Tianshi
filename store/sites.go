@@ -307,6 +307,22 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 				return nil
 			}
 		}
+	case "timing":
+		var input struct{ IntervalSeconds, FailureThreshold *int }
+		if !admin || parse(&input) != nil || input.IntervalSeconds == nil || input.FailureThreshold == nil {
+			return ErrInvalid
+		}
+		policy := Timing{*input.IntervalSeconds, *input.FailureThreshold}
+		if !policy.Valid() {
+			return ErrInvalid
+		}
+		for i := range c.Services {
+			if c.Services[i].ID == m.ID {
+				c.Services[i].Timing = policy
+				return nil
+			}
+		}
+		return ErrInvalid
 	case "monitor":
 		var x struct{ Paused bool }
 		if parse(&x) != nil {

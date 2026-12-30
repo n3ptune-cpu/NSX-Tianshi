@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http/httptest"
 	"tianshi/internal/membership"
 
@@ -417,6 +418,13 @@ func TestPostgres(t *testing.T) {
 	stale, err := s.homeUptime(ctx, stamp.Add(91*time.Second))
 	if err != nil || stale.Unknown != 1 || stale.Down != 0 || len(stale.Outages) != 0 {
 		t.Fatal("stale Home outage", stale, err)
+	}
+	timingJSON := fmt.Sprintf(`{"Revision":%d,"Kind":"timing","ID":"%s","Value":{"IntervalSeconds":60,"FailureThreshold":3}}`, revision+1, cfg.Services[0].ID)
+	send(timingJSON, 200)
+	send(timingJSON, 409)
+	saved, _, err := s.Load(ctx)
+	if err != nil || saved.Services[0].Timing != (Timing{60, 3}) {
+		t.Fatal("timing round trip", err)
 	}
 	rehearseStorage(t, ctx, s, cluster.Dir, cluster.User, cluster.Run)
 }

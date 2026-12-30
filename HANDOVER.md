@@ -1,6 +1,14 @@
 # Tianshi development handover
 
-## Resume here · work/tianshi-sites · implementation 528b796
+## Selective offline review and monitor timing · work/tianshi-sites · base fda6420
+
+Offline discovery and private selection are complete. Run python3 deploy/prepare_kuma.py INVENTORY NEW_PRIVATE_DIRECTORY --scope PAGE:ROOT, repeating the option for each approved pair. Inputs are SHA256SUMS and the pages, groups, monitors, monitor-settings and web-targets TSVs. Keep inputs and output outside Git. Only one membership per monitor is accepted. Cross-owner links and cycles stop generation. A scoped draft omits destinations, has disabled pages and paused entries, and is for private review only. Never apply it directly as a configuration. Unassigned checks, DNS types, status codes, URL paths, keyword behavior, TLS exceptions and redirects need separate review.
+
+Management → Monitors now edits cadence and failure threshold through an administrator-only revisioned change. Group permissions and the independent registry stay unchanged. See deploy/README.md before rolling out matching components. Nothing deployed. Next rehearse in staging with synthetic targets. Validate actual publication freshness under maximum load. No cutovers without approval.
+
+Passed Go 1.27 format, vet, unit and race tests, repeated collector checks, command build, frontend build and Chromium layout suite at 360, 1280, 1920 and 3440px, both offline migration tests, status tests and test_preview.py. The development VM passed TestPostgres (including stale edits, upgrades, restore and roles), TestBrowserStore and TestPipelineRecovery (167 and 256 services) under the race detector. Suites ran separately. Build the frontend before replay and include pg_dump and pg_restore alongside the portable PostgreSQL binaries.
+
+## Earlier checkpoint · work/tianshi-sites · implementation 528b796
 
 Staging only. The original Homepage is still serving users. Neither Home nor public Status has cut over. Keep the existing untracked deployment files untouched. See deploy/CUTOVER.md for the rollback plan and the private operator note on the development VM for host details.
 

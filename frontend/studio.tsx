@@ -134,6 +134,33 @@ export function SiteSettings({site,services}:{site:Site,services:Item[]}){
 }
 
 type Reading={State:string,MS:number,Checked:string}
+function CheckTiming({service, save, busy}:{service:Item, save:Save, busy:boolean}){
+ const interval=service.Timing?.IntervalSeconds??0
+ const failures=service.Timing?.FailureThreshold??0
+ const [seconds,setSeconds]=useState(interval)
+ const [count,setCount]=useState(failures)
+ return <form className="checkTiming" onSubmit={e=>{
+   e.preventDefault()
+   void save('timing',service.ID,{IntervalSeconds:seconds,FailureThreshold:count})
+ }}>
+  <label>Check interval
+   <select value={seconds} onChange={e=>setSeconds(Number(e.target.value))} disabled={busy}>
+    <option value={0}>Default (30 seconds)</option>
+    <option value={30}>30 seconds</option>
+    <option value={60}>1 minute</option>
+   </select>
+  </label>
+  <label>Mark down after
+   <select value={count} onChange={e=>setCount(Number(e.target.value))} disabled={busy}>
+    <option value={0}>Worker default</option>
+    {[1,2,3,4,5].map(n=><option key={n} value={n}>{n} consecutive {n===1?'failure':'failures'}</option>)}
+   </select>
+  </label>
+  <button type="submit" className="primary" disabled={busy||(seconds===interval&&count===failures)}>Save timing</button>
+  <small>Failures count at the selected interval. One successful check restores service.</small>
+ </form>
+}
+
 export function Monitors({services,save,busy,add,initial}:{initial:string,services:Item[],save:Save,busy:boolean,add:()=>void}){
  const [data,setData]=useState<Record<string,Reading[]>>({})
  const [queued,setQueued]=useState<string|null>(null)
@@ -182,7 +209,8 @@ export function Monitors({services,save,busy,add,initial}:{initial:string,servic
   {problem&&<p role="alert">Readings unavailable. Check the monitoring service and database permissions.</p>}
   {chosen?<><div className="row"><h2>{chosen.Name}</h2><button disabled={busy} onClick={()=>save('monitor',chosen.ID,{Paused:!chosen.Paused})}>{chosen.Paused?'Resume':'Pause'} checks</button></div>
    <p>Registry ID <code>{chosen.ID}</code></p>
-   <small>Only operator-approved targets can run. Changes take up to two polling cycles.</small>
+   <small>Only operator-approved targets can run. Changes apply after the next control refresh and scheduled check.</small>
+   <CheckTiming key={JSON.stringify([chosen.ID,chosen.Timing])} service={chosen} save={save} busy={busy}/>
    <div className="readout"><strong className={health(chosen)}>{health(chosen)}</strong>{latest&&<span>Last check · {new Date(latest.Checked).toLocaleString()} · {latest.MS} ms</span>}</div>
    {history.length?<><h2>Recent checks</h2>
     <div className="beats">{history.map(x=><i key={x.Checked} className={x.State} title={new Date(x.Checked).toLocaleString()+' · '+x.State+' · '+x.MS+' ms'}/>)}</div>

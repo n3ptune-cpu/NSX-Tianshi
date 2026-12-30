@@ -209,6 +209,17 @@ with sync_playwright() as pw:
                 p.get_by_text("1–1 of 1").wait_for()
                 p.get_by_role("button",name="Monitor Service 149",exact=True).click()
                 p.locator(".monitors h2").filter(has_text="Service 149").wait_for()
+                timing=p.locator(".checkTiming")
+                assert timing.locator("button").is_disabled()
+                timing.get_by_label("Check interval").select_option("60")
+                timing.get_by_label("Mark down after").select_option("3")
+                with p.expect_request(lambda r:r.method=="POST") as pending:
+                    timing.get_by_role("button",name="Save timing").click()
+                posted=pending.value.post_data_json
+                assert posted["Kind"]=="timing" and posted["ID"]=="149"
+                assert posted["Value"]=={"IntervalSeconds":60,"FailureThreshold":3}
+                p.get_by_text("Saved",exact=True).first.wait_for()
+                assert timing.evaluate("e=>e.scrollWidth<=e.clientWidth")
                 assert p.locator(".monitorFilters button").count()==6
                 p.locator(".miniTrend .up").wait_for(state="attached")
                 p.locator(".monitorFilters .up").click()

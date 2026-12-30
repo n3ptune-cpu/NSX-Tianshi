@@ -83,7 +83,7 @@ func run(ctx context.Context, role string, s settings) error {
 		if err != nil || s.Parallelism < 1 || s.Parallelism > 52 || s.Threshold < 1 || len(s.Targets) > 5*s.Parallelism {
 			return invalid
 		}
-		c, err := app.NewCollector(app.Controlled(control, registry), 5*time.Second, s.Threshold, store.SamplesPerService)
+		c, err := app.NewControlledCollector(control, registry, 5*time.Second, s.Threshold, store.SamplesPerService)
 		if err != nil {
 			return err
 		}

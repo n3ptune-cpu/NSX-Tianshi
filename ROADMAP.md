@@ -1,7 +1,10 @@
 # Tianshi release checklist
 
 - [x] Generate a private Homepage preview and paused draft without importing widget credentials.
-- [ ] Inspect the stopped Kuma container offline and produce a monitor compatibility report before any migration.
+- [x] Generate private offline Kuma previews and paused review drafts scoped to selected page and parent group pairs.
+- [x] Add administrator-only per-monitor cadence and consecutive failure settings with a fixed operator target registry.
+- [ ] Rehearse timing and publication freshness under load in staging before upgrading. Keep unsupported checks on hold.
+- [ ] Implement pinned DNS A checks, reviewed HTTP response policies, nested group summaries and an explicit staging import flow.
 - [ ] Review held Home links, configure approved integrations and preview the populated directory before cutover.
 
 - [x] Show the signed-in administrator and verified source of access separately from editable page grants.

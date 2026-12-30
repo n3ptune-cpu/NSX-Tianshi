@@ -15,7 +15,20 @@ type Group struct {
 	ID, Name string
 	Hidden   bool
 }
+
+// Timing is private. Zero values preserve the existing worker defaults.
+type Timing struct {
+	IntervalSeconds  int
+	FailureThreshold int
+}
+
+func (t Timing) Valid() bool {
+	return (t.IntervalSeconds == 0 || t.IntervalSeconds == 30 || t.IntervalSeconds == 60) &&
+		t.FailureThreshold >= 0 && t.FailureThreshold <= 5
+}
+
 type Service struct {
+	Timing                                Timing `json:",omitzero"`
 	Paused                                bool
 	Icon                                  string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
@@ -124,7 +137,7 @@ func (c Config) Validate() error {
 	services := map[string]bool{}
 
 	for _, s := range c.Services {
-		if !identifier.MatchString(s.ID) || services[s.ID] || !text(s.Name, 120) || len(s.Description) > 500 || !home[s.HomeGroup] {
+		if !s.Timing.Valid() || !identifier.MatchString(s.ID) || services[s.ID] || !text(s.Name, 120) || len(s.Description) > 500 || !home[s.HomeGroup] {
 			return ErrInvalid
 		}
 		u, err := url.Parse(s.URL)

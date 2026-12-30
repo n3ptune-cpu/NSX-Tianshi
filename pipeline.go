@@ -185,10 +185,11 @@ func notificationSender(raw string, endpoint netip.AddrPort, token string, disco
 	}, nil
 }
 
-// Control contains service IDs only. The operator registry remains authoritative.
+// Control contains IDs, activation and timing only. The operator registry remains authoritative.
 type Control struct {
 	Expires time.Time
 	Active  map[string]bool
+	Timing  map[string]store.Timing `json:",omitempty"`
 }
 
 func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
@@ -196,9 +197,12 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 	if err != nil {
 		return err
 	}
-	control := Control{Expires: time.Now().Add(90 * time.Second), Active: map[string]bool{}}
+	control := Control{Expires: time.Now().Add(90 * time.Second), Active: map[string]bool{}, Timing: map[string]store.Timing{}}
 	for _, s := range c.Services {
 		control.Active[s.ID] = !s.Paused
+		if s.Timing != (store.Timing{}) {
+			control.Timing[s.ID] = s.Timing
+		}
 	}
 	raw, err := json.Marshal(control)
 	if err != nil {
@@ -207,13 +211,34 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 	return atomicFile(filepath.Join(dir, "control.json"), raw)
 }
 
+func readControl(dir, id string) (store.Timing, bool) {
+	raw, err := os.ReadFile(filepath.Join(dir, "control.json"))
+	var c Control
+	if err != nil || json.Unmarshal(raw, &c) != nil || !time.Now().Before(c.Expires) || !c.Active[id] {
+		return store.Timing{}, false
+	}
+	t := c.Timing[id]
+	return t, t.Valid()
+}
+
+// NewControlledCollector checks the publisher lease after acquiring capacity,
+// immediately before each probe. Only registered checks can be selected.
+func NewControlledCollector(dir string, checks map[string]HealthCheck, timeout time.Duration, threshold, limit int) (*Collector, error) {
+	c, err := NewCollector(checks, timeout, threshold, limit)
+	if err != nil {
+		return nil, err
+	}
+	for id, s := range c.series {
+		s.control = func() (store.Timing, bool) { return readControl(dir, id) }
+	}
+	return c, nil
+}
+
 func Controlled(dir string, checks map[string]HealthCheck) map[string]HealthCheck {
 	out := map[string]HealthCheck{}
 	for id, check := range checks {
 		out[id] = func(ctx context.Context) Outcome {
-			raw, err := os.ReadFile(filepath.Join(dir, "control.json"))
-			var c Control
-			if err != nil || json.Unmarshal(raw, &c) != nil || !time.Now().Before(c.Expires) || !c.Active[id] {
+			if _, ok := readControl(dir, id); !ok {
 				return Unknown
 			}
 			return check(ctx)

@@ -343,3 +343,8 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
  .workspace .work>.row{gap:6px}
  .workspace .work>.row button{padding:7px}
 }
+
+.checkTiming{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0;padding:16px 0;border-block:1px solid var(--line)}
+.checkTiming label{display:grid;min-width:0;gap:6px;flex:1 1 190px}
+.checkTiming select{width:100%;min-width:0}
+.checkTiming small{flex-basis:100%}

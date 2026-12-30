@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"tianshi/store"
 )
 
 // Outcome distinguishes a failed target from a check that could not run.
@@ -29,6 +31,8 @@ type Sample struct {
 }
 
 type checkSeries struct {
+	control  func() (store.Timing, bool)
+	policy   store.Timing
 	check    HealthCheck
 	samples  []Sample
 	failures int
@@ -90,22 +94,33 @@ func (c *Collector) RunLimited(ctx context.Context, interval time.Duration, para
 	var workers sync.WaitGroup
 	for _, series := range c.series {
 		workers.Go(func() {
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
 			for ctx.Err() == nil {
 				select {
 				case <-ctx.Done():
 					return
 				case slots <- struct{}{}:
 				}
-				if ctx.Err() == nil {
-					c.measure(ctx, series)
+				if ctx.Err() != nil {
+					<-slots
+					return
 				}
+				started := time.Now()
+				cadence := c.measure(ctx, series)
 				<-slots
+				if cadence == 0 {
+					cadence = interval
+				}
+				// Schedule from actual dispatch. A delayed slot never causes a catch-up burst.
+				delay := time.Until(started.Add(cadence))
+				if delay <= 0 {
+					delay = cadence
+				}
+				timer := time.NewTimer(delay)
 				select {
 				case <-ctx.Done():
+					timer.Stop()
 					return
-				case <-ticker.C:
+				case <-timer.C:
 				}
 			}
 		})
@@ -120,17 +135,37 @@ func (c *Collector) RunLimited(ctx context.Context, interval time.Duration, para
 	return ctx.Err()
 }
 
-func (c *Collector) measure(parent context.Context, s *checkSeries) {
+func (c *Collector) measure(parent context.Context, s *checkSeries) time.Duration {
+	var policy store.Timing
+	allowed := true
+	if s.control != nil {
+		policy, allowed = s.control()
+	}
+	if !allowed {
+		policy = store.Timing{}
+	}
+	cadence := time.Duration(policy.IntervalSeconds) * time.Second
+	threshold := policy.FailureThreshold
+	if threshold == 0 {
+		threshold = c.threshold
+	}
 	ctx, cancel := context.WithTimeout(parent, c.timeout)
 	defer cancel()
 	start := time.Now()
-	result := s.check(ctx)
+	result := Unknown
+	if allowed && ctx.Err() == nil {
+		result = s.check(ctx)
+	}
 	end := time.Now()
 	deadline, _ := ctx.Deadline()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if parent.Err() != nil {
-		return
+		return cadence
+	}
+	if policy != s.policy {
+		s.failures = 0
+		s.policy = policy
 	}
 	if result != Unknown && !end.Before(deadline) {
 		result = Failed
@@ -148,15 +183,16 @@ func (c *Collector) measure(parent context.Context, s *checkSeries) {
 		s.failures = 0
 		s.state = "up"
 	case Failed:
-		if s.failures < c.threshold {
+		if s.failures < threshold {
 			s.failures++
 		}
 		s.state = "degraded"
-		if s.failures >= c.threshold {
+		if s.failures >= threshold {
 			s.state = "down"
 		}
 	}
 	s.samples = append(s.samples, Sample{end.UTC(), end.Sub(start), result, s.state})
+	return cadence
 }
 
 // Readings can be passed directly to RunPublisher. Missing readings stay
