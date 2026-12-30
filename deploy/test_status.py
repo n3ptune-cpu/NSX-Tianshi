@@ -9,6 +9,23 @@ import watch_status
 
 
 class Canary(unittest.TestCase):
+    @patch("watch_status.HTTPSConnection")
+    def test_watcher_embeds(self, connect):
+        with TemporaryDirectory() as tmp, patch.dict("os.environ", CREDENTIALS_DIRECTORY=tmp):
+            (Path(tmp) / "discord").write_text("https://discord.com/api/webhooks/123/fake_secret")
+            conn = connect.return_value
+            conn.getresponse.return_value.status = 200
+            for event, color in [("warning", 0xef4444), ("recovery", 0x22c55e)]:
+                self.assertTrue(watch_status.notify(event, "feed scheduler", 123))
+                payload = json.loads(conn.request.call_args.args[2])
+                self.assertNotIn("fake_secret", str(payload))
+                self.assertEqual(payload["allowed_mentions"], {"parse": []})
+                embed, = payload["embeds"]
+                self.assertEqual(embed["color"], color)
+                self.assertIn("Feed scheduler", embed["description"])
+                self.assertEqual(embed["fields"][0]["value"], "<t:123:F> · <t:123:R>")
+                self.assertEqual(embed["footer"]["text"], "Tianshi · Independent watcher")
+
     @patch("watch_status.notify", side_effect=[False, True, True])
     def test_delivery_retry_and_recovery(self, send):
         with TemporaryDirectory() as tmp:

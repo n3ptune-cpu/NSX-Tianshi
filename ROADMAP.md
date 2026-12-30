@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Format native and independent Discord alerts as embeds and verify a pinned staging HTTPS probe.
+
 - [x] Rehearse the v4 migration on staging after restoring the encrypted database into an isolated PostgreSQL cluster.
 
 - [x] Restore an encrypted synthetic backup into a new peer-only cluster with the source offline.

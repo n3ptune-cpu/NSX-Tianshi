@@ -1,5 +1,9 @@
 # Independent feed warning
 
+The independent watcher sends red warning and green recovery embeds marked **Tianshi · Independent watcher**. They report the feed or scheduler and the original alert time. Native service embeds use **Tianshi · Uptime**. Keep the two webhook credentials separate.
+
+To update an existing installation, transfer the reviewed watch_status.py to a private directory on the watcher host. Run `install -o root -g root -m 0644 watch_status.py /opt/tianshi-watch/watch_status.py` from that directory. The next one-shot run uses the new code. Keep the existing state files, credentials and timers.
+
 Use an independent Linux host with systemd credentials, Python 3.11+, synced time and trusted HTTPS access to the feed and Discord. Use a dedicated test webhook. Copy the watch archive into a private directory and extract it. Run inside its deploy directory as root from an interactive terminal.
 
 ```sh

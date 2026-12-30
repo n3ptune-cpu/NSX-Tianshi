@@ -128,11 +128,22 @@ func notificationRequest(ctx context.Context, raw, token string, discord bool, a
 			}
 			return r
 		}, a.Service)
-		state := "Recovered"
+		title, color := "🟢 Recovered", 0x22c55e
 		if a.Down {
-			state = "Down"
+			title, color = "🔴 Down", 0xef4444
 		}
-		body = map[string]any{"content": fmt.Sprintf("**%s** · `%s` · <t:%d:F>", state, a.Service, a.Checked.Unix()), "allowed_mentions": map[string]any{"parse": []string{}}}
+		// Only render the routed label and observation time, never transport metadata.
+		body = map[string]any{
+			"allowed_mentions": map[string]any{"parse": []string{}},
+			"embeds": []map[string]any{{
+				"title": title, "color": color,
+				"description": fmt.Sprintf("**`%s`**", a.Service),
+				"fields": []map[string]string{{
+					"name": "Observed", "value": fmt.Sprintf("<t:%[1]d:F> · <t:%[1]d:R>", a.Checked.Unix()),
+				}},
+				"footer": map[string]string{"text": "Tianshi · Uptime"},
+			}},
+		}
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {

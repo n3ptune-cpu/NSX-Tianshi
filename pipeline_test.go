@@ -15,6 +15,17 @@ import (
 	"tianshi/store"
 )
 
+type discordPayload struct {
+	Content string
+	Embeds  []struct {
+		Title, Description string
+		Color              int
+		Fields             []struct{ Name, Value string }
+		Footer             struct{ Text string }
+	}
+	Mentions struct{ Parse []string } `json:"allowed_mentions"`
+}
+
 func TestDiscordNotification(t *testing.T) {
 	endpoint := netip.MustParseAddrPort("192.0.2.1:443")
 	if _, err := DiscordWebhook("123", endpoint, "secret"); err != nil {
@@ -28,23 +39,25 @@ func TestDiscordNotification(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var body struct {
-			Content  string
-			Mentions struct{ Parse []string } `json:"allowed_mentions"`
-		}
-		if json.NewDecoder(req.Body).Decode(&body) != nil || body.Content != "**"+label+"** · `web` · <t:123:F>" || body.Mentions.Parse == nil || len(body.Mentions.Parse) != 0 || req.Header.Get("Authorization") != "" {
+		var body discordPayload
+		if json.NewDecoder(req.Body).Decode(&body) != nil || len(body.Embeds) != 1 || body.Content != "" || body.Mentions.Parse == nil || len(body.Mentions.Parse) != 0 || req.Header.Get("Authorization") != "" {
 			t.Fatal("unexpected Discord request")
+		}
+		e := body.Embeds[0]
+		if e.Title != map[bool]string{true: "🔴 ", false: "🟢 "}[down]+label || e.Color != map[bool]int{true: 0xef4444, false: 0x22c55e}[down] || e.Description != "**`web`**" || len(e.Fields) != 1 || e.Fields[0].Name != "Observed" || e.Fields[0].Value != "<t:123:F> · <t:123:R>" || e.Footer.Text != "Tianshi · Uptime" {
+			t.Fatal(e)
 		}
 	}
 }
 func TestPrivateDiscordName(t *testing.T) {
-	a := store.Alert{Service: "stable-id", PrivateName: "Storage", Down: true}
+	a := store.Alert{Service: "stable-id", PrivateName: "Storage", Down: true, Checked: time.Unix(123, 0)}
 	req, err := notificationRequest(context.Background(), "https://discord.com", "secret", true, a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var message struct{ Content string }
-	if json.NewDecoder(req.Body).Decode(&message) != nil || message.Content != "**Down** · `Storage` · <t:-62135596800:F>" {
+	var message discordPayload
+	rawBody := new(bytes.Buffer)
+	if _, err := rawBody.ReadFrom(req.Body); err != nil || bytes.Contains(rawBody.Bytes(), []byte("stable-id")) || json.Unmarshal(rawBody.Bytes(), &message) != nil || len(message.Embeds) != 1 || message.Embeds[0].Description != "**`Storage`**" || message.Embeds[0].Title != "🔴 Down" || len(message.Embeds[0].Fields) != 1 || message.Embeds[0].Fields[0].Value != "<t:123:F> · <t:123:R>" {
 		t.Fatal(message)
 	}
 	raw, _ := json.Marshal(a)

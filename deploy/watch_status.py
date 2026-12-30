@@ -15,14 +15,22 @@ def save(path, state):
     tmp.replace(path)
 
 
-def notify(message):
+def notify(event, label, observed):
     hook = (Path(os.environ["CREDENTIALS_DIRECTORY"]) / "discord").read_text().strip()
     match = re.fullmatch(r"https://discord\.com(/api/webhooks/[0-9]+/[A-Za-z0-9._-]+)", hook)
     if not match:
         raise ValueError("Invalid Discord webhook format")
     conn = HTTPSConnection("discord.com", timeout=6)
     try:
-        body = json.dumps({"content": message, "allowed_mentions": {"parse": []}})
+        warning = event == "warning"
+        embed = {
+            "title": "🔴 Warning" if warning else "🟢 Recovered",
+            "color": 0xef4444 if warning else 0x22c55e,
+            "description": f"**{label.capitalize()}** is {'failing' if warning else 'healthy again'}.",
+            "fields": [{"name": "Observed", "value": f"<t:{observed}:F> · <t:{observed}:R>"}],
+            "footer": {"text": "Tianshi · Independent watcher"},
+        }
+        body = json.dumps({"embeds": [embed], "allowed_mentions": {"parse": []}})
         conn.request("POST", match[1] + "?wait=true", body, {"Content-Type": "application/json"})
         return conn.getresponse().status in (200, 204)
     finally:
@@ -37,12 +45,12 @@ def record(path, label, ok, threshold, now):
         state.update(open=True, pending=True, since=now)
     save(path, state)
     if state.get("pending"):
-        if not notify(f"Tianshi warning: {label} failed at <t:{state['since']}:F>."):
+        if not notify("warning", label, state["since"]):
             return False
         state["pending"] = False
         save(path, state)
     elif ok and state.get("open"):
-        if not notify(f"Tianshi recovery: {label} healthy at <t:{now}:F>."):
+        if not notify("recovery", label, now):
             return False
         state["open"] = False
         save(path, state)

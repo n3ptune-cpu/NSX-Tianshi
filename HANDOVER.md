@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Discord embeds and native staging probe · work/tianshi-sites
+
+Full Debian sandbox and ARM64 build passed. Native monitor replaced the synthetic always-up writer on staging. Confirmed timed HTTPS observations and notifier privilege boundaries. Native and watcher embeds include routed names or check labels and observation time with mentions disabled. Watcher update requires a separate host installation. Check live receipt and ordered delivery during provider downtime, boot persistence and pinned IP maintenance before release. Earlier rollback archives predate worker provisioning.
+
 ## Staging schema v4 · work/tianshi-sites
 
 Staging updated to application e5eb71e after an encrypted rollback backup and isolated database restore. Verified active services, selected systemd protections, frontend delivery, anonymous config denial and advancing synthetic feed. No application changes or repeat sandbox run. Monitoring and notification workers remain inactive. A same-guest key and backup cannot cover guest loss. Next verify real group removal, proxy trust and rate limits, provision least-privilege worker settings, test ordered Discord delivery and cover watcher-host loss. Scheduled backup, guest recovery and production cutovers remain pending.

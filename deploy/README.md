@@ -33,6 +33,8 @@ Expired drafts stay in the original tab until discarded or reloaded. Resume requ
 
 Private Discord notifications use the name at queue time. Earlier pending rows fall back to the ID. Generic private webhooks keep service IDs. Page routes use only the current approved public label and skip stale labels.
 
+Discord embeds show red Down or green Recovered, the routed name and the original observation time in both local and relative formats. The Tianshi · Uptime footer distinguishes these from independent watcher warnings. Mentions are disabled. The embed omits endpoints, error details and measurements. Test both transitions with synthetic data before enabling a real route.
+
 These are unverified templates. Do not copy them onto a live host. The test suite uses a disposable database and synthetic identities. It never needs a real registry, webhook, token or issuer.
 
 ## First verification
