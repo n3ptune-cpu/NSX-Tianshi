@@ -91,7 +91,7 @@ func (c *Config) apply(m change) error {
 		if !m.Approved || parse(&x) != nil {
 			return ErrInvalid
 		}
-		return replace(&c.Events, m.ID, x, func(v Event) string { return v.ID })
+		return c.putEvent(m.ID, x)
 	case "theme":
 		var t Theme
 		if parse(&t) != nil {
@@ -208,7 +208,11 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 			http.Error(w, "Invalid change", 400)
 			return
 		}
-		err = s.Save(ctx, c, rev, actor)
+		action := "config.save"
+		if m.Kind == "delete-event" {
+			action = "event.delete:" + m.ID
+		}
+		err = s.save(ctx, c, rev, actor, action)
 		switch {
 		case errors.Is(err, ErrInvalid):
 			http.Error(w, "Invalid configuration", 422)

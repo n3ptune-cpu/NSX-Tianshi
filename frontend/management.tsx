@@ -182,7 +182,7 @@ function Management(){
        body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
      if(res.status===401||res.status===403){if(draft)reauth(true);else configure(undefined);notify('Please sign in again. Your changes were not saved.');return}
-     if(res.status===422||res.status===400){notify(page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
+     if(res.status===422||res.status===400){notify(page===3?'Check event details. New events are limited to 100 per page and 500 overall.':page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
      accept(await res.json());if(Kind==='presentation'&&!admin)go(6);edit(undefined);search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
@@ -342,6 +342,7 @@ function Management(){
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:
  <>{x.Grant&&<><small>{x.Grant.Group?'Group':'User'} · {sites.find(v=>v.ID===x.Grant?.SiteID)?.Theme.Title||'Status'} · {x.Grant.Role}</small>
  <button disabled={busy} onClick={()=>{if(confirm('Revoke access to this page?'))void submit('revoke',x.ID,{})}}>Revoke</button></>}
+ {admin&&page===3&&<button disabled={busy} onClick={()=>{if(confirm('Permanently remove “'+x.Title+'” from '+pageName(x.SiteID)+'? This can change maintenance suppression.'))void submit('delete-event',x.ID,{},true)}}>Delete event</button>}
  <button disabled={busy} onClick={()=>{edit(x);notify('')}}><Mark kind="edit"/>Edit</button></>}
  {(page===1||page===2)&&actions(x)}</article>)}</div>
  {rows.length>0&&rows.length<=10&&(q||audience!=='all')&&<small role="status">1–{rows.length} of {rows.length}</small>}

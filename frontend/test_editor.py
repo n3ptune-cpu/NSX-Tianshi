@@ -2,7 +2,7 @@
 from shutil import which
 import sys
 from urllib.parse import urlparse
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 origin = sys.argv[1]
 assert urlparse(origin).hostname == "127.0.0.1"
 with sync_playwright() as pw:
@@ -66,7 +66,7 @@ with sync_playwright() as pw:
     p.fill('[name="Background"]',"#345678")
     save()
     p.reload()
-    p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(52, 86, 120)'")
+    expect(p.locator("body")).to_have_css("background-color", "rgb(52, 86, 120)", timeout=3500)
     button("Appearance")
     p.locator("article").filter(has_text="Home").get_by_text("Edit").click()
     p.select_option('[name="WallpaperID"]',"flat")
@@ -88,7 +88,7 @@ with sync_playwright() as pw:
     assert logout.value.status==303, logout.value.status
     p.wait_for_url(origin+"/")
     p.locator('.directory a').filter(has_text='Edited').wait_for()
-    p.wait_for_function("getComputedStyle(document.body).backgroundColor==='rgb(17, 34, 51)'")
+    expect(p.locator("body")).to_have_css("background-color", "rgb(17, 34, 51)", timeout=3500)
     p.locator(".directory.compact").wait_for()
     p.locator(".homeMeta time").wait_for()
     assert p.locator(".grid").get_attribute("data-columns")=="3"

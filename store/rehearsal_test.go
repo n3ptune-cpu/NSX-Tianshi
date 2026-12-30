@@ -30,7 +30,7 @@ func rehearseStorage(t *testing.T, ctx context.Context, owner *Store, dir, user 
 		}
 		return db
 	}
-	for _, version := range []int{1, 2} {
+	for _, version := range []int{1, 2, 3} {
 		t.Run(fmt.Sprintf("upgrade_v%d", version), func(t *testing.T) {
 			db := open(t, fmt.Sprintf("upgrade%d", version))
 			defer db.Close()
@@ -41,11 +41,14 @@ func rehearseStorage(t *testing.T, ctx context.Context, owner *Store, dir, user 
     INSERT INTO tianshi.config(revision,document) VALUES(7,'{"Home":{"Background":"#123456"}}');
     CREATE TABLE tianshi.audit(revision bigint PRIMARY KEY,actor text NOT NULL,changed_at timestamptz NOT NULL DEFAULT now(),action text NOT NULL CHECK(action='config.save'));
     INSERT INTO tianshi.audit(revision,actor,action) VALUES(7,'owner','config.save')`)
-			if version == 2 {
+			if version >= 2 {
 				exec(t, db, historySchema)
 				exec(t, db, `INSERT INTO tianshi.outbox(service,sampled,down,attempts) VALUES('sample',now(),true,2);
      INSERT INTO tianshi.alert_state VALUES('sample',now(),true);
      INSERT INTO tianshi.observations VALUES('sample',now(),'down',10)`)
+			}
+			if version == 3 {
+				exec(t, db, routeSchema)
 			}
 			for range 2 {
 				if err := db.Migrate(ctx); err != nil {
@@ -56,7 +59,7 @@ func rehearseStorage(t *testing.T, ctx context.Context, owner *Store, dir, user 
 			if err != nil || rev != 7 || cfg.Home.Background != "#123456" {
 				t.Fatal("lost configuration", err)
 			}
-			if version == 2 {
+			if version >= 2 {
 				var ok bool
 				err = db.pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM tianshi.outbox o JOIN tianshi.alert_state a USING(service,route)
     JOIN tianshi.observations USING(service) WHERE o.route='' AND o.label='' AND attempts=2 AND a.down)`).Scan(&ok)
@@ -167,6 +170,13 @@ func rehearseStorage(t *testing.T, ctx context.Context, owner *Store, dir, user 
 			if err != nil || !claimed {
 				t.Fatal("restricted delivery", err)
 			}
+		}
+		if err = app.save(ctx, cfg, rev+1, "fixture", "event.delete:example"); err != nil {
+			t.Fatal(err)
+		}
+		var action string
+		if err = db.pool.QueryRow(ctx, "SELECT action FROM tianshi.audit WHERE revision=$1", rev+2).Scan(&action); err != nil || action != "event.delete:example" {
+			t.Fatal(action, err)
 		}
 		if sent != 2 {
 			t.Fatal("delivery count", sent)

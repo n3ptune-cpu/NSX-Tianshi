@@ -72,15 +72,21 @@ func (s *Store) Migrate(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, "SELECT coalesce(max(version),0) FROM tianshi.migrations").Scan(&v); err != nil {
 			return err
 		}
-		if v == 2 {
-			_, err := tx.Exec(ctx, routeSchema)
-			return err
-		}
-		if v == 3 {
+		if v == 4 {
 			return nil
 		}
-		if v == 1 {
-			_, err := tx.Exec(ctx, historySchema+";"+routeSchema)
+		if v >= 1 && v <= 3 {
+			if v == 1 {
+				if _, err := tx.Exec(ctx, historySchema); err != nil {
+					return err
+				}
+			}
+			if v <= 2 {
+				if _, err := tx.Exec(ctx, routeSchema); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(ctx, auditSchema)
 			return err
 		}
 		if v != 0 {
@@ -97,7 +103,7 @@ func (s *Store) Migrate(ctx context.Context) error {
  action text NOT NULL CHECK(action='config.save'));
  INSERT INTO tianshi.migrations(version) VALUES(1)`)
 		if err == nil {
-			_, err = tx.Exec(ctx, historySchema+";"+routeSchema)
+			_, err = tx.Exec(ctx, historySchema+";"+routeSchema+";"+auditSchema)
 		}
 		return err
 	})
@@ -116,8 +122,16 @@ func (s *Store) Load(ctx context.Context) (Config, int64, error) {
 	return c, rev, nil
 }
 
+const auditSchema = `ALTER TABLE tianshi.audit DROP CONSTRAINT audit_action_check,
+ ADD CONSTRAINT audit_action_check CHECK(action='config.save' OR action ~ '^event[.]delete:[A-Za-z0-9_-]{1,64}$');
+ INSERT INTO tianshi.migrations(version) VALUES(4)`
+
 // Save is for trusted server code only. Actor comes from the authenticated session.
 func (s *Store) Save(ctx context.Context, c Config, expected int64, actor string) error {
+	return s.save(ctx, c, expected, actor, "config.save")
+}
+
+func (s *Store) save(ctx context.Context, c Config, expected int64, actor, action string) error {
 	if !text(actor, 512) || expected < 0 || c.Validate() != nil {
 		return ErrInvalid
 	}
@@ -159,7 +173,7 @@ func (s *Store) Save(ctx context.Context, c Config, expected int64, actor string
 		if tag.RowsAffected() != 1 {
 			return ErrConflict
 		}
-		_, err = tx.Exec(ctx, "INSERT INTO tianshi.audit(revision,actor,action) VALUES($1,$2,'config.save')", expected+1, actor)
+		_, err = tx.Exec(ctx, "INSERT INTO tianshi.audit(revision,actor,action) VALUES($1,$2,$3)", expected+1, actor, action)
 		return err
 	})
 }

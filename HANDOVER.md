@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Event retention and audit schema v4 · work/tianshi-sites
+
+Full Debian sandbox passed with Go race tests, PostgreSQL 17 upgrades from v1–3, restore and role checks, Chromium mixed permissions, session revocation and draft recovery, layouts, preview and pipeline replay. CSS assertions use Playwright directly under CSP. Event deletion requires admin approval and records the target ID. Retention is manual. No staging update or live tests. Next rehearse encrypted recovery on a fresh guest before a coordinated v4 migration and complete deploy/README.md staging checks. Remaining risks include branding database load, unknown ICMP states, guest egress, general config.save audit granularity and the shared document size limit.
+
 ## Encrypted backup tooling · work/tianshi-sites
 
 Synthetic PostgreSQL 17 and age round trip passed for revision, settings, grants, duplicate database refusal and corrupt archive rejection. No timer installed or real data accessed. Next validate the root service, storage policy and timed recovery with matching roles on an isolated fresh guest. Host loss remains uncovered without independent storage.

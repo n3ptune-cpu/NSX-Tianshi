@@ -217,12 +217,44 @@ func (c Config) delegatedChange(m change, roles map[string]string) bool {
 	}
 	return true
 }
+
+const maxPageEvents = 100
+const maxEvents = 500
+
+func (c *Config) putEvent(id string, e Event) error {
+	count := 0
+	existing := false
+	for _, old := range c.Events {
+		if old.ID == id {
+			existing = true
+		}
+		if old.Page() == e.Page() {
+			count++
+		}
+	}
+	if !existing && (count >= maxPageEvents || len(c.Events) >= maxEvents) {
+		return ErrInvalid
+	}
+	return replace(&c.Events, id, e, func(v Event) string { return v.ID })
+}
+
 func (c *Config) applySite(m change, issuer string, admin bool, roles map[string]string) error {
 	if !admin && !c.delegatedChange(m, roles) {
 		return ErrInvalid
 	}
 	parse := func(dst any) error { return decodeOne(strings.NewReader(string(m.Value)), dst) }
 	switch m.Kind {
+	case "delete-event":
+		if !admin || !m.Approved {
+			return ErrInvalid
+		}
+		for i, old := range c.Events {
+			if old.ID == m.ID {
+				c.Events = append(c.Events[:i], c.Events[i+1:]...)
+				return nil
+			}
+		}
+		return ErrInvalid
 	case "event":
 		var e Event
 		if !m.Approved || parse(&e) != nil {
@@ -239,7 +271,7 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 				e.NoticeOnly = old.NoticeOnly || e.NoticeOnly
 			}
 		}
-		return replace(&c.Events, m.ID, e, func(v Event) string { return v.ID })
+		return c.putEvent(m.ID, e)
 	case "unpublish":
 		if !admin || !m.Approved {
 			return ErrInvalid

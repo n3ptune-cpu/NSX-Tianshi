@@ -92,7 +92,7 @@ Build with Go 1.27 or newer using `go build -o tianshi ./cmd/tianshi`. The templ
 
 | Instance | Inputs | Outputs |
 | --- | --- | --- |
-| migrate | Owner role over local PostgreSQL socket | Schema v3, one shot |
+| migrate | Owner role over local PostgreSQL socket | Schema v4, one shot |
 | core | Restricted application role, Home and Management assets, proxy credentials, Pocket ID | Private HTTPS, revisioned edits, widget cache |
 | monitor | Operator-approved targets only | Private measurements.json, no database |
 | publisher | Measurements and restricted database role | History, alert queue and sanitised status.json |
@@ -151,7 +151,7 @@ Enable Include in Home uptime and outage alerts per service. The private Home ro
 
 ## PostgreSQL review
 
-Run migration once under the schema owner against a disposable database first. Check empty, v1, v2, repeated v3 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
+Run migration once under the schema owner against a disposable database first. Check empty, v1, v2, v3, repeated v4 and unsupported-version cases. Never grant ownership to runtime roles. Use [the existing core grants](../store/README.md). Additional proposed grants for dedicated, precreated roles follow. Verify both positive and negative permission tests under peer authentication. No grants are executed automatically.
 
 ```sql
 GRANT SELECT ON tianshi.observations TO tianshi_app;
@@ -174,6 +174,22 @@ The publisher can currently read the whole configuration document, including pri
 3. PostgreSQL deduplicates by service and timestamp. History retains approximately 31 days. The report shows 30 UTC days. A daily percentage is the floored successful fraction of observed checks. Degraded and down count against it. Unknown and missing periods have no weight. Maintenance remains visible. Latency includes failed attempts. This metric cannot establish time-based availability. Test UTC boundaries, incomplete days, delayed checks, retention cost and report query time at expected load.
 4. Alerts use the latest confirmed up or down state. Unknown and degraded do not transition it. Maintenance suppresses transitions until the next eligible observation. An outage persisting after maintenance can then alert. The notifier claims one event at a time, backs off from 30 seconds to a maximum of 15 minutes and retains failures for review after 24 hours from the sample or 101 attempts. Before upgrading, reconcile any five-attempt rows less than a day old with already delivered recoveries. These rows become eligible again. A crash after delivery can cause duplicates. Review dead-letter retention, retry ordering and provider-specific payloads.
 5. The publisher processes recorded observations less than an hour old in sample order. Replay can generate delayed alerts with original timestamps. The 90-second control expiry still stops probes when the publisher cannot renew approval. Subsequent samples are unknown. A monitor restart or a full buffer can lose observations. Keep an independent checker on another host. Test restart, delayed handoffs, duplicate records and queue recovery. Reconcile recovered observations against the original sample timestamps. Never infer successful service from missing data.
+
+## Event retention and schema v4
+
+Before migration verify a recoverable backup, stop writers and check that the audit action constraint still has its original name audit_action_check. The migration replaces that constraint in a transaction and validates the existing rows. Allow time for the table lock. Keep existing grants. Start matching binaries only after success.
+
+Review closed events monthly and before reaching 100 per page or 500 overall. Preserve any history required by your retention policy privately. In Incidents & maintenance an administrator can confirm Delete event. The change takes effect on the next publication. Removing active maintenance can resume alerts. Deletion records event.delete with the event ID, revision, actor and timestamp in the same transaction. No scheduled deletion runs. Existing events remain editable above the caps. The shared 4 MiB document limit can still be reached earlier through images or long text.
+
+## Staging acceptance record
+
+Keep evidence private and record the revision, time and result of each exercise. Use synthetic targets and test channels.
+
+- Verify new group claims with an isolated account and check the permitted pages. Remove its group in Pocket ID, verify the existing session stops by the five-minute deadline and check that signing in again does not restore access. Test a Tianshi grant revocation separately for immediate denial.
+- Check effective NGINX configuration and client-IP overwrite. Test that missing client credentials fail against the upstream, upstream trust verification is enabled, anonymous branding serves only intended fields and anonymous management data is denied. Ensure Home and the private APIs are absent from public Status.
+- Inspect effective NoNewPrivileges, ProtectControlGroups, ProtectKernelTunables and role-specific restrictions with systemctl show after all container overrides. Verify approved network destinations and ICMP results independently.
+- Isolate only the staging notifier from Discord for ten minutes. Cause a confirmed outage and recovery during the interruption. Restore connectivity and record arrival order, sample timestamps, duplicates and delivery delay for each channel. Keep the publisher running for this exercise.
+- Send a periodic heartbeat from the independent watcher to a separately hosted receiver with its own alert path. Suppress that heartbeat and confirm missed and restored notifications. A timer on the watcher cannot detect loss of its own host.
 
 ## Rollback rehearsal
 

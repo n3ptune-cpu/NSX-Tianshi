@@ -122,6 +122,9 @@ with sync_playwright() as pw:
     assert event["SiteID"] == "west" and event["NoticeOnly"]
     change(guest, "event", event["ID"], dict(event, SiteID="south"), 403)
     change(guest, "event", event["ID"], dict(event, ServiceID="unassigned"), 403)
+    change(guest, "delete-event", event["ID"], {}, 403)
+    change(owner, "delete-event", event["ID"], {})
+    assert not owner.request.get(config).json()["Config"]["Events"]
     change(owner, "revoke", "west", {})
     page.get_by_role("button", name="Sign out", exact=True).click()
     page.wait_for_url(origin + "/")
