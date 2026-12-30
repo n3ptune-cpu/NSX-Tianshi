@@ -34,6 +34,7 @@ type settings struct {
 	Cluster                          *app.ClusterSource
 	Integrations                     []app.Integration
 	Targets                          []app.Target
+	ProbePolicies                    map[string]app.ProbePolicy
 	Webhook, Token, DiscordWebhookID string
 	Endpoint                         netip.AddrPort
 	Threshold, Parallelism           int
@@ -79,11 +80,7 @@ func run(ctx context.Context, role string, s settings) error {
 		}
 		return serve(ctx, s.Listen, h, false)
 	case "monitor":
-		registry, err := app.Registry(s.Targets)
-		if err != nil || s.Parallelism < 1 || s.Parallelism > 52 || s.Threshold < 1 || len(s.Targets) > 5*s.Parallelism {
-			return invalid
-		}
-		c, err := app.NewControlledCollector(control, registry, 5*time.Second, s.Threshold, store.SamplesPerService)
+		c, err := app.NewMonitor(control, s.Targets, s.ProbePolicies, s.Threshold, s.Parallelism)
 		if err != nil {
 			return err
 		}

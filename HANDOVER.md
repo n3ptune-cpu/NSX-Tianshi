@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Private probe policy support · work/tianshi-sites
+
+Go formatting, tests and full Debian sandbox passed with synthetic A responses, HTTP path and status checks, lease and slot constraints, PostgreSQL 17, Chromium and pipeline replay. No real provider targets tested or activated. Extended checks require explicit worker capacity and cadence review. ICMP retains its fixed timeout. The 90-second freshness boundary can still yield Unknown under slow responses. Next rehearse the scoped staging import and review destinations privately.
+
 ## Synthetic timing rehearsal and staged release · work/tianshi-sites · a5c97b1
 
 Core, publisher, monitor and Management assets now match a5c97b1 on staging. No changes to the staging inventory, operator target registry, Home or public routing. Unit tests, formatting, vet, frontend build and ARM64 build passed. TestStagingTiming passed with the race detector in Debian and without it under a restricted staging account using disposable PostgreSQL 17. Full integration suites previously passed separately at the same application revision and were not repeated for this test-only change. The first publication during worker replacement reported unknown and an input error, followed by healthy publication. Recheck startup handoff behavior before release.

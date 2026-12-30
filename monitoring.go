@@ -31,6 +31,7 @@ type Sample struct {
 }
 
 type checkSeries struct {
+	timeout  time.Duration
 	control  func() (store.Timing, bool)
 	policy   store.Timing
 	check    HealthCheck
@@ -149,7 +150,14 @@ func (c *Collector) measure(parent context.Context, s *checkSeries) time.Duratio
 	if threshold == 0 {
 		threshold = c.threshold
 	}
-	ctx, cancel := context.WithTimeout(parent, c.timeout)
+	timeout := s.timeout
+	if timeout == 0 {
+		timeout = c.timeout
+	}
+	if timeout > 25*time.Second && s.timeout > 0 && cadence != time.Minute {
+		allowed = false
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	start := time.Now()
 	result := Unknown

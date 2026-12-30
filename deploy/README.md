@@ -117,7 +117,7 @@ Each instance reads only its own root-managed /etc/tianshi/ROLE.json via systemd
 - **status** needs Listen on loopback. A remote proxy needs a separately reviewed transport or a local ingress proxy. Never expose the private origin through the public host.
 - **External check** on an independent host with a synced clock. Run `timeout 15s python3 deploy/check_status.py https://status.example.org/status.json Public Website` every minute with a trusted, fixed URL and the exact group and public service label. Alert through an independent channel after two consecutive nonzero exits or missed runs. A duplicate, absent, unknown or unhealthy canary fails even on a freshly published page. Test this with synthetic data before using real labels.
 - **Other probes** are opt-in entries in the same private registry. For TCP use URL `tcp://192.0.2.1:443` and Address `192.0.2.1:443`. This opens and closes a connection without sending data. Avoid fragile database ports. For DNS use URL `dns://_health.example.org:53` and Address `192.0.2.2:53`. This checks for a TXT answer from that approved DNS server over UDP or TCP. For TLS use URL `tls://health.example.org:443` and Address `192.0.2.1:443`. This checks a trusted chain and hostname with more than 14 days remaining on the leaf. Use a separate label such as Certificate validity because near expiry counts as a failed check. These documentation addresses are placeholders.
-- **monitor** needs Threshold, Parallelism (1–52) and Targets. Use at most five targets per slot and 256 total. For 167 checks use at least 34 slots. Verify LXC resources, egress limits and target load in staging before increasing concurrency. Each entry has ID, URL and Address. ID is the stable service ID. Address is a literal pinned IP and port. The port must match the URL. No redirects, user credentials or query strings. HTTP and HTTPS GET checks accept only 2xx. Use HTTPS wherever possible. Select explicit low-impact health endpoints. Do not generate this list from dashboard URLs. The registry protects against editing the dashboard to redirect checks. It cannot replace independent egress filtering or approval of each IP, port and path.
+- **monitor** needs Threshold, Parallelism (1–52) and Targets. Use at most five targets per slot and 256 total. For 167 checks use at least 34 slots. Verify LXC resources, egress limits and target load in staging before increasing concurrency. Each entry has ID, URL and Address. ID is the stable service ID. Address is a literal pinned IP and port. The port must match the URL. No user credentials or query strings. HTTP and HTTPS GET checks default to 2xx without following redirects. Use HTTPS wherever possible. Select explicit low-impact health endpoints. Do not generate this list from dashboard URLs. The registry protects against editing the dashboard to redirect checks. It cannot replace independent egress filtering or approval of each IP, port and path.
 - **notify** needs Webhook (HTTPS), Endpoint (literal IP and port) and Token. Only send to a trusted receiver approved for internal service IDs. The payload contains service, checked and down. Deduplicate by service and checked. Protect the Bearer token and suppress request logging. No provider is configured by default.
 - **Discord** is an alternative for one installation-wide private channel. In the notify systemd settings credential, omit Webhook, set DiscordWebhookID to the numeric webhook ID as a string and Token to the secret after the ID in the Discord webhook URL. Pin Endpoint to an approved discord.com IP on port 443 and maintain that pin as addresses change. Never commit the URL or token. All outage and recovery alerts share this destination and include the internal service ID and check time. Do not use this channel for tenant-specific notifications. Verify delivery in a test channel before enabling production alerts.
 - **Page alerts** require schema v3. Stop all older workers first, back up the database, run the migration, apply grants and restart matching versions together. In Management → Status pages → Discord copy the stable page ID. Add a PageDiscord array to the private notify credential alongside the installation destination. Each entry has SiteID, DiscordWebhookID, Token and Endpoint using the same pinning rules. Use a distinct webhook per page and a dedicated private destination. Restart notify before enabling the toggle. Test only with synthetic outages. A missing route retries without falling back to another channel. Disabling a page or changing a public label invalidates queued messages at the next delivery check. A request already in flight cannot be recalled.
@@ -128,6 +128,28 @@ Synthetic registry format for review only. The reserved address is illustrative 
 ```json
 {"Threshold":3,"Parallelism":2,"Targets":[{"ID":"sample","URL":"https://health.invalid/ready","Address":"192.0.2.1:443"}]}
 ```
+
+## Operator probe policies
+
+Only the private monitor settings can opt into these policies. Each key must match one registered target. The following fragment uses documentation addresses. Approve the resolver, paths and endpoints individually.
+
+```json
+{
+  "Threshold": 2, "Parallelism": 2,
+  "Targets": [
+    {"ID":"dns-check","URL":"dns://example.invalid:53","Address":"192.0.2.2:53"},
+    {"ID":"web-check","URL":"https://example.invalid/health","Address":"192.0.2.1:443"}
+  ],
+  "ProbePolicies": {
+    "dns-check":{"DNSRecord":"A"},
+    "web-check":{"HTTPStatuses":[200,204],"RedirectPath":"/ready","TimeoutMS":10000}
+  }
+}
+```
+
+- DNS defaults to TXT. A requires an IPv4 answer for the requested name or a bounded alias chain in the same response. UDP truncation retries over TCP against the same pinned resolver. No returned address becomes a probe target.
+- HTTPStatuses replaces the 2xx default with 1–32 exact codes between 200 and 599. Only approve responses that demonstrate availability. An explicit redirect code can be checked without following it. RedirectPath permits a single 301, 302, 303, 307 or 308 to that exact path on the same origin. The fixed path shares the original deadline and IP pin. Do not copy disabled TLS verification from a legacy monitor.
+- TimeoutMS accepts 1000–48000 milliseconds or zero for the five-second default. ICMP keeps its fixed deadline. Budget one slot per timeout over five seconds plus one per five remaining checks. For deadlines over 25 seconds set a 60-second interval in Management before activation. Incompatible cadence or insufficient remaining publisher approval yields Unknown, which does not trigger an outage notification. A slow check following a fast one may also cross the 90-second freshness boundary. Rehearse target-specific behavior before approval.
 
 ## Home integrations
 

@@ -212,13 +212,50 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 }
 
 func readControl(dir, id string) (store.Timing, bool) {
+	t, _, ok := readLease(dir, id)
+	return t, ok
+}
+func readLease(dir, id string) (store.Timing, time.Time, bool) {
 	raw, err := os.ReadFile(filepath.Join(dir, "control.json"))
 	var c Control
 	if err != nil || json.Unmarshal(raw, &c) != nil || !time.Now().Before(c.Expires) || !c.Active[id] {
-		return store.Timing{}, false
+		return store.Timing{}, time.Time{}, false
 	}
 	t := c.Timing[id]
-	return t, t.Valid()
+	return t, c.Expires, t.Valid()
+}
+
+// NewMonitor reserves one slot per extended check in the capacity budget.
+func NewMonitor(dir string, targets []Target, policies map[string]ProbePolicy, threshold, parallelism int) (*Collector, error) {
+	checks, err := registry(targets, policies)
+	if err != nil || parallelism < 1 || parallelism > 52 || threshold < 1 {
+		return nil, errPolicy
+	}
+	extended := 0
+	for _, p := range policies {
+		if p.TimeoutMS > 5000 {
+			extended++
+		}
+	}
+	if len(targets)-extended > 5*(parallelism-extended) {
+		return nil, errPolicy
+	}
+	c, err := NewControlledCollector(dir, checks, 5*time.Second, threshold, store.SamplesPerService)
+	if err != nil {
+		return nil, err
+	}
+	for id, p := range policies {
+		if p.TimeoutMS == 0 {
+			continue
+		}
+		s := c.series[id]
+		s.timeout = time.Duration(p.TimeoutMS) * time.Millisecond
+		s.control = func() (store.Timing, bool) {
+			t, until, ok := readLease(dir, id)
+			return t, ok && time.Until(until) > s.timeout
+		}
+	}
+	return c, nil
 }
 
 // NewControlledCollector checks the publisher lease after acquiring capacity,

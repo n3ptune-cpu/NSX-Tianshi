@@ -4,12 +4,14 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"golang.org/x/net/dns/dnsmessage"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -60,7 +62,18 @@ func approvedClient(raw string, endpoint netip.AddrPort, secure bool) (*http.Cli
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
 }
 
+// ProbePolicy is operator-only. It is never read from the directory or a page.
+type ProbePolicy struct {
+	DNSRecord    string
+	HTTPStatuses []int
+	RedirectPath string
+	TimeoutMS    int
+}
+
 func Registry(targets []Target) (map[string]HealthCheck, error) {
+	return registry(targets, nil)
+}
+func registry(targets []Target, policies map[string]ProbePolicy) (map[string]HealthCheck, error) {
 	if len(targets) == 0 || len(targets) > 256 {
 		return nil, errPolicy
 	}
@@ -69,7 +82,19 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 		if !monitorID.MatchString(target.ID) || out[target.ID] != nil {
 			return nil, errPolicy
 		}
+		p := policies[target.ID]
+		if p.TimeoutMS < 0 || p.TimeoutMS > 48000 || p.TimeoutMS != 0 && p.TimeoutMS < 1000 {
+			return nil, errPolicy
+		}
+		timeout := 5 * time.Second
+		if p.TimeoutMS != 0 {
+			timeout = time.Duration(p.TimeoutMS) * time.Millisecond
+		}
+		httpOptions := p.HTTPStatuses != nil || p.RedirectPath != ""
 		if strings.HasPrefix(target.URL, "icmp://") {
+			if httpOptions || p.DNSRecord != "" || p.TimeoutMS != 0 {
+				return nil, errPolicy
+			}
 			ip := target.Address.Addr()
 			if !ip.IsGlobalUnicast() || ip.Is4In6() || ip.Zone() != "" || ip == netip.MustParseAddr("100.100.100.100") || target.Address.Port() != 0 || target.URL != "icmp://"+net.JoinHostPort(ip.String(), "0") {
 				return nil, errPolicy
@@ -78,7 +103,10 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 			continue
 		}
 		if u, err := url.Parse(target.URL); err == nil && (u.Scheme == "tcp" || u.Scheme == "tls" || u.Scheme == "dns") {
-			check, err := networkCheck(u, target.Address)
+			if httpOptions || p.DNSRecord != "" && u.Scheme != "dns" {
+				return nil, errPolicy
+			}
+			check, err := networkCheck(u, target.Address, p.DNSRecord, timeout)
 			if err != nil {
 				return nil, errPolicy
 			}
@@ -87,18 +115,47 @@ func Registry(targets []Target) (map[string]HealthCheck, error) {
 		}
 		client, err := approvedClient(target.URL, target.Address, false)
 		u, parseErr := url.Parse(target.URL)
-		if err != nil || parseErr != nil || u.RawQuery != "" {
+		if err != nil || parseErr != nil || u.RawQuery != "" || u.ForceQuery || p.DNSRecord != "" {
 			return nil, errPolicy
 		}
+		if p.HTTPStatuses != nil && (len(p.HTTPStatuses) == 0 || len(p.HTTPStatuses) > 32) {
+			return nil, errPolicy
+		}
+		for _, code := range p.HTTPStatuses {
+			if code < 200 || code > 599 {
+				return nil, errPolicy
+			}
+		}
+		p.HTTPStatuses = slices.Clone(p.HTTPStatuses)
+		redirect := ""
+		if p.RedirectPath != "" {
+			if !approvedPath.MatchString(p.RedirectPath) || strings.Contains(p.RedirectPath, "//") || strings.Contains(p.RedirectPath, "..") {
+				return nil, errPolicy
+			}
+			redirect = u.Scheme + "://" + u.Host + p.RedirectPath
+			if redirect == target.URL {
+				return nil, errPolicy
+			}
+		}
+		client.Timeout = timeout
 		out[target.ID] = func(ctx context.Context) Outcome {
-			return probe(ctx, client, target.URL)
+			ctx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
+			return probeHTTP(ctx, client, target.URL, redirect, p.HTTPStatuses)
+		}
+	}
+	for id := range policies {
+		if out[id] == nil {
+			return nil, errPolicy
 		}
 	}
 	return out, nil
 }
 
+var approvedPath = regexp.MustCompile("^/[a-zA-Z0-9._~/-]*$")
+
 // The operator registry fixes every destination, including the DNS resolver.
-func networkCheck(u *url.URL, addr netip.AddrPort) (HealthCheck, error) {
+func networkCheck(u *url.URL, addr netip.AddrPort, record string, timeout time.Duration) (HealthCheck, error) {
 	host := u.Hostname()
 	if !addr.IsValid() || host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Port() == "" {
 		return nil, errPolicy
@@ -115,8 +172,21 @@ func networkCheck(u *url.URL, addr netip.AddrPort) (HealthCheck, error) {
 	if _, err := netip.ParseAddr(host); u.Scheme == "dns" && err == nil {
 		return nil, errPolicy
 	}
+	if u.Scheme == "dns" && record != "" && record != "TXT" {
+		if record != "A" {
+			return nil, errPolicy
+		}
+		name, err := dnsmessage.NewName(host + ".")
+		if err != nil {
+			return nil, errPolicy
+		}
+		if _, err = (&dnsmessage.Message{Questions: []dnsmessage.Question{{Name: name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET}}}).Pack(); err != nil {
+			return nil, errPolicy
+		}
+		return func(ctx context.Context) Outcome { return queryA(ctx, addr, name) }, nil
+	}
 	return func(ctx context.Context) Outcome {
-		dial := &net.Dialer{Timeout: 5 * time.Second}
+		dial := &net.Dialer{Timeout: timeout}
 		switch u.Scheme {
 		case "tcp":
 			conn, err := dial.DialContext(ctx, "tcp", addr.String())
@@ -155,6 +225,10 @@ func networkCheck(u *url.URL, addr netip.AddrPort) (HealthCheck, error) {
 }
 
 func probe(ctx context.Context, client *http.Client, raw string) Outcome {
+	return probeHTTP(ctx, client, raw, "", nil)
+}
+
+func probeHTTP(ctx context.Context, client *http.Client, raw, redirect string, codes []int) Outcome {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return Unknown
@@ -164,7 +238,14 @@ func probe(ctx context.Context, client *http.Client, raw string) Outcome {
 		return Failed
 	}
 	res.Body.Close()
-	if res.StatusCode >= 200 && res.StatusCode < 300 {
+	if redirect != "" && slices.Contains([]int{301, 302, 303, 307, 308}, res.StatusCode) {
+		loc, err := res.Location()
+		if err != nil || len(res.Header.Values("Location")) != 1 || loc.String() != redirect {
+			return Failed
+		}
+		return probeHTTP(ctx, client, redirect, "", codes)
+	}
+	if codes == nil && res.StatusCode >= 200 && res.StatusCode < 300 || slices.Contains(codes, res.StatusCode) {
 		return Healthy
 	}
 	return Failed
