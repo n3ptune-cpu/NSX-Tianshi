@@ -1,5 +1,7 @@
 # Sandbox runtime and review guide
 
+See the [Home and Status cutover rehearsal](CUTOVER.md) for separate acceptance checks and rollback steps.
+
 ## Encrypted recovery rehearsal
 
 Install PostgreSQL 17 client tools and Debian age. Run `bash deploy/test_backup.sh` as a non-root sandbox user with PostgreSQL 17 and age on PATH. The test creates temporary keys, stops the disposable source cluster and times recovery into a newly initialized peer-only cluster. The full sandbox separately checks the actual schema and runtime role boundaries.

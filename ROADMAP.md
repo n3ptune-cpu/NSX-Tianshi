@@ -72,6 +72,7 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 - [ ] Confirm active migration count. Measure full-stack throughput and observation loss during publisher downtime in staging.
 - [x] Add per-page Discord destinations with public labels, separate retries and scoped maintenance.
 - [ ] Rehearse rate limiting and delivery backlogs with the provider. Never pass webhook secrets to browsers.
+- [x] Confirm ordered private Discord acceptance across ten minutes of blocked notifier egress and a notifier restart.
 - [ ] Rehearse an outage and recovery in a test channel, including provider downtime and duplicate delivery.
 - [x] Run an independent freshness and canary check on a separate host. Alert independently of Tianshi if the feed is stale or checks stop.
 

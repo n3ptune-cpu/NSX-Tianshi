@@ -1,0 +1,39 @@
+# Home and Status cutover rehearsal
+
+Use synthetic fixtures on isolated listeners first. Keep DNS, certificates, IP lists, upstream addresses, service inventories and evidence outside Git. Obtain separate approval for each cutover.
+
+## Before either change
+
+1. Freeze edits. Refresh the encrypted rollback bundle after provisioning workers. Include role definitions, peer mappings, unit overrides, pins and external certificates in private recovery records. Check the key and restore the current revision, audit, history and outbox into isolation. Reconcile pending notifications before any restored worker starts.
+2. Verify boot dependencies for the database, network, core, publisher, monitor, status and notifier. A running static unit needs a persistent dependency to start after reboot. Replace transient relays with reviewed persistent transport. Confirm only one writer owns the measurements file. Rehearse a restart in isolation and confirm the independent watcher sees new timestamps.
+3. Keep Management on its own HTTPS origin. Confirm TLS upstream verification, client certificate enforcement, trusted client address overwrite, rate limits and no callback queries in logs. Anonymous configuration must return 401. Directory, uptime and public feed requests must return 404 on Management.
+4. With a separate non-admin account, check the exact Pocket ID group claim. Grant access to one test page and check denial on another. Remove the group in Pocket ID, verify the existing session stops by the five-minute deadline and verify a fresh login cannot access the page. Test immediate removal through Management separately. Preserve the administrator account.
+
+## Home
+
+Keep the current directory available during rehearsal. Bind the candidate HTTPS ingress only on the approved private network. Use a certificate trusted by those clients for the configured Home hostname. A private DNS alias alone does not establish certificate trust. If using a reverse proxy, give it its own trusted client certificate and explicitly configure the proxy peer in core. Overwrite X-Real-IP using the actual client address. Never accept a client-supplied forwarding chain.
+
+| Test | Expected result |
+|---|---|
+| Approved client requests /, /app.js and /app.css | 200 with correct media types |
+| Approved client requests /api/directory and /api/uptime | 200 with only intended directory data |
+| Disallowed client over IPv4 and IPv6 | No Home content, including with a forged X-Real-IP |
+| /api/manage/config, /auth/login and /status.json | No private management response, sign-in or status feed |
+| Management link | Opens the separate authenticated Management origin |
+
+Review hostnames, icons and statistics with an allowed user. Keep integration secrets out of the browser. Confirm independent API credentials are narrowly scoped. After approval switch only the private route. Preserve the old directory container, bind mounts, image and restart policy. If access, certificate or layout checks fail, restore the previous private route and verify the old directory is healthy.
+
+## Public Status
+
+Use a separate HTTPS virtual host per domain. Pin its upstream to one published page. For the default page map the four browser paths unchanged. For another page use its exact configured slug in all four upstream paths. Never derive the slug from a request header.
+
+| Browser path | Additional page upstream |
+|---|---|
+| / | /status/SLUG/ |
+| /app.js | /status/SLUG/app.js |
+| /app.css | /status/SLUG/app.css |
+| /status.json | /status/SLUG/status.json |
+
+Allow only GET and HEAD on these exact paths. Return 404 elsewhere. Verify the certificate and hostname before switching DNS using a private address override on the test client. Check the HTML, script, CSS and JSON content types, approved labels, events and timestamp freshness. Use different synthetic labels on two pages to verify isolation. Confirm another page's slug, Home APIs, authentication and Management are unreachable. Review the upstream transport and source restriction separately from browser TLS.
+
+After approval switch one domain at a time. Keep the existing independent check while validating a second check against the public origin. On stale data, unexpected exposure or routing failure, withdraw the affected route immediately and restore the last verified safe configuration or a static maintenance response. Do not revive a retired monitor or expose private services as a fallback.

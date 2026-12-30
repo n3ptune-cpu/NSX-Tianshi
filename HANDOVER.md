@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Staging notifier retry drill · work/tianshi-sites
+
+Enabled the native notifier at boot. Restricted only its network access for ten minutes while the real HTTPS canary stayed healthy. A synthetic private outbox pair survived five failed sends and a notifier restart. Discord accepted Down on attempt six before the first recovery attempt, then the queue emptied. Backoff added about five minutes after connectivity returned. This exercises delivery from the outbox. Check recipient order and duplicates separately. No application changes, so no repeat sandbox run.
+
+Anonymous Management route checks passed. Next review proxy mTLS and rate limiting on the edge, prepare a separate Pocket ID test user, verify boot dependencies for other staging workers and replace the transient status relay before relying on restarts. Refresh recovery materials after worker provisioning. Follow deploy/CUTOVER.md before any route change.
+
 ## Discord embeds and native staging probe · work/tianshi-sites
 
 Full Debian sandbox and ARM64 build passed. Native monitor replaced the synthetic always-up writer on staging. Confirmed timed HTTPS observations and notifier privilege boundaries. Native and watcher embeds include routed names or check labels and observation time with mentions disabled. Watcher update requires a separate host installation. Check live receipt and ordered delivery during provider downtime, boot persistence and pinned IP maintenance before release. Earlier rollback archives predate worker provisioning.
