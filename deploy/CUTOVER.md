@@ -27,6 +27,18 @@ Verify unit syntax with systemd-analyze verify and inspect the effective Wants, 
 
 ## Home
 
+### Private directory preview
+
+Run `python3 prepare_home.py /private/services.yaml /usr/share/tianshi/home /private/new-review` on the owner-controlled guest with PyYAML installed and trusted built Home assets. The output directory must be new. Use only a trusted local Homepage services file. Keep all outputs outside version control.
+
+- preview.html shows original names, descriptions and catalogue icons, including cards held for review. It uses placeholder links and no widget credentials or live readings. The browser may load catalogue icons from jsDelivr. Treat the preview as private.
+- draft.json contains private links with provisional IDs based on source order. Groups are hidden and cards are paused, invisible on Home and unpublished. It is a review file only. Do not replace the configuration document with it. Check descriptions, paths, duplicates and identifiers before any merge.
+- review.json lists exceptions by group and row position, starting at one. Resolve retired Kuma references and links with query strings or fragments manually. Monitoring targets and integration credentials are separate operator decisions.
+
+After building the frontend, run `python3 deploy/test_prepare_home.py` from the checkout with Playwright and Chromium. Tests use fictional entries.
+
+### Private routing
+
 Keep the current directory available during rehearsal. Bind the candidate HTTPS ingress only on the approved private network. Use a certificate trusted by those clients for the configured Home hostname. A private DNS alias alone does not establish certificate trust. If using a reverse proxy, give it its own trusted client certificate and explicitly configure the proxy peer in core. Overwrite X-Real-IP using the actual client address. Never accept a client-supplied forwarding chain.
 
 | Test | Expected result |

@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Private Homepage migration preview · work/tianshi-sites
+
+Added isolated preview and draft generation. Synthetic Chromium preview and test_preview.py passed. Guest draft isolation and preview checksum verified. No backend changes or repeat full sandbox. No database or routing changes. Operator confirmed the Permissions display. Next review held entries and locate the retired monitoring data offline. Treat prior credentials and webhooks as untrusted. Keep all private artifacts outside Git.
+
 ## Management upgrade and cold start · work/tianshi-sites
 
 Staging core and Management assets updated to 3d2f734. Verified served bundle checksum and OIDC scope request. After a guest reboot all five workers and the restricted relay started automatically. The existing directory returned healthy. The first publication reported unknown until the next publisher cycle, then the HTTPS canary stayed up across successive publications with fresh database observations. Pre-existing kernel mount failures remain outside the application. No application changes since the tested build, so the sandbox was not repeated. Confirm the new profile with the operator and test the proxy path and notification receipt after boot. Keep real inventory and integration credentials private. No cutovers.

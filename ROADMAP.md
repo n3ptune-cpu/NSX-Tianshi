@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] undefined
+
 - [x] Show the signed-in administrator and verified source of access separately from editable page grants.
 
 - [x] Format native and independent Discord alerts as embeds and verify a pinned staging HTTPS probe.
