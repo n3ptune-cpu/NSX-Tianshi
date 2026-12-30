@@ -1,5 +1,20 @@
 # Sandbox runtime and review guide
 
+## Encrypted recovery rehearsal
+
+Install PostgreSQL 17 client tools and Debian age. Run `bash deploy/test_backup.sh` as a non-root sandbox user with PostgreSQL 17 and age on PATH. The test creates a disposable peer-only cluster and temporary keys. The full sandbox separately checks the actual schema and runtime role boundaries.
+
+1. On a separate trusted recovery system use `age-keygen -o recovery.key` and `age-keygen -y recovery.key > backup.recipient`. Escrow the identity securely. Only the public recipient goes on the source as root-owned /etc/tianshi-backup.recipient. Verify its contents independently.
+2. The optional service template assumes a dedicated mounted destination at /mnt/tianshi-backup, a local tianshi database and peer access for tianshi-migrate as owner. Adapt the database and peer mapping before use. The root service reads /etc/tianshi and drops to the migration user for pg_dump. Keep settings files regular, self-contained and stable during backup. Preserve package versions, peer mappings, role definitions without passwords, database CONNECT restrictions, external certificates, systemd overrides and proxy settings separately in secure storage.
+3. After approval install backup.sh under /usr/local/lib/tianshi and both backup units under /etc/systemd/system as root-owned files. Run `systemctl daemon-reload`, `systemctl start tianshi-backup.service` and verify a restore before enabling `systemctl enable --now tianshi-backup.timer`. Alert independently on failed jobs and missing daily bundles. Retain protected snapshots on the destination and check capacity. Same-host storage leaves host loss uncovered. No pruning or remote transfer is automatic.
+4. On a fresh isolated guest block egress and leave all workers stopped. Verify bundle provenance against trusted storage records. Encryption alone does not authenticate the sender. Recreate original owner and runtime roles with matching names, peer mappings and no elevated runtime privileges. Use a disposable recovery database administrator via local peer authentication. Use private encrypted scratch storage for TMPDIR and the new settings directory. Run from the checkout with paths adjusted.
+
+```bash
+time bash deploy/restore.sh /run/postgresql rehearsal_one /private/recovered-settings /private/recovery.key /mnt/recovery/BUNDLE
+```
+
+5. Record elapsed time and the restored revision. Database object ownership and grants come from the dump. Reapply database-level CONNECT restrictions, check positive and negative role access, compare audit and history counts and reconcile queued deliveries before any restart. Review the extracted JSON offline, repoint to the isolated database, replace all destinations and secrets with synthetic ones and install reviewed settings root-only with mode 0600. Validate with the matching binary. Failed attempts can leave a private directory or empty database. Use fresh names and dispose of the recovery guest securely. Production restoration requires separate approval.
+
 ## Sign-in and notification checks
 
 Core limits each client to eight pending logins and twelve starts per minute. IPv6 clients share a /64 bucket. A shared NAT can hit this limit. Distributed traffic can still exhaust the global 512 pending slots. At the trusted edge use the following in the NGINX http context, then add `limit_req zone=tianshi_login burst=8 nodelay;` and `limit_req_status 429;` to the Management proxy location. Preserve all mTLS directives. Check existing inherited limits before adding location limits.

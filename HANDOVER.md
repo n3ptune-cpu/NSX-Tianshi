@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Encrypted backup tooling · work/tianshi-sites
+
+Synthetic PostgreSQL 17 and age round trip passed for revision, settings, grants, duplicate database refusal and corrupt archive rejection. No timer installed or real data accessed. Next validate the root service, storage policy and timed recovery with matching roles on an isolated fresh guest. Host loss remains uncovered without independent storage.
+
 ## Sign-in isolation and draft recovery · work/tianshi-sites
 
 Full Debian sandbox passed with PostgreSQL 17, race checks, Chromium (including expired draft recovery and active revocation), preview and pipeline replay. Private Discord names are snapshots. Generic webhooks retain IDs. No live changes. Next rehearse backups, test real group removal, proxy rate limits and mTLS, effective systemd protections, ten-minute Discord outage ordering and external watcher-host heartbeat. Shared NAT and distributed login pressure remain risks.

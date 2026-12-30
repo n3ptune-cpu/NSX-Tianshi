@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted Tianshi backup
+After=postgresql.service
+RequiresMountsFor=/mnt/tianshi-backup
+AssertPathIsMountPoint=/mnt/tianshi-backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/tianshi/backup.sh /run/postgresql tianshi /etc/tianshi /etc/tianshi-backup.recipient /mnt/tianshi-backup
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/mnt/tianshi-backup
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX

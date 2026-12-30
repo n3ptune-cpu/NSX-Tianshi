@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily encrypted Tianshi backup
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=15min
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

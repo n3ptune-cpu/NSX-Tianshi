@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Provide encrypted backup timer templates and a tested socket-only recovery script. Fresh-guest drill pending.
+
 - [x] Limit pending logins per client, resume expired drafts with identity checks and label private Discord alerts.
 
 This is a development build. Checked items describe code in the sandbox. Live acceptance is tracked separately. Tianshi watches, Fairy controls.
