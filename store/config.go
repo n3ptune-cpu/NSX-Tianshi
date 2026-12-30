@@ -28,7 +28,8 @@ func (t Timing) Valid() bool {
 }
 
 type Service struct {
-	Timing                                Timing `json:",omitzero"`
+	PageCheck                             *PageCheck `json:",omitempty"`
+	Timing                                Timing     `json:",omitzero"`
 	Paused                                bool
 	Icon                                  string `json:",omitempty"`
 	ID, Name, Description, URL, HomeGroup string
@@ -137,6 +138,14 @@ func (c Config) Validate() error {
 	services := map[string]bool{}
 
 	for _, s := range c.Services {
+		if s.PageCheck != nil {
+			if !identifier.MatchString(s.ID) || services[s.ID] || !s.Timing.Valid() || !text(s.Name, 120) ||
+				s.ShowHome || s.Published || s.HomeGroup != "" || s.URL != "" || !s.PageCheck.valid() {
+				return ErrInvalid
+			}
+			services[s.ID] = true
+			continue
+		}
 		if !s.Timing.Valid() || !identifier.MatchString(s.ID) || services[s.ID] || !text(s.Name, 120) || len(s.Description) > 500 || !home[s.HomeGroup] {
 			return ErrInvalid
 		}
@@ -153,7 +162,7 @@ func (c Config) Validate() error {
 		services[s.ID] = true
 
 	}
-	if len(c.DefaultNotice) > 2000 || c.validateSites(services) != nil {
+	if len(c.DefaultNotice) > 2000 || c.validateSites(services) != nil || !c.validPageChecks() {
 		return ErrInvalid
 	}
 	ids := map[string]bool{}

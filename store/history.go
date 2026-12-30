@@ -50,7 +50,7 @@ func (s *Store) Record(ctx context.Context, c Config, samples []Observation, now
 	var times []time.Time
 	var elapsed []int32
 	for _, x := range samples {
-		if len(routes[x.ID]) == 0 || x.Checked.After(now) || now.Sub(x.Checked) >= time.Hour {
+		if _, ok := routes[x.ID]; !ok || x.Checked.After(now) || now.Sub(x.Checked) >= time.Hour {
 			continue
 		}
 		if x.MS < 0 || x.MS > 60000 {

@@ -1,0 +1,232 @@
+package store
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"net/netip"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// PageRule is an installation boundary shared by core and monitor. A page
+// administrator can assign a zone, but cannot extend its allowed destinations.
+type PageRule struct {
+	Limit                  int
+	Zone, Kind, Host, Path string
+	Network                netip.Prefix
+	Port                   uint16
+}
+
+// Each zone belongs to at most one page. Reserve its budget before dispatch
+// so another page cannot consume it by adding checks.
+func PageBudgets(rules []PageRule) (map[string]int, error) {
+	b := map[string]int{}
+	for _, r := range rules {
+		if !identifier.MatchString(r.Zone) || r.Limit < 1 || r.Limit > 256 || b[r.Zone] != 0 && b[r.Zone] != r.Limit || !r.Network.IsValid() || r.Network.Bits() == 0 || r.Network.Masked() != r.Network {
+			return nil, ErrInvalid
+		}
+		b[r.Zone] = r.Limit
+	}
+	return b, nil
+}
+
+type PageCheck struct {
+	Site, Zone, Kind, IP, Host, Path string
+	Port                             uint16
+	Seconds                          int
+	Label, Group                     string
+	Listed, History                  bool
+}
+
+var checkHost = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}[a-zA-Z0-9]$")
+var checkPath = regexp.MustCompile("^/[a-zA-Z0-9._~/-]{0,511}$")
+
+func (p PageCheck) valid() bool {
+	ip, err := netip.ParseAddr(p.IP)
+	if err != nil || ip.Zone() != "" || !ip.IsGlobalUnicast() || ip.Is4In6() || ip.String() != p.IP || p.IP == "100.100.100.100" ||
+		!identifier.MatchString(p.Zone) || !identifier.MatchString(p.Site) || p.Seconds < 1 || p.Seconds > 5 ||
+		len(p.Label) > 120 || len(p.Group) > 100 || p.Listed && (!text(p.Label, 120) || !text(p.Group, 100)) || p.History && !p.Listed {
+		return false
+	}
+	hostOK := checkHost.MatchString(p.Host) && !strings.Contains(p.Host, "..")
+	switch p.Kind {
+	case "ping":
+		return p.Port == 0 && p.Host == "" && p.Path == "" && p.Seconds == 5
+	case "tcp":
+		return p.Port > 0 && p.Host == "" && p.Path == ""
+	case "dns":
+		_, err := netip.ParseAddr(p.Host)
+		return p.Port == 53 && hostOK && strings.Contains(p.Host, ".") && err != nil && p.Path == ""
+	case "https", "http":
+		if h, e := netip.ParseAddr(p.Host); e == nil {
+			hostOK = h == ip
+		}
+		return hostOK && p.Port > 0 && checkPath.MatchString(p.Path) && !strings.Contains(p.Path, "..") && !strings.Contains(p.Path, "//")
+	}
+	return false
+}
+
+func (p PageCheck) Allowed(rules []PageRule) bool {
+	if !p.valid() {
+		return false
+	}
+	ip, _ := netip.ParseAddr(p.IP)
+	for _, r := range rules {
+		if r.Zone == p.Zone && r.Kind == p.Kind && r.Network.IsValid() && r.Network.Bits() > 0 && r.Network.Contains(ip) &&
+			r.Port == p.Port && r.Host == p.Host && r.Path == p.Path {
+			return true
+		}
+	}
+	return false
+}
+
+func (c Config) validPageChecks() bool {
+	zones := map[string]string{}
+	owners := map[string]bool{}
+	links := map[string][]string{}
+	for _, site := range c.Sites {
+		if site.Zone != "" && (!identifier.MatchString(site.Zone) || owners[site.Zone]) {
+			return false
+		}
+		owners[site.Zone] = true
+		zones[site.ID] = site.Zone
+		for _, l := range site.Listings {
+			links[l.ServiceID] = append(links[l.ServiceID], site.ID)
+		}
+	}
+	for _, s := range c.Services {
+		p := s.PageCheck
+		if p == nil {
+			continue
+		}
+		if !strings.HasPrefix(s.ID, "pc-") || zones[p.Site] != p.Zone || (len(links[s.ID]) > 0) != p.Listed {
+			return false
+		}
+		if p.Listed && (len(links[s.ID]) != 1 || links[s.ID][0] != p.Site) {
+			return false
+		}
+	}
+	return true
+}
+
+type checkInput struct {
+	ID, Name string
+	Target   PageCheck
+	Timing   Timing
+	Paused   bool
+}
+
+func (s *Store) applyManaged(c *Config, m change, issuer string, admin bool, roles map[string]string) error {
+	if m.Kind != "page-check" && m.Kind != "remove-check" {
+		if m.Kind == "site" && admin {
+			// Page listings owned by the check editor are preserved when editing the legacy list.
+			var keep []Listing
+			for _, site := range c.Sites {
+				if site.ID == m.ID {
+					for _, l := range site.Listings {
+						for _, v := range c.Services {
+							if v.ID == l.ServiceID && v.PageCheck != nil {
+								keep = append(keep, l)
+							}
+						}
+					}
+				}
+			}
+			if err := c.applySite(m, issuer, admin, roles); err != nil {
+				return err
+			}
+			for i, site := range c.Sites {
+				if site.ID == m.ID {
+					if site.Zone != "" && !slices.ContainsFunc(s.PageRules, func(r PageRule) bool { return r.Zone == site.Zone }) {
+						return ErrInvalid
+					}
+					for _, l := range site.Listings {
+						if strings.HasPrefix(l.ServiceID, "pc-") {
+							return ErrInvalid
+						}
+					}
+					c.Sites[i].Listings = append(site.Listings, keep...)
+				}
+			}
+			return nil
+		}
+		return c.applySite(m, issuer, admin, roles)
+	}
+	if !admin && roles[m.ID] != "editor" || !m.Approved {
+		return ErrInvalid
+	}
+	n := slices.IndexFunc(c.Sites, func(x Site) bool { return x.ID == m.ID })
+	if n < 0 {
+		return ErrInvalid
+	}
+	site := &c.Sites[n]
+	var x checkInput
+	if decodeOne(strings.NewReader(string(m.Value)), &x) != nil {
+		return ErrInvalid
+	}
+	var old *PageCheck
+	pos := -1
+	if x.ID != "" {
+		pos = slices.IndexFunc(c.Services, func(v Service) bool { return v.ID == x.ID })
+		if pos < 0 {
+			return ErrInvalid
+		}
+		old = c.Services[pos].PageCheck
+		if old == nil || old.Site != site.ID {
+			return ErrInvalid
+		}
+	}
+	if m.Kind == "remove-check" {
+		if pos < 0 {
+			return ErrInvalid
+		}
+		c.Services = slices.Delete(c.Services, pos, pos+1)
+	} else {
+		p := x.Target
+		if p.Site != site.ID || p.Zone != site.Zone || !p.Allowed(s.PageRules) || !text(x.Name, 120) || !x.Timing.Valid() {
+			return ErrInvalid
+		}
+		v := Service{Name: x.Name, ID: x.ID, Paused: x.Paused, Timing: x.Timing, PageCheck: &p}
+		if old == nil || old.IP != p.IP || old.Port != p.Port || old.Host != p.Host || old.Path != p.Path || old.Kind != p.Kind {
+			var b [16]byte
+			if _, e := rand.Read(b[:]); e != nil {
+				return e
+			}
+			v.ID = "pc-" + hex.EncodeToString(b[:])
+		}
+		if pos < 0 {
+			budgets, err := PageBudgets(s.PageRules)
+			if err != nil {
+				return err
+			}
+			for _, other := range c.Services {
+				if other.PageCheck != nil && other.PageCheck.Site == site.ID {
+					budgets[site.Zone]--
+					if other.Name == x.Name {
+						return ErrInvalid
+					}
+				}
+			}
+			if len(c.Services) >= 256 || budgets[site.Zone] <= 0 {
+				return ErrInvalid
+			}
+			c.Services = append(c.Services, v)
+		} else {
+			c.Services[pos] = v
+		}
+		if p.Listed {
+			l := Listing{ServiceID: v.ID, Label: p.Label, Group: p.Group, History: p.History}
+			for i, item := range site.Listings {
+				if item.ServiceID == x.ID {
+					site.Listings[i] = l
+					return nil
+				}
+			}
+			site.Listings = append(site.Listings, l)
+			return nil
+		}
+	}
+	site.Listings = slices.DeleteFunc(site.Listings, func(l Listing) bool { return l.ServiceID == x.ID })
+	return nil
+}

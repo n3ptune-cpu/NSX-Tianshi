@@ -187,9 +187,11 @@ func notificationSender(raw string, endpoint netip.AddrPort, token string, disco
 
 // Control contains IDs, activation and timing only. The operator registry remains authoritative.
 type Control struct {
-	Expires time.Time
-	Active  map[string]bool
-	Timing  map[string]store.Timing `json:",omitempty"`
+	PageActive []string                   `json:",omitempty"`
+	PageChecks map[string]store.PageCheck `json:",omitempty"`
+	Expires    time.Time
+	Active     map[string]bool
+	Timing     map[string]store.Timing `json:",omitempty"`
 }
 
 func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
@@ -200,6 +202,18 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 	control := Control{Expires: time.Now().Add(90 * time.Second), Active: map[string]bool{}, Timing: map[string]store.Timing{}}
 	for _, s := range c.Services {
 		control.Active[s.ID] = !s.Paused
+		if s.PageCheck != nil {
+			if control.PageChecks == nil {
+				control.PageChecks = map[string]store.PageCheck{}
+			}
+			p := *s.PageCheck
+			p.Label, p.Group, p.Listed, p.History = "", "", false, false
+			control.PageChecks[s.ID] = p
+			control.Active[s.ID] = false
+			if !s.Paused {
+				control.PageActive = append(control.PageActive, s.ID)
+			}
+		}
 		if s.Timing != (store.Timing{}) {
 			control.Timing[s.ID] = s.Timing
 		}

@@ -16,8 +16,9 @@ import (
 var ErrConflict = errors.New("configuration was changed by another editor")
 
 type Store struct {
-	pool   *pgxpool.Pool
-	limits deliveryLimits
+	PageRules []PageRule
+	pool      *pgxpool.Pool
+	limits    deliveryLimits
 }
 
 func Open(ctx context.Context, socket, role, database string) (*Store, error) {

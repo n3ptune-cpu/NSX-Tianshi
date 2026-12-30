@@ -27,6 +27,7 @@ type pageHook struct {
 	Endpoint                        netip.AddrPort
 }
 type settings struct {
+	PageRules                        []store.PageRule
 	PageDiscord                      []pageHook
 	Socket, Role, Database           string
 	Listen                           netip.AddrPort
@@ -84,6 +85,9 @@ func run(ctx context.Context, role string, s settings) error {
 		if err != nil {
 			return err
 		}
+		if err := c.EnablePages(control, s.PageRules, s.Parallelism); err != nil {
+			return err
+		}
 		if err := c.Export(measurements); err != nil {
 			return err
 		}
@@ -117,6 +121,10 @@ func run(ctx context.Context, role string, s settings) error {
 	case "migrate":
 		return db.Migrate(ctx)
 	case "core":
+		if _, err := store.PageBudgets(s.PageRules); err != nil {
+			return err
+		}
+		db.PageRules = s.PageRules
 		if len(s.Access.Proxies) == 0 {
 			return invalid
 		}

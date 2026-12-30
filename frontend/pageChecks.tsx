@@ -1,0 +1,84 @@
+import {useEffect,useState} from 'react'
+import {serverClock} from './shared'
+import type {Item} from './management'
+import type {Site} from './studio'
+
+export type Rule={Limit:number,Zone:string,Kind:string,Host:string,Path:string,Network:string,Port:number}
+export type PageTarget=Omit<Rule,'Network'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
+type Props={site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
+const describe=(r:Rule)=>[r.Kind.toUpperCase(),r.Host+r.Path,r.Network,r.Port?'port '+r.Port:''].filter(Boolean).join(' · ')
+const literal=(r?:Rule)=>r?.Network.replace(/\/(32|128)$/, '')??''
+
+export function PageChecks({site,checks,rules,busy,close,save}:Props){
+ const [draft,set]=useState<Item>(),[choice,choose]=useState(-1)
+ const [listed,list]=useState(false)
+ const [readings,read]=useState<Record<string,{State:string,MS:number,Checked:string}[]>>({})
+ const [now,clock]=useState<()=>number>(()=>Date.now)
+ const [problem,fail]=useState(false)
+ useEffect(()=>{
+   const abort=new AbortController()
+   let timer=0
+   async function load(){
+     try{
+       const r=await fetch('/api/manage/config?view=page-checks&site='+encodeURIComponent(site.ID),{signal:abort.signal,cache:'no-store',redirect:'error'})
+       if(!r.ok)throw Error()
+       clock(()=>serverClock(r));read(await r.json());fail(false)
+     }catch{fail(true)}
+     if(!abort.signal.aborted)timer=window.setTimeout(load,30000)
+   }
+   load()
+   return ()=>{abort.abort();clearTimeout(timer)}
+ },[site.ID])
+ function edit(item:Item,copy=false){
+   const t=item.PageCheck
+   const i=t?rules.findIndex(r=>r.Kind===t.Kind&&r.Host===t.Host&&r.Path===t.Path&&r.Port===t.Port&&literal(r)===t.IP):0
+   choose(i>=0?i:t?rules.findIndex(r=>r.Kind===t.Kind&&r.Host===t.Host&&r.Path===t.Path&&r.Port===t.Port):-1)
+   set(copy?{...item,ID:'',Name:item.Name+' copy',Paused:true}:item)
+   list(!copy&&!!t?.Listed)
+ }
+ const r=rules[choice],t=draft?.PageCheck
+ return <div className="scroll editor pageChecks">
+ <div className="row"><h2>{site.Theme.Title||site.Slug} · Monitors</h2><button disabled={busy} onClick={close}>Back to pages</button></div>
+ {!draft?<section>
+  <div className="row"><strong>{checks.length} of {rules[0]?.Limit??0} checks</strong><button className="primary" disabled={busy||!rules.length||checks.length>=rules[0].Limit} onClick={()=>edit({ID:'',Paused:true})}>Add monitor</button></div>
+  {!rules.length&&<p>No monitoring network assigned. An administrator can assign one under Services &amp; address.</p>}
+  {problem&&<p role="alert">Readings unavailable. Refresh your session to try again.</p>}
+  {checks.map(x=>{
+    const v=x.PageCheck!,last=readings[x.ID]?.at(-1)
+    return <article className="assignment" key={x.ID}><div className="row">
+     <strong>{x.Name}</strong><span>{x.Paused?'Paused':problem||!last||Math.abs(now()-Date.parse(last.Checked))>90000?'Unknown':last.State+' · '+last.MS+' ms'}</span>
+     </div><p>{v.Kind.toUpperCase()} · {v.Host||v.IP}{v.Path} · {v.Listed?v.Group+' / '+v.Label:'Unlisted'}</p>
+     <div className="row"><button disabled={busy} onClick={()=>edit(x)}>Edit</button>
+     <button disabled={busy} onClick={()=>edit(x,true)}>Duplicate</button>
+     <button disabled={busy} onClick={()=>{if(confirm('Delete '+x.Name+' and remove its listing from this page?'))void save('remove-check',site.ID,{ID:x.ID},true)}}>Delete</button></div>
+    </article>
+  })}
+ </section>:<form onSubmit={e=>{
+    e.preventDefault()
+    if(!r||busy)return
+    const f=new FormData(e.currentTarget),str=(k:string)=>String(f.get(k)??'').trim()
+    const Target:PageTarget={Site:site.ID,Zone:r.Zone,Kind:r.Kind,Host:r.Host,Path:r.Path,Port:r.Port,IP:str('IP'),Seconds:r.Kind==='ping'?5:Number(str('Seconds')),Listed:listed,Label:str('Label'),Group:str('Group'),History:listed&&f.has('History')}
+    if(listed&&!confirm('Display '+Target.Group+' / '+Target.Label+' on '+site.Theme.Title+(Target.History?' with history?':'?')))return
+    void save('page-check',site.ID,{ID:draft.ID,Name:str('Name'),Target,Timing:{IntervalSeconds:Number(str('Interval')),FailureThreshold:Number(str('Threshold'))},Paused:f.has('Paused')},true)
+ }}>
+ <fieldset disabled={busy} className="spread"><section>
+ <h2>{draft.ID?'Edit monitor':'Add monitor'}</h2>
+ <label>Monitor name<input name="Name" required maxLength={120} defaultValue={draft.Name}/></label>
+ <label>Check and network<select required value={choice<0?'':choice} onChange={e=>choose(Number(e.target.value))}>
+ <option value="" disabled>Choose destination</option>{rules.map((x,i)=><option key={i} value={i}>{describe(x)}</option>)}</select></label>
+ {r&&<label>Pinned IP address<input key={choice} name="IP" required defaultValue={literal(r)!==r.Network?literal(r):t?.IP??''} readOnly={literal(r)!==r.Network} placeholder={r.Network}/></label>}
+ {draft.ID&&<small>Changing the destination starts a new history.</small>}
+ <label>Check interval<select name="Interval" defaultValue={draft.Timing?.IntervalSeconds||60}><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
+ <label>Consecutive failures<select name="Threshold" defaultValue={draft.Timing?.FailureThreshold||2}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+ {r?.Kind!=='ping'&&<label>Timeout in seconds<input name="Seconds" required type="number" min="1" max="5" defaultValue={t?.Seconds||5}/></label>}
+ <label><input type="checkbox" name="Paused" defaultChecked={draft.Paused}/> Pause checks</label>
+ </section><section><h2>Visibility</h2>
+ <label><input type="checkbox" checked={listed} onChange={e=>list(e.target.checked)}/> Show on this status page</label>
+ {listed&&<><label>Public label<input required name="Label" maxLength={120} defaultValue={t?.Label}/></label>
+ <label>Display group<input required name="Group" maxLength={100} defaultValue={t?.Group||'Services'}/></label>
+ <label><input type="checkbox" name="History" defaultChecked={t?.History}/> Share 30 days of history</label></>}
+ <small>Only the public label and group identify this check on the page. Addresses stay private.</small></section></fieldset>
+ <div className="row editorActions"><button type="button" disabled={busy} onClick={()=>set(undefined)}>Cancel</button><button type="submit" disabled={!r||busy}>Save monitor</button></div>
+ </form>}
+ </div>
+}

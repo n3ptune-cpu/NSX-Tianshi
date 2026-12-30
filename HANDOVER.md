@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Page monitor development checkpoint · work/tianshi-sites
+
+Work in progress, no rollout. User requires normal operations in Management without CLI or approval per check. Named status pages now have an editor and admin page-check workflow. The global default and imported shared services remain separate. Core and monitor require matching independent PageRules with Zone, Limit, Kind, Network, Port, Host and Path. No rules means denied. Admin assigns a unique zone in Services & address. Editors manage only within that zone. Still needs dashboard policy provisioning, migration mapping, end-to-end live worker dispatch tests and review of quotas, cleanup, stale control and publication. Existing staging monitors remain paused. Go tests, disposable PostgreSQL 17 and Chromium at four widths passed before quota and clock refinements. Repeat the full sandbox before staging. No live probes or production changes.
+
 ## Staging ICMP socket permission · work/tianshi-sites
 
 A dedicated monitor group range was configured in the staging guest and persisted in sysctl.d. Opening an unprivileged IPv4 ping socket succeeded as monitor and failed as core. No packets sent, imported checks still paused. No code change or repeat sandbox run. Confirm after reboot and check authorized reachability, egress denial and thresholds before activation. Reconcile private worksheet overrides before using destination data.

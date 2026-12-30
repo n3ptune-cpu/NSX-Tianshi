@@ -15,6 +15,7 @@ type Listing struct {
 }
 
 type Site struct {
+	Zone             string `json:",omitempty"`
 	ID, Slug, Notice string
 	Enabled, Alerts  bool
 	Theme            Theme
@@ -147,6 +148,11 @@ func (s *Store) Delegated(ctx context.Context, issuer, actor string) bool {
 // inventory, monitor IDs, grants, other themes or the default page by accident.
 func (c Config) scoped(roles map[string]string) Config {
 	var out Config
+	for _, s := range c.Services {
+		if s.PageCheck != nil && roles[s.PageCheck.Site] == "editor" {
+			out.Services = append(out.Services, s)
+		}
+	}
 	for _, e := range c.Events {
 		if e.NoticeOnly && e.ServiceID == "" && roles[e.Page()] == "responder" {
 			out.Events = append(out.Events, e)
@@ -159,6 +165,9 @@ func (c Config) scoped(roles map[string]string) Config {
 	for _, site := range c.Sites {
 		if roles[site.ID] != "" {
 			site.Listings = nil
+			if roles[site.ID] != "editor" {
+				site.Zone = ""
+			}
 			site.Alerts = false
 			out.Sites = append(out.Sites, site)
 		}
@@ -200,6 +209,9 @@ func prepareImage(t *Theme, old Theme) error {
 // Responders can post page-wide updates only. Check both the new destination
 // and the stored record so a guessed ID cannot move another page's event.
 func (c Config) delegatedChange(m change, roles map[string]string) bool {
+	if m.Kind == "page-check" || m.Kind == "remove-check" {
+		return roles[m.ID] == "editor"
+	}
 	if m.Kind == "presentation" {
 		return roles[m.ID] == "editor"
 	}
@@ -244,6 +256,8 @@ func (c *Config) applySite(m change, issuer string, admin bool, roles map[string
 	}
 	parse := func(dst any) error { return decodeOne(strings.NewReader(string(m.Value)), dst) }
 	switch m.Kind {
+	case "page-check", "remove-check":
+		return ErrInvalid // handled only by Store with its independent network policy
 	case "delete-event":
 		if !admin || !m.Approved {
 			return ErrInvalid

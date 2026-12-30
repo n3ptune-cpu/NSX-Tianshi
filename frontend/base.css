@@ -348,3 +348,8 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .checkTiming label{display:grid;min-width:0;gap:6px;flex:1 1 190px}
 .checkTiming select{width:100%;min-width:0}
 .checkTiming small{flex-basis:100%}
+.pageChecks{overflow-wrap:anywhere}
+.pageChecks :is(section,select,form,fieldset){min-width:0;max-width:100%}
+.pageChecks .row{flex-wrap:wrap}
+.pageChecks form{display:grid;gap:16px}
+.pageChecks .assignment{padding-block:16px}

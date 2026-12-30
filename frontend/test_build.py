@@ -32,6 +32,8 @@ with sync_playwright() as pw:
                     return route.fulfill(path=root / app / (url.path[1:] or "index.html"))
                 if app=="management" and url.query=="view=monitors":
                     return route.fulfill(json={"149":[{"State":"up","Checked":datetime.now(timezone.utc).isoformat(),"MS":21}]},headers={"X-Tianshi-Exhausted":"0"})
+                if app=="management" and url.query=="view=page-checks&site=one":
+                    return route.fulfill(json={})
                 if app=="management" and url.path=="/auth/branding":
                     return route.fulfill(json={})
                 if url.path != endpoint:
@@ -251,6 +253,23 @@ with sync_playwright() as pw:
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()
                     assert p.get_by_text("Appearance & notice",exact=True).count()==int(role=="editor")
+                    assert p.get_by_text("Page monitors",exact=True).count()==int(role=="editor")
+                    if role=="editor":
+                        scoped["Config"]["Sites"][0]["Zone"]="demo"
+                        rule=dict(Limit=2,Kind="tcp",Network="192.0.2.0/24",Port=443,Zone="demo",Host="",Path="")
+                        visit(dict(scoped,Roles={"one":role},PageRules=[rule]),"Studio")
+                        p.get_by_text("Page monitors",exact=True).click()
+                        p.get_by_role("button",name="Add monitor").click()
+                        p.get_by_label("Monitor name").fill("Private check")
+                        p.get_by_label("Pinned IP address").fill("192.0.2.7")
+                        assert p.locator(".pageChecks").evaluate("e=>e.scrollWidth<=e.clientWidth")
+                        with p.expect_request(lambda r:r.method=="POST") as pending:
+                            p.get_by_role("button",name="Save monitor").click()
+                        body=pending.value.post_data_json
+                        assert body["Kind"]=="page-check" and body["ID"]=="one"
+                        assert body["Value"]["Paused"] and not body["Value"]["Target"]["Listed"]
+                        assert body["Value"]["Target"]["IP"]=="192.0.2.7"
+                        p.get_by_text("Saved",exact=True).first.wait_for()
                     assert bool(p.locator('nav button[aria-label="Incidents & maintenance"]').count())==(role=="responder")
                     if role=="responder":
                         if width<=760:

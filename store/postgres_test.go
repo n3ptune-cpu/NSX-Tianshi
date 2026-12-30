@@ -426,5 +426,6 @@ func TestPostgres(t *testing.T) {
 	if err != nil || saved.Services[0].Timing != (Timing{60, 3}) {
 		t.Fatal("timing round trip", err)
 	}
+	exercisePageChecks(t, ctx, s, request)
 	rehearseStorage(t, ctx, s, cluster.Dir, cluster.User, cluster.Run)
 }

@@ -58,7 +58,7 @@ func (c *Config) apply(m change) error {
 		return c.groupAction(m.ID, m.Kind, x.Action, x.Service)
 	case "service":
 		var x Service
-		if parse(&x) != nil || (x.Published && !m.Approved) || (x.ShareHistory && !x.Published) {
+		if parse(&x) != nil || x.PageCheck != nil || (x.Published && !m.Approved) || (x.ShareHistory && !x.Published) {
 			return ErrInvalid
 		}
 		icon, err := normalizeIcon(x.Icon)
@@ -70,6 +70,9 @@ func (c *Config) apply(m change) error {
 		x.Timing = Timing{}
 		for _, old := range c.Services {
 			if old.ID == x.ID {
+				if old.PageCheck != nil {
+					return ErrInvalid
+				}
 				x.Paused = old.Paused
 				x.Timing = old.Timing
 			}
@@ -201,12 +204,33 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		http.Error(w, "Forbidden", 403)
 		return
 	}
+	if r.Method == "GET" && r.URL.Query().Get("view") == "page-checks" {
+		site := r.URL.Query().Get("site")
+		if site == "" || !admin && roles[site] != "editor" {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		var subset Config
+		for _, v := range c.Services {
+			if v.PageCheck != nil && v.PageCheck.Site == site {
+				subset.Services = append(subset.Services, v)
+			}
+		}
+		recent, err := s.RecentChecks(ctx, subset)
+		if err != nil {
+			http.Error(w, "Unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(recent)
+		return
+	}
 	if r.Method == "POST" {
 		if *m.Revision != rev {
 			http.Error(w, "Reload before editing", 409)
 			return
 		}
-		if c.applySite(m, issuer, admin, roles) != nil {
+		if s.applyManaged(&c, m, issuer, admin, roles) != nil {
 			http.Error(w, "Invalid change", 400)
 			return
 		}
@@ -231,6 +255,18 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 	if !admin {
 		c = c.scoped(roles)
 	}
+	var rules []PageRule
+	for _, r := range s.PageRules {
+		visible := admin
+		for _, p := range c.Sites {
+			if p.Zone == r.Zone && roles[p.ID] == "editor" {
+				visible = true
+			}
+		}
+		if visible {
+			rules = append(rules, r)
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
 		Revision      int64
@@ -239,5 +275,6 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		Access        *membership.AdminView `json:"Access,omitempty"`
 		Admin         bool
 		Roles         map[string]string
-	}{rev, c, admin && membership.From(ctx) != nil, membership.View(ctx), admin, roles})
+		PageRules     []PageRule `json:",omitempty"`
+	}{rev, c, admin && membership.From(ctx) != nil, membership.View(ctx), admin, roles, rules})
 }

@@ -2,7 +2,8 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Mark,mount,useTheme,type Theme} from './shared'
 import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
-export type Item=Theme & {Timing?:{IntervalSeconds:number,FailureThreshold:number},Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
+import {PageChecks,type PageTarget,type Rule} from './pageChecks'
+export type Item=Theme & {PageMode?:boolean,PageCheck?:PageTarget,Timing?:{IntervalSeconds:number,FailureThreshold:number},Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  HomeStats?:boolean,HomeUptime?:boolean,ClusterStats?:boolean,ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
@@ -48,6 +49,7 @@ function Management(){
    return ()=>media.removeEventListener('change',close)
  },[])
  const [groupsEnabled,enableGroups]=useState(false)
+ const [rules,setRules]=useState<Rule[]>([])
  const [access,setAccess]=useState<AdminAccess>()
  const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({}),[waiting,setWaiting]=useState(false)
  const [cfg,configure]=useState<Config>(),[rev,version]=useState(0),[csrf,token]=useState('')
@@ -67,9 +69,9 @@ function Management(){
      notify(body.Revision===rev?'Session restored. Review your draft before saving.':'Another editor saved changes. Copy your draft and reload before editing.')
    }catch{notify('Sign in with the original account and permissions, then try again.')}finally{lock(false)}
  }
- function accept(body:{Access?:AdminAccess,Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
+ function accept(body:{PageRules?:Rule[],Access?:AdminAccess,Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
-   setAccess(body.Access);enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
+   setRules(body.PageRules??[]);setAccess(body.Access);enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
    if(body.Admin!==true&&page!==3)go(6)
    version(body.Revision);configure(body.Config)
  }
@@ -95,7 +97,7 @@ function Management(){
  useTheme(cfg?cfg.Management:branding,'#000000','#7aa2ff',!cfg)
  if(!cfg)return <AccessScreen waiting={waiting} detail={message}/>
  if(!admin&&Object.keys(roles).length===0)return <AccessScreen waiting/>
- const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=cfg.Services??[]
+ const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=(cfg.Services??[]).filter(s=>!s.PageCheck)
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
  function publicPages(item:Item){
    return sites.filter(site=>site.ID==='default'
@@ -140,7 +142,7 @@ function Management(){
    else if(page===3)Value={ID,SiteID:eventSite?.ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
    else if(page===4)Value=style
-   else if(page===6)Value={ID,Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
+   else if(page===6)Value={ID,Zone:str('Zone'),Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
    else if(page===8)Value={ID,Group:str('Principal')==='group',Subject:str('Subject'),SiteID:str('SiteID'),Role:str('Role')}
    else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact'),Clock:f.has('Clock'),Hour12:f.has('Hour12'),SameTab:f.has('SameTab'),Alphabetical:f.has('Alphabetical'),HideIcons:f.has('HideIcons'),Columns:Number(str('Columns'))}
    let image=''
@@ -184,7 +186,7 @@ function Management(){
        body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
      if(res.status===401||res.status===403){if(draft)reauth(true);else configure(undefined);notify('Please sign in again. Your changes were not saved.');return}
-     if(res.status===422||res.status===400){notify(page===3?'Check event details. New events are limited to 100 per page and 500 overall.':page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
+     if(res.status===422||res.status===400){notify(page===3?'Check event details. New events are limited to 100 per page and 500 overall.':draft?.PageMode?'Check the network, IP address, name and page limits.':page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
      accept(await res.json());if(Kind==='presentation'&&!admin)go(6);edit(undefined);search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
@@ -269,7 +271,7 @@ function Management(){
         }catch{notify('Sign-out could not be confirmed. Please retry.');lock(false)}
       }}><Mark kind="exit"/>Sign out</button></div>
  {message&&<div role="status">{message}</div>}
- {page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ {draft?.PageMode&&draft.Site?<PageChecks site={draft.Site} rules={rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>
@@ -308,7 +310,7 @@ function Management(){
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
  {page===4&&<Appearance signIn={!draft.Site&&draft.ID==='SignIn'} value={draft} home={draft.ID==='Home'&&!draft.Site} publicPage={!!draft.Site} notice={draft.Notice}/>}
- {page===6&&<SiteSettings site={draft.Site??{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
+ {page===6&&<SiteSettings zones={[...new Set(rules.map(r=>r.Zone))]} site={draft.Site?{...draft.Site,Listings:draft.Site.Listings?.filter(l=>services.some(s=>s.ID===l.ServiceID))}:{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
  {page===8&&<section><h2>Assign page access</h2>
  <label>Assign to<select name="Principal" defaultValue={(draft.Grant?draft.Grant.Group:groupsEnabled)?'group':'user'}>
  <option value="group" disabled={!groupsEnabled&&!draft.Grant?.Group}>Pocket ID group</option><option value="user">Individual user</option></select></label>
@@ -316,7 +318,7 @@ function Management(){
  <small>{groupsEnabled?'Use the exact group name from Pocket ID or the user’s sub for an individual grant. Conflicting roles deny access to that page.':'Group access is disabled. Configure Access.AdminGroups or Access.UseGroups on the server and sign in again.'}</small>
  <label>Page<select name="SiteID" required defaultValue={draft.Grant?.SiteID||''}><option value="">Choose page</option>{sites.map(v=><option key={v.ID} value={v.ID}>{v.Theme.Title||'Status'} /{v.Slug}</option>)}</select></label>
  <label>Role<select name="Role" defaultValue={draft.Grant?.Role||'viewer'}><option value="viewer">Viewer</option><option value="editor">Editor</option><option value="responder">Responder</option></select></label>
- <small>Viewers can inspect the assigned page settings. Editors can also change the notice and design. Responders can post and update page-wide incidents and maintenance. Administrators control membership, publishing and permissions.</small></section>}
+ <small>Viewers can inspect the assigned page settings. Editors can manage page checks in assigned networks, notices and design. Responders can post and update page-wide incidents and maintenance. Administrators control membership, publishing and permissions.</small></section>}
  {page===5&&<div className="spread preferences"><section><h2>Home layout</h2>
  <label>Group columns<select name="Columns" defaultValue={draft.Columns??0}>{[0,1,2,3,4,5,6].map(n=><option key={n} value={n}>{n||'Automatic'}</option>)}</select></label>
  {check('Compact','Compact rows')}{check('HideIcons','Hide service icons')}{check('Alphabetical','Sort services A–Z')}{check('SameTab','Open services in this tab')}
@@ -352,6 +354,7 @@ function Management(){
  {admin&&<details className="pageAlerts"><summary>Discord · {x.Site.Alerts?'Enabled':'Off'}</summary>
  <p>Page ID <code>{x.ID}</code></p><small>Configure this ID in the notifier credential first. Only published services use this channel. Page maintenance suppresses alerts for this page.</small>
  <button disabled={busy} onClick={()=>{if(confirm((x.Site?.Alerts?'Disable':'Enable')+' Discord outage and recovery alerts for '+pageName(x.ID)+'?'))void submit('alerts',x.ID,{Enabled:!x.Site?.Alerts},true)}}>{x.Site.Alerts?'Disable alerts':'Enable alerts'}</button></details>}
+ {(admin||roles[x.ID]==='editor')&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit({...x,PageMode:true})}>Page monitors</button>}
  {admin&&x.ID!=='default'&&<button disabled={busy} onClick={()=>edit(x)}>Services & address</button>}
  {admin||roles[x.ID]==='editor'?<button disabled={busy} onClick={()=>design(x.Site!)}>Appearance & notice</button>:<details><summary>View settings</summary><p>{x.Site.Notice||'No notice'}</p><small>{x.Site.Theme.Font||'System'} · {x.Site.Theme.WallpaperID||'flat'}</small></details>}</>:
  <>{x.Grant&&<><small>{x.Grant.Group?'Group':'User'} · {sites.find(v=>v.ID===x.Grant?.SiteID)?.Theme.Title||'Status'} · {x.Grant.Role}</small>

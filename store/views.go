@@ -71,6 +71,9 @@ func inventory(c Config) map[string][]entry {
 	}
 	rows := []entry{}
 	for _, s := range c.Services {
+		if s.PageCheck != nil {
+			continue
+		}
 		var label *string
 		if name, ok := status[s.StatusGroup]; ok && s.Published {
 			label = &name

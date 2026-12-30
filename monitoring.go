@@ -41,6 +41,7 @@ type checkSeries struct {
 }
 
 type Collector struct {
+	pages     *pageWorker
 	mu        sync.RWMutex
 	series    map[string]*checkSeries
 	threshold int
@@ -90,7 +91,7 @@ func (c *Collector) RunLimited(ctx context.Context, interval time.Duration, para
 		s.failures = 0
 		s.state = "unknown"
 	}
-	slots := make(chan struct{}, min(parallelism, len(c.series)))
+	slots := make(chan struct{}, min(parallelism, 256))
 	c.mu.Unlock()
 	var workers sync.WaitGroup
 	for _, series := range c.series {
@@ -125,6 +126,9 @@ func (c *Collector) RunLimited(ctx context.Context, interval time.Duration, para
 				}
 			}
 		})
+	}
+	if c.pages != nil {
+		c.runPages(ctx, slots, &workers)
 	}
 	workers.Wait()
 	c.mu.Lock()
