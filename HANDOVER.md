@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Staging monitor upgrade · work/tianshi-sites
+
+Only the staging monitor was switched to the checksum-verified b7ab6f0 build. The prior unit override was retained for rollback. A new HTTPS canary observation persisted as up and the feed stayed isolated. Imported checks remained paused, hidden and unpublished with no observations. No source changes or repeat sandbox run for this operational check. Live DNS, ICMP, HTTP policies and destination approvals remain pending. Review the scoped private inventory before activation.
+
 ## Paused staging import · work/tianshi-sites
 
 The scoped staging importer validates ownership and keeps new pages disabled and checks private and paused. The full Debian sandbox passed including PostgreSQL 17 import, race, recovery and browser tests. The approved staging import followed encrypted backup verification. Stored isolation and canary continuity were checked. No live destination tests, monitor upgrade or public cutover in this milestone. Next review pinned targets, response policies, timing and held entries privately before scheduling any checks. Verify page listings and delegated access separately.

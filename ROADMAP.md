@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Verify the policy-capable staging monitor with the existing canary while imported checks remain paused.
+
 - [x] Add nested offline counts and a revision-bound staging importer with explicit holds and disposable PostgreSQL coverage.
 
 - [x] Support pinned DNS A, exact HTTP status lists, one approved same-origin redirect and bounded worker deadlines.
