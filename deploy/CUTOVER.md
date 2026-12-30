@@ -9,6 +9,22 @@ Use synthetic fixtures on isolated listeners first. Keep DNS, certificates, IP l
 3. Keep Management on its own HTTPS origin. Confirm TLS upstream verification, client certificate enforcement, trusted client address overwrite, rate limits and no callback queries in logs. Anonymous configuration must return 401. Directory, uptime and public feed requests must return 404 on Management.
 4. With a separate non-admin account, check the exact Pocket ID group claim. Grant access to one test page and check denial on another. Remove the group in Pocket ID, verify the existing session stops by the five-minute deadline and verify a fresh login cannot access the page. Test immediate removal through Management separately. Preserve the administrator account.
 
+## Boot rehearsal
+
+Use instance-specific systemd drop-ins. Keep the migration job manual. Add an Install section with WantedBy=multi-user.target to each long-running instance and configure both Wants and After for its dependencies. Use the actual peer-only PostgreSQL cluster unit on the guest.
+
+| Instance | Startup dependencies |
+|---|---|
+| Core and notifier | Database cluster and network-online.target |
+| Publisher | Database cluster |
+| Status | Publisher |
+| Monitor | Publisher, Status, network-online.target and the private network service used by its targets |
+| Optional status relay | Status and network-online.target |
+
+Use a dedicated non-login relay account and restrict the listener to the approved proxy peer. Preserve the loopback Status listener. Disable conflicting synthetic writers before switching to the native monitor. Keep credentials and site-specific overrides outside the repository.
+
+Verify unit syntax with systemd-analyze verify and inspect the effective Wants, After and sandbox properties. Confirm each instance is enabled and active. Startup ordering alone does not establish readiness. In an approved reboot window verify the database socket, fresh observations, advancing publication timestamps, relay access from the proxy, denial from a different peer, independent checks, Management sign-in and the existing directory. Check for restart loops and unexpected queued alerts before declaring the rehearsal complete.
+
 ## Home
 
 Keep the current directory available during rehearsal. Bind the candidate HTTPS ingress only on the approved private network. Use a certificate trusted by those clients for the configured Home hostname. A private DNS alias alone does not establish certificate trust. If using a reverse proxy, give it its own trusted client certificate and explicitly configure the proxy peer in core. Overwrite X-Real-IP using the actual client address. Never accept a client-supplied forwarding chain.

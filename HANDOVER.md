@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Staging startup persistence · work/tianshi-sites
+
+All five long-running workers and the restricted status relay are enabled and active. Unit verification passed. The relay uses a dedicated account and denied a non-proxy client. Migration and the old synthetic writer remain inactive. Refreshed encrypted staging recovery material. Operator confirmed Management sign-in after the edge reload. No application changes, so no repeat sandbox run. A shared-guest reboot was not performed. Verify the approved proxy path, cold start, actual visitor IP restoration and rate limiting, then test group removal with a separate non-admin account. No cutovers.
+
 ## Staging notifier retry drill · work/tianshi-sites
 
 Enabled the native notifier at boot. Restricted only its network access for ten minutes while the real HTTPS canary stayed healthy. A synthetic private outbox pair survived five failed sends and a notifier restart. Discord accepted Down on attempt six before the first recovery attempt, then the queue emptied. Backoff added about five minutes after connectivity returned. This exercises delivery from the outbox. Check recipient order and duplicates separately. No application changes, so no repeat sandbox run.
