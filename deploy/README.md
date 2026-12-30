@@ -2,7 +2,7 @@
 
 ## Encrypted recovery rehearsal
 
-Install PostgreSQL 17 client tools and Debian age. Run `bash deploy/test_backup.sh` as a non-root sandbox user with PostgreSQL 17 and age on PATH. The test creates a disposable peer-only cluster and temporary keys. The full sandbox separately checks the actual schema and runtime role boundaries.
+Install PostgreSQL 17 client tools and Debian age. Run `bash deploy/test_backup.sh` as a non-root sandbox user with PostgreSQL 17 and age on PATH. The test creates temporary keys, stops the disposable source cluster and times recovery into a newly initialized peer-only cluster. The full sandbox separately checks the actual schema and runtime role boundaries.
 
 1. On a separate trusted recovery system use `age-keygen -o recovery.key` and `age-keygen -y recovery.key > backup.recipient`. Escrow the identity securely. Only the public recipient goes on the source as root-owned /etc/tianshi-backup.recipient. Verify its contents independently.
 2. The optional service template assumes a dedicated mounted destination at /mnt/tianshi-backup, a local tianshi database and peer access for tianshi-migrate as owner. Adapt the database and peer mapping before use. The root service reads /etc/tianshi and drops to the migration user for pg_dump. Keep settings files regular, self-contained and stable during backup. Preserve package versions, peer mappings, role definitions without passwords, database CONNECT restrictions, external certificates, systemd overrides and proxy settings separately in secure storage.

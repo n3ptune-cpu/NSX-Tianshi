@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Restore an encrypted synthetic backup into a new peer-only cluster with the source offline.
+
 - [x] Cap event creation at 100 per page and 500 overall. Allow approved admin deletion with transactional audit in schema v4.
 
 - [x] Provide encrypted backup timer templates and a tested socket-only recovery script. Fresh-guest drill pending.

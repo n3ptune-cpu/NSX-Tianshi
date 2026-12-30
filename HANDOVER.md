@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Independent cluster rehearsal · work/tianshi-sites
+
+The encrypted synthetic recovery test now stops the source, initializes a second PostgreSQL 17 cluster, recreates the reader role and times the restore. Settings, revision, positive and negative table grants, overwrite refusal and truncated archive refusal passed. Only the shell fixture changed, so application suites were not repeated. A full guest rebuild, systemd backup job and staging v4 migration remain pending.
+
 ## Event retention and audit schema v4 · work/tianshi-sites
 
 Full Debian sandbox passed with Go race tests, PostgreSQL 17 upgrades from v1–3, restore and role checks, Chromium mixed permissions, session revocation and draft recovery, layouts, preview and pipeline replay. CSS assertions use Playwright directly under CSP. Event deletion requires admin approval and records the target ID. Retention is manual. No staging update or live tests. Next rehearse encrypted recovery on a fresh guest before a coordinated v4 migration and complete deploy/README.md staging checks. Remaining risks include branding database load, unknown ICMP states, guest egress, general config.save audit granularity and the shared document size limit.
