@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [ ] Complete dashboard network provisioning and exercise page worker dispatch, quota isolation and public output before any rollout.
+
 - [x] Build initial page-scoped monitor editor and worker policy checks behind disabled-by-default rules.
 
 - [x] Verify staging IPv4 ping socket access for the monitor and denial for core without transmitting probes.

@@ -4,7 +4,7 @@ import type {Item} from './management'
 import type {Site} from './studio'
 
 export type Rule={Limit:number,Zone:string,Kind:string,Host:string,Path:string,Network:string,Port:number}
-export type PageTarget=Omit<Rule,'Network'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
+export type PageTarget=Omit<Rule,'Network'|'Limit'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
 type Props={site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
 const describe=(r:Rule)=>[r.Kind.toUpperCase(),r.Host+r.Path,r.Network,r.Port?'port '+r.Port:''].filter(Boolean).join(' · ')
 const literal=(r?:Rule)=>r?.Network.replace(/\/(32|128)$/, '')??''
