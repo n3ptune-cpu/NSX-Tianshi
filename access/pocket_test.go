@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"testing"
+	"tianshi/internal/membership"
 	"time"
 )
 
@@ -52,7 +53,8 @@ func TestOIDC(t *testing.T) {
 			switch r.FormValue("code") {
 			case "group":
 				claims["sub"] = "member"
-				claims["groups"] = []string{"ops"}
+				claims["groups"] = []string{"ops", "unrelated"}
+				claims["preferred_username"] = "Alex"
 			case "malformed":
 				claims["groups"] = "ops"
 			case "wrongcase":
@@ -87,7 +89,20 @@ func TestOIDC(t *testing.T) {
 	defer server.Close()
 	issuer = server.URL
 	config := Config{Origin: "https://private.example", ClientID: "app", ClientSecret: "test", Issuer: issuer, AdminGroups: []string{"ops"}, Subjects: []string{"owner"}, Allowed: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}}
-	handler, err := New(config, Routes{Inventory: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })})
+	handler, err := New(config, Routes{Inventory: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) }),
+		Manage: func(w http.ResponseWriter, r *http.Request, subject string, admin bool) {
+			v := membership.View(r.Context())
+			if !admin || v == nil || v.Subject != subject {
+				t.Fatal("missing verified identity")
+			}
+			if subject == "member" && (v.Direct || v.Name != "Alex" || len(v.Groups) != 1 || v.Groups[0] != "ops") {
+				t.Fatal("incorrect group attribution")
+			}
+			if subject == "owner" && (!v.Direct || len(v.Groups) != 0 || v.Name != "") {
+				t.Fatal("incorrect direct attribution")
+			}
+			w.WriteHeader(204)
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +145,13 @@ func TestOIDC(t *testing.T) {
 		handler.ServeHTTP(rw, api)
 		if rw.Code != 200 {
 			t.Fatal("session missing")
+		}
+		api.URL.Path = "/api/manage/config"
+		api.RequestURI = api.URL.Path
+		view := httptest.NewRecorder()
+		handler.ServeHTTP(view, api)
+		if view.Code != 204 {
+			t.Fatal("access view", view.Code)
 		}
 	}
 }

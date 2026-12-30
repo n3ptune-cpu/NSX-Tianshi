@@ -20,11 +20,11 @@ func (f *fake) start(_ context.Context, s, n, v string) (string, error) {
 	f.verifier = v
 	return "https://id.example/login", nil
 }
-func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, membership.Groups, error) {
+func (f *fake) finish(_ context.Context, code, n, v string) (string, time.Time, membership.Groups, string, error) {
 	if f.nonce != n || f.verifier != v || n == "" || v == "" {
-		return "", time.Time{}, nil, invalid
+		return "", time.Time{}, nil, "", invalid
 	}
-	return code, time.Now().Add(time.Hour), nil, nil
+	return code, time.Now().Add(time.Hour), nil, "Alex", nil
 }
 func TestSplitOrigins(t *testing.T) {
 	c := Config{

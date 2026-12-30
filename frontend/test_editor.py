@@ -18,6 +18,14 @@ with sync_playwright() as pw:
     def save():
         button("Save changes")
         p.get_by_text("Saved",exact=True).wait_for()
+    button("Permissions")
+    access = p.get_by_role("region", name="Your access")
+    access.get_by_text("Alex · You", exact=True).wait_for()
+    access.get_by_text("Administrator", exact=True).wait_for()
+    access.get_by_text("Individual administrator assignment").wait_for()
+    access.locator("summary").click()
+    assert access.locator("code").inner_text() == "owner"
+    p.get_by_text("Page assignments (0)").wait_for()
     button("Home groups")
     button("Add home group")
     p.fill('[name="Name"]',"Storage")

@@ -234,7 +234,8 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		Revision      int64
 		Config        Config
 		GroupsEnabled bool
+		Access        *membership.AdminView `json:"Access,omitempty"`
 		Admin         bool
 		Roles         map[string]string
-	}{rev, c, admin && membership.From(ctx) != nil, admin, roles})
+	}{rev, c, admin && membership.From(ctx) != nil, membership.View(ctx), admin, roles})
 }

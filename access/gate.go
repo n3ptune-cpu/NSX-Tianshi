@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"tianshi/internal/membership"
@@ -38,7 +39,7 @@ type Routes struct {
 }
 type identity interface {
 	start(context.Context, string, string, string) (string, error)
-	finish(context.Context, string, string, string) (string, time.Time, membership.Groups, error)
+	finish(context.Context, string, string, string) (string, time.Time, membership.Groups, string, error)
 }
 type loginWindow struct {
 	until  time.Time
@@ -50,10 +51,10 @@ type login struct {
 	until                  time.Time
 }
 type session struct {
-	groups     membership.Groups
-	generation int64
-	subject    string
-	until      time.Time
+	groups               membership.Groups
+	generation           int64
+	subject, displayName string
+	until                time.Time
 }
 type gate struct {
 	csrfKey              string
@@ -401,7 +402,18 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.routes.Manage != nil {
 		r = r.WithContext(context.WithValue(membership.With(r.Context(), s.groups), generationKey{}, s.generation))
-		g.routes.Manage(w, r, s.subject, g.admin(s))
+		admin := g.admin(s)
+		if admin {
+			v := membership.AdminView{Name: s.displayName, Subject: s.subject, Direct: g.subjects[s.subject]}
+			for name := range s.groups {
+				if g.adminGroups[name] {
+					v.Groups = append(v.Groups, name)
+				}
+			}
+			sort.Strings(v.Groups)
+			r = r.WithContext(membership.WithView(r.Context(), v))
+		}
+		g.routes.Manage(w, r, s.subject, admin)
 		return
 	}
 	g.routes.Editor(w, r, s.subject)

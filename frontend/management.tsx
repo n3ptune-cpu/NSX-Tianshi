@@ -6,6 +6,7 @@ export type Item=Theme & {Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant
  HomeStats?:boolean,HomeUptime?:boolean,ClusterStats?:boolean,ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
+type AdminAccess={Name:string,Subject:string,Direct:boolean,Groups:string[]|null}
 type Config={DefaultAlerts?:boolean,Sites?:Site[],Grants?:Grant[],DefaultNotice?:string,HomeGroups:Item[],StatusGroups:Item[],Services:Item[],Events:Item[],Home:Item,Management:Item,SignIn?:Item,Status:Item,Widgets:Item}
 const endpoint='/api/manage/config'
 const titles=['All services','Home groups','Status groups','Incidents & maintenance','Appearance','Widgets','Status pages','Monitors','Permissions']
@@ -47,6 +48,7 @@ function Management(){
    return ()=>media.removeEventListener('change',close)
  },[])
  const [groupsEnabled,enableGroups]=useState(false)
+ const [access,setAccess]=useState<AdminAccess>()
  const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({}),[waiting,setWaiting]=useState(false)
  const [cfg,configure]=useState<Config>(),[rev,version]=useState(0),[csrf,token]=useState('')
  const [page,go]=useState(0),[offset,skip]=useState(0),[q,search]=useState(''),[group,filter]=useState('')
@@ -61,13 +63,13 @@ function Management(){
      if(!res.ok||!key||!actor.current||actor.current!==res.headers.get('X-Tianshi-Actor'))throw Error()
      const body=await res.json()
      if(!body.Config||(body.Admin===true)!==admin||JSON.stringify(body.Roles??{})!==JSON.stringify(roles))throw Error()
-     token(key);reauth(false)
+     setAccess(body.Access);token(key);reauth(false)
      notify(body.Revision===rev?'Session restored. Review your draft before saving.':'Another editor saved changes. Copy your draft and reload before editing.')
    }catch{notify('Sign in with the original account and permissions, then try again.')}finally{lock(false)}
  }
- function accept(body:{Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
+ function accept(body:{Access?:AdminAccess,Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
-   enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
+   setAccess(body.Access);enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
    if(body.Admin!==true&&page!==3)go(6)
    version(body.Revision);configure(body.Config)
  }
@@ -256,7 +258,7 @@ function Management(){
  <dialog ref={drawer} aria-label="Navigation">{navigation(true)}</dialog>
  <section className="work"><div className="topbar">
  <button className="menu" aria-label="Open navigation" onClick={()=>drawer.current?.showModal()}><SymbolIcon id={7}/></button>
- <h1>{draft?(page===0?(draft.Name?'Edit service':'Add service'):page===4?'Appearance · '+draft.Name:heading):heading}{!draft&&page!==7&&<small className="resultCount">{rows.length}</small>}</h1>
+ <h1>{draft?(page===0?(draft.Name?'Edit service':'Add service'):page===4?'Appearance · '+draft.Name:heading):heading}{!draft&&page!==7&&page!==8&&<small className="resultCount">{rows.length}</small>}</h1>
  {admin&&<a href="/home">Home</a>}
  <button disabled={busy} onClick={async()=>{
         lock(true)
@@ -329,7 +331,19 @@ function Management(){
  {admin&&(page===6||page===8)&&<button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>{page===6?'Add status page':'Assign access'}</button>}
  {page<4&&(page===0&&!homes.length?<button onClick={()=>jump(1)}>Create a home group first</button>:
  <button disabled={busy} onClick={()=>{notify('');edit({ID:crypto.randomUUID()})}}><Mark kind="add"/>Add {['service','home group','status group','event'][page]}</button>)}</div>
- <div className="scroll inventory" key={page+':'+start+':'+audience+':'+group}>{!rows.length&&<p className="empty">{q?"No matches. Try another search.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
+ <div className="scroll inventory" key={page+':'+start+':'+audience+':'+group}>{admin&&page===8&&<>
+ {access&&<section className="selfAccess" aria-label="Your access">
+ <h2>Your access</h2>
+ <div><strong><bdi>{access.Name||access.Subject}</bdi> · You</strong><span>Administrator</span></div>
+ <p>Full access to all pages and settings</p>
+ {access.Groups?.map(name=><small key={name}>Pocket ID group · <bdi>{name}</bdi></small>)}
+ {access.Direct&&<small>Individual administrator assignment</small>}
+ <small>Managed on the server</small>
+ {access.Name&&<details><summary>Pocket ID account ID</summary><code>{access.Subject}</code></details>}
+ </section>}
+ <h2 className="grantHeading">Page assignments ({rows.length})</h2>
+ </>}
+ {!rows.length&&<p className="empty">{q?"No matches. Try another search.":page===8?"No page assignments yet. Use Assign access to give a group or user access to a page.":"No entries yet."}</p>}{rows.slice(start,start+limit).map(x=>
  <article key={page===4&&x.Site?'site:'+x.ID:x.ID}>{page===0&&<ServiceIcon name={x.Name} icon={x.Icon}/>}<div className="identity"><strong>{x.Name||x.Title}</strong><small>{page===0?(homes.find(h=>h.ID===x.HomeGroup)?.Name??''):
  page===4?(x.Site?(x.Site.Slug?'/status/'+x.Site.Slug+'/':'Public status page'):x.ID==='SignIn'?'Visible before sign-in':x.ID==='Home'?'Allowed networks':'Signed-in administrators'):
  page===3?pageName(x.SiteID)+' · '+utc(x.Start).replace('T',' ')+' UTC'+(x.End?' — '+utc(x.End).replace('T',' ')+' UTC':' · Ongoing'):x.Hidden?'Hidden':''}</small></div>

@@ -78,6 +78,7 @@ with sync_playwright() as pw:
     login(guest, "guest")
     change(guest,"theme","SignIn",dict(Logo=brand["Logo"]),403)
     assert brand["Logo"] not in guest.request.get(config).text()
+    assert "Access" not in guest.request.get(config).json()
     page = guest.new_page()
     page.goto(origin + "/manage/")
     page.get_by_text("South", exact=True).wait_for()

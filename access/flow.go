@@ -100,7 +100,7 @@ func (g *gate) callback(w http.ResponseWriter, r *http.Request) {
 	cookie(w, flowCookie, "", -1)
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	sub, exp, groups, err := g.id.finish(ctx, q.Get("code"), l.nonce, l.verifier)
+	sub, exp, groups, displayName, err := g.id.finish(ctx, q.Get("code"), l.nonce, l.verifier)
 	now := time.Now()
 	if err != nil || !exp.After(now) {
 		http.Error(w, "Sign-in rejected", 403)
@@ -127,7 +127,7 @@ func (g *gate) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(g.sessions, key(r, sessionCookie))
-	g.sessions[sid] = session{groups: groups, subject: sub, until: exp, generation: generation}
+	g.sessions[sid] = session{displayName: displayName, groups: groups, subject: sub, until: exp, generation: generation}
 	g.mu.Unlock()
 	cookie(w, sessionCookie, sid, max(1, int(exp.Sub(now).Seconds())))
 	http.Redirect(w, r, "/manage/", 303)

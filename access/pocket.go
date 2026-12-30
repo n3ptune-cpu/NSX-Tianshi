@@ -59,7 +59,7 @@ func (p *pocket) discover(ctx context.Context) error {
 		}
 	}
 	p.oauth = &oauth2.Config{ClientID: p.config.ClientID, ClientSecret: p.config.ClientSecret,
-		RedirectURL: p.config.Origin + "/auth/callback", Endpoint: endpoint, Scopes: []string{oidc.ScopeOpenID}}
+		RedirectURL: p.config.Origin + "/auth/callback", Endpoint: endpoint, Scopes: []string{oidc.ScopeOpenID, "profile"}}
 	if p.config.UseGroups || len(p.config.AdminGroups) > 0 {
 		p.oauth.Scopes = append(p.oauth.Scopes, "groups")
 	}
@@ -72,28 +72,28 @@ func (p *pocket) start(ctx context.Context, state, nonce, verifier string) (stri
 	}
 	return p.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), nil
 }
-func (p *pocket) finish(ctx context.Context, code, nonce, verifier string) (string, time.Time, membership.Groups, error) {
+func (p *pocket) finish(ctx context.Context, code, nonce, verifier string) (string, time.Time, membership.Groups, string, error) {
 	if err := p.discover(ctx); err != nil {
-		return "", time.Time{}, nil, err
+		return "", time.Time{}, nil, "", err
 	}
 	ctx = oidc.ClientContext(ctx, p.client)
 	tok, err := p.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
-		return "", time.Time{}, nil, errors.New("exchange failed")
+		return "", time.Time{}, nil, "", errors.New("exchange failed")
 	}
 	raw, ok := tok.Extra("id_token").(string)
 	if !ok {
-		return "", time.Time{}, nil, invalid
+		return "", time.Time{}, nil, "", invalid
 	}
 	token, err := p.provider.Verifier(&oidc.Config{ClientID: p.config.ClientID}).Verify(ctx, raw)
 	if err != nil || token.Issuer != p.config.Issuer || token.Nonce != nonce || nonce == "" || len(token.Audience) != 1 || token.Subject == "" {
-		return "", time.Time{}, nil, invalid
+		return "", time.Time{}, nil, "", invalid
 	}
 	var claims struct {
 		Party string `json:"azp"`
 	}
 	if token.Claims(&claims) != nil || claims.Party != "" && claims.Party != p.config.ClientID {
-		return "", time.Time{}, nil, invalid
+		return "", time.Time{}, nil, "", invalid
 	}
 	var groups membership.Groups
 	if p.config.UseGroups || len(p.config.AdminGroups) > 0 {
@@ -101,15 +101,29 @@ func (p *pocket) finish(ctx context.Context, code, nonce, verifier string) (stri
 			Groups []string `json:"groups"`
 		}
 		if token.Claims(&payload) != nil || len(payload.Groups) > 256 {
-			return "", time.Time{}, nil, invalid
+			return "", time.Time{}, nil, "", invalid
 		}
 		groups = membership.Groups{}
 		for _, name := range payload.Groups {
 			if !validGroup(name) {
-				return "", time.Time{}, nil, invalid
+				return "", time.Time{}, nil, "", invalid
 			}
 			groups[name] = true
 		}
 	}
-	return token.Subject, token.Expiry, groups, nil
+	// Profile claims are optional and used only for display.
+	var profile struct {
+		Username string `json:"preferred_username"`
+		Name     string `json:"name"`
+	}
+	display := ""
+	if token.Claims(&profile) == nil {
+		for _, v := range []string{profile.Username, profile.Name} {
+			if validGroup(v) && len(v) <= 128 {
+				display = v
+				break
+			}
+		}
+	}
+	return token.Subject, token.Expiry, groups, display, nil
 }

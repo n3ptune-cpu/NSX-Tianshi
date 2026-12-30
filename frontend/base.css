@@ -218,6 +218,14 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .sampleAction{display:inline-block;font-size:13px}
 .scroll{overflow:auto;min-height:0;flex:1}
 .inventory{background:var(--panel);border:1px solid var(--line)}
+.selfAccess{padding:18px;display:grid;gap:6px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.selfAccess h2,.grantHeading{font-size:14px;margin:0}
+.grantHeading{padding:16px 18px}
+.selfAccess>div{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:8px}
+.selfAccess span{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px}
+.selfAccess p{margin:0}
+.selfAccess details{font-size:12px;margin-top:6px}
+.selfAccess summary{cursor:pointer}
 .inventory article{padding:11px 16px;border-bottom:1px solid var(--line)}
 .inventory article:hover{background:var(--hover)}
 .identity{display:grid;flex:1;min-width:0;gap:3px}

@@ -1,5 +1,11 @@
 # Private origin integration
 
+## Your access
+
+Permissions separates the signed-in administrator from editable page assignments. The Management client requests the OIDC profile scope for display. It uses preferred_username or name from the verified ID token and falls back to the account ID if both are absent. Review the additional scope with the issuer before rollout. Profile claims never grant access.
+
+The administrator response includes only the current account, its matching server-configured administrator groups and whether it has a direct administrator assignment. Delegated users receive no administrator identity summary. This view does not enumerate the provider directory. A page assignment count of zero is compatible with full server-managed access.
+
 ## Artwork audiences
 
 Administrators edit Home, Management and sign-in artwork under Appearance. Home images travel with the network-restricted directory. Management images stay in the administrator configuration. The Management proxy must forward GET and HEAD for `/auth/branding` through the same trusted connection as `/manage/`. This endpoint intentionally works before login. It selects only the separately approved SignIn theme and returns wallpaper, position, dimming, background, logo and favicon. Missing branding falls back to the built-in appearance.
