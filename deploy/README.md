@@ -1,5 +1,9 @@
 # Sandbox runtime and review guide
 
+## Synthetic cadence rehearsal
+
+Run `go test -count=1 -race -v . -run '^TestStagingTiming$' -args -pgbin "$PGBIN"` as an unprivileged user with PostgreSQL 17 tools. The opt-in test takes about 90 seconds. It starts an isolated socket-only database, seeds a full handoff, runs 256 synthetic four-second checks on 52 slots with mixed 30 and 60 second policies, and checks publication deadlines and sample intervals. It uses no external endpoints, provider credentials or existing database. This measures a single feed and synthetic checks. Multi-page traffic, network failures and real provider load require separate review.
+
 See the [Home and Status cutover rehearsal](CUTOVER.md) for separate acceptance checks and rollback steps.
 
 ## Encrypted recovery rehearsal

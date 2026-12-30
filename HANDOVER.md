@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Synthetic timing rehearsal and staged release · work/tianshi-sites · a5c97b1
+
+Core, publisher, monitor and Management assets now match a5c97b1 on staging. No changes to the staging inventory, operator target registry, Home or public routing. Unit tests, formatting, vet, frontend build and ARM64 build passed. TestStagingTiming passed with the race detector in Debian and without it under a restricted staging account using disposable PostgreSQL 17. Full integration suites previously passed separately at the same application revision and were not repeated for this test-only change. The first publication during worker replacement reported unknown and an input error, followed by healthy publication. Recheck startup handoff behavior before release.
+
+The operator verified disabled pages and paused, unpublished, unapproved checks in the scoped draft. Keep real inventory outside Git. Next prepare an explicit private import plan with tenant and group validation. Review timeout differences, unsupported records, HTTP policy, obsolete services and unassigned entries. No direct import of the review JSON. Do not copy credentials, infer destinations or activate checks.
+
 ## Selective offline review and monitor timing · work/tianshi-sites · base fda6420
 
 Offline discovery and private selection are complete. Run python3 deploy/prepare_kuma.py INVENTORY NEW_PRIVATE_DIRECTORY --scope PAGE:ROOT, repeating the option for each approved pair. Inputs are SHA256SUMS and the pages, groups, monitors, monitor-settings and web-targets TSVs. Keep inputs and output outside Git. Only one membership per monitor is accepted. Cross-owner links and cycles stop generation. A scoped draft omits destinations, has disabled pages and paused entries, and is for private review only. Never apply it directly as a configuration. Unassigned checks, DNS types, status codes, URL paths, keyword behavior, TLS exceptions and redirects need separate review.
