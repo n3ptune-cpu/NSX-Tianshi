@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Staging schema v4 · work/tianshi-sites
+
+Staging updated to application e5eb71e after an encrypted rollback backup and isolated database restore. Verified active services, selected systemd protections, frontend delivery, anonymous config denial and advancing synthetic feed. No application changes or repeat sandbox run. Monitoring and notification workers remain inactive. A same-guest key and backup cannot cover guest loss. Next verify real group removal, proxy trust and rate limits, provision least-privilege worker settings, test ordered Discord delivery and cover watcher-host loss. Scheduled backup, guest recovery and production cutovers remain pending.
+
 ## Independent cluster rehearsal · work/tianshi-sites
 
 The encrypted synthetic recovery test now stops the source, initializes a second PostgreSQL 17 cluster, recreates the reader role and times the restore. Settings, revision, positive and negative table grants, overwrite refusal and truncated archive refusal passed. Only the shell fixture changed, so application suites were not repeated. A full guest rebuild, systemd backup job and staging v4 migration remain pending.

@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Rehearse the v4 migration on staging after restoring the encrypted database into an isolated PostgreSQL cluster.
+
 - [x] Restore an encrypted synthetic backup into a new peer-only cluster with the source offline.
 
 - [x] Cap event creation at 100 per page and 500 overall. Allow approved admin deletion with transactional audit in schema v4.
