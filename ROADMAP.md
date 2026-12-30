@@ -81,7 +81,8 @@ This is a development build. Checked items describe code in the sandbox. Live ac
 ## Deployment gates
 
 - [x] Enable staging workers and a persistent source-restricted relay. Verify systemd dependencies and unit syntax.
-- [ ] Rehearse a cold start in an approved window and check feed freshness, relay access, alert delivery and sign-in.
+- [x] Rehearse a staging cold start and verify worker startup, directory recovery and fresh observations.
+- [ ] Confirm post-boot proxy access, alert receipt and Pocket ID profile display.
 
 - [x] Verify idle-session revocation across identical regrants in the local synthetic sandbox.
 
