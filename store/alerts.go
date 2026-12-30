@@ -13,9 +13,10 @@ import (
 const deliveryAttempts = 101
 
 type Alert struct {
-	Service string    `json:"service"`
-	Checked time.Time `json:"checked"`
-	Down    bool      `json:"down"`
+	PrivateName string    `json:"-"`
+	Service     string    `json:"service"`
+	Checked     time.Time `json:"checked"`
+	Down        bool      `json:"down"`
 }
 
 type RateLimit struct {
@@ -74,7 +75,9 @@ func (s *Store) DeliverRouted(ctx context.Context, send func(context.Context, Al
 	}
 	internal := a.Service
 	active := true
-	if route != "" {
+	if route == "" {
+		a.PrivateName = label
+	} else {
 		if err := s.pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM tianshi.public_routes WHERE route=$1 AND service=$2 AND label=$3)", route, internal, label).Scan(&active); err != nil {
 			return true, err
 		}

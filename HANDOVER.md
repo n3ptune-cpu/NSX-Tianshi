@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Sign-in isolation and draft recovery · work/tianshi-sites
+
+Full Debian sandbox passed with PostgreSQL 17, race checks, Chromium (including expired draft recovery and active revocation), preview and pipeline replay. Private Discord names are snapshots. Generic webhooks retain IDs. No live changes. Next rehearse backups, test real group removal, proxy rate limits and mTLS, effective systemd protections, ten-minute Discord outage ordering and external watcher-host heartbeat. Shared NAT and distributed login pressure remain risks.
+
 ## Independent delivery verified · work/tianshi-sites · base cbcda7e
 
 Operator confirmed warnings and recoveries for canary failure, missed feed checks and a real synthetic publisher pause with a stale HTTP 200 response. Fresh publication resumed. ARM64 core cross-build passed. No source changes requiring another sandbox run. Next update isolated staging, verify effective systemd protections (container overrides can disable NoNewPrivileges, ProtectKernelTunables and ProtectControlGroups), test branding through the proxy and review integrations. Host loss, provider outage ordering and production cutovers remain outstanding.

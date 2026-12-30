@@ -35,7 +35,7 @@ func (c Config) destinations() map[string][]destination {
 		if s.Paused {
 			continue
 		}
-		out[s.ID] = []destination{{"", ""}}
+		out[s.ID] = []destination{{"", s.Name}}
 		if c.DefaultAlerts && s.Published && visible[s.StatusGroup] {
 			out[s.ID] = append(out[s.ID], destination{"default", s.PublicLabel})
 		}

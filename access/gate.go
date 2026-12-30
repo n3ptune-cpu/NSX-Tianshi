@@ -40,7 +40,12 @@ type identity interface {
 	start(context.Context, string, string, string) (string, error)
 	finish(context.Context, string, string, string) (string, time.Time, membership.Groups, error)
 }
+type loginWindow struct {
+	until  time.Time
+	starts int
+}
 type login struct {
+	client                 netip.Addr
 	state, nonce, verifier string
 	until                  time.Time
 }
@@ -61,6 +66,7 @@ type gate struct {
 	routes               Routes
 	id                   identity
 	mu                   sync.Mutex
+	starts               map[netip.Addr]loginWindow
 	pending              map[string]login
 	sessions             map[string]session
 }
@@ -371,6 +377,9 @@ func (g *gate) editor(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
 		w.Header().Set("X-CSRF-Token", token)
+		actor := hmac.New(sha256.New, []byte(g.csrfKey))
+		actor.Write([]byte("draft:" + s.subject))
+		w.Header().Set("X-Tianshi-Actor", base64.RawURLEncoding.EncodeToString(actor.Sum(nil)))
 	case "POST":
 		if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != g.origin ||
 			len(r.Header.Values("X-CSRF-Token")) != 1 || !hmac.Equal([]byte(r.Header.Get("X-CSRF-Token")), []byte(token)) {

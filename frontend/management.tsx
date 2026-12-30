@@ -52,6 +52,19 @@ function Management(){
  const [page,go]=useState(0),[offset,skip]=useState(0),[q,search]=useState(''),[group,filter]=useState('')
  const [limit,resize]=useState(10),[audience,show]=useState('all'),[monitor,inspect]=useState('')
  const [draft,edit]=useState<Item>(),[message,notify]=useState(''),[busy,lock]=useState(false)
+ const actor=useRef(''),[expired,reauth]=useState(false)
+ async function resume(){
+   lock(true)
+   try{
+     const res=await fetch(endpoint,{cache:'no-store',redirect:'error'})
+     const key=res.headers.get('X-CSRF-Token')
+     if(!res.ok||!key||!actor.current||actor.current!==res.headers.get('X-Tianshi-Actor'))throw Error()
+     const body=await res.json()
+     if(!body.Config||(body.Admin===true)!==admin||JSON.stringify(body.Roles??{})!==JSON.stringify(roles))throw Error()
+     token(key);reauth(false)
+     notify(body.Revision===rev?'Session restored. Review your draft before saving.':'Another editor saved changes. Copy your draft and reload before editing.')
+   }catch{notify('Sign in with the original account and permissions, then try again.')}finally{lock(false)}
+ }
  function accept(body:{Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
    enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
@@ -65,7 +78,7 @@ function Management(){
      if(res.status===403){setWaiting(true);return}
      const key=res.headers.get('X-CSRF-Token')
      if(!res.ok||!key)throw Error()
-     token(key);accept(await res.json())
+     actor.current=res.headers.get('X-Tianshi-Actor')??'';token(key);accept(await res.json())
    }).catch(()=>notify('Tianshi Management is unavailable right now.'))
    return ()=>abort.abort()
  },[])
@@ -168,7 +181,7 @@ function Management(){
      const res=await fetch(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,...(image?{'X-Tianshi-Image':'jpeg'}:{})},
        body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
-     if(res.status===401||res.status===403){configure(undefined);notify('Please sign in again.');return}
+     if(res.status===401||res.status===403){if(draft)reauth(true);else configure(undefined);notify('Please sign in again. Your changes were not saved.');return}
      if(res.status===422||res.status===400){notify(page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
      accept(await res.json());if(Kind==='presentation'&&!admin)go(6);edit(undefined);search('');notify('Saved')
@@ -231,7 +244,14 @@ function Management(){
    </>
  }
  const heading=(scope==='HomeGroup'?homes:statuses).find(g=>g.ID===group)?.Name??titles[page]
- return <main className={rail?'workspace rail':'workspace'}>
+ return <>
+ {expired&&<main className="entryScreen"><section className="entryBar">
+ <div className="entryMessage"><p role="status">{message}</p><small>Keep this tab open. Sign in in another tab, then return here.</small>
+ <button disabled={busy} onClick={resume}>Resume editing</button>
+ <button onClick={()=>location.reload()}>Discard draft</button></div>
+ <a className="entryAction" target="_blank" rel="noopener noreferrer" href="/auth/login">Sign in with Pocket ID</a>
+ </section></main>}
+ <main hidden={expired} style={expired?{display:'none'}:undefined} className={rail?'workspace rail':'workspace'}>
  <aside className="sidebar">{navigation(false)}</aside>
  <dialog ref={drawer} aria-label="Navigation">{navigation(true)}</dialog>
  <section className="work"><div className="topbar">
@@ -329,6 +349,6 @@ function Management(){
  <select aria-label="Rows per page" className="rowLimit" value={limit} onChange={e=>{resize(Number(e.target.value));skip(0)}}>{[10,25,50,100].map(n=><option key={n} value={n}>{n} rows</option>)}</select>
  <button disabled={!start} onClick={()=>skip(start-limit)}>Previous</button>
  <button disabled={start+limit>=rows.length} onClick={()=>skip(start+limit)}>Next</button></div>}</>}
- </section></main>
+ </section></main></>
 }
 mount(<Management/>)

@@ -347,6 +347,9 @@ func TestPostgres(t *testing.T) {
 	calls := map[string]int{}
 	sink := func(id, label string) func(context.Context, Alert) error {
 		return func(_ context.Context, a Alert) error {
+			if id == "private" && a.PrivateName != got.Services[0].Name || id != "private" && a.PrivateName != "" {
+				t.Fatal("incorrect private name", id)
+			}
 			if a.Service != label || !a.Down {
 				t.Fatal("wrong public route", id, a)
 			}

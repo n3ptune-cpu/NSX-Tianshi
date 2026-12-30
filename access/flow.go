@@ -3,11 +3,17 @@ package access
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"tianshi/internal/membership"
 	"time"
 )
 
 func (g *gate) clean(now time.Time) {
+	for k, v := range g.starts {
+		if !now.Before(v.until) {
+			delete(g.starts, k)
+		}
+	}
 	for k, v := range g.pending {
 		if !now.Before(v.until) {
 			delete(g.pending, k)
@@ -20,15 +26,49 @@ func (g *gate) clean(now time.Time) {
 	}
 }
 func (g *gate) begin(w http.ResponseWriter, r *http.Request) {
+	// accepts has already validated the peer and any trusted proxy header.
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		http.Error(w, "Forbidden", 403)
+		return
+	}
+	client := peer.Addr().Unmap()
+	if g.proxies[client] {
+		client, err = netip.ParseAddr(r.Header.Get("X-Real-IP"))
+		if err != nil {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		client = client.Unmap()
+	}
+	if client.Is6() {
+		client = netip.PrefixFrom(client, 64).Masked().Addr()
+	}
 	flow := random()
-	l := login{random(), random(), random(), time.Now().Add(5 * time.Minute)}
+	now := time.Now()
+	l := login{client: client, state: random(), nonce: random(), verifier: random(), until: now.Add(5 * time.Minute)}
 	g.mu.Lock()
-	g.clean(time.Now())
-	if len(g.pending) >= 512 {
+	g.clean(now)
+	window := g.starts[client]
+	outstanding := 0
+	for _, p := range g.pending {
+		if p.client == client {
+			outstanding++
+		}
+	}
+	if len(g.pending) >= 512 || outstanding >= 8 || window.starts >= 12 || (window.starts == 0 && len(g.starts) >= 4096) {
 		g.mu.Unlock()
 		http.Error(w, "Busy", 429)
 		return
 	}
+	if g.starts == nil {
+		g.starts = make(map[netip.Addr]loginWindow)
+	}
+	if window.starts == 0 {
+		window.until = now.Add(time.Minute)
+	}
+	window.starts++
+	g.starts[client] = window
 	g.pending[flow] = l
 	g.mu.Unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)

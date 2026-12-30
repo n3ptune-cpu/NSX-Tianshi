@@ -37,6 +37,21 @@ func TestDiscordNotification(t *testing.T) {
 		}
 	}
 }
+func TestPrivateDiscordName(t *testing.T) {
+	a := store.Alert{Service: "stable-id", PrivateName: "Storage", Down: true}
+	req, err := notificationRequest(context.Background(), "https://discord.com", "secret", true, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message struct{ Content string }
+	if json.NewDecoder(req.Body).Decode(&message) != nil || message.Content != "**Down** · `Storage` · <t:-62135596800:F>" {
+		t.Fatal(message)
+	}
+	raw, _ := json.Marshal(a)
+	if bytes.Contains(raw, []byte("Storage")) || !bytes.Contains(raw, []byte("stable-id")) {
+		t.Fatal("webhook contract changed")
+	}
+}
 func TestPinnedProtocols(t *testing.T) {
 	for _, test := range []struct {
 		raw, addr string

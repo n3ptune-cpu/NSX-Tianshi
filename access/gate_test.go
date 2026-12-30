@@ -87,6 +87,15 @@ func TestSplitOrigins(t *testing.T) {
 			t.Errorf("Home path %s leaked: %d", path, w.Code)
 		}
 	}
+	for i := range 512 {
+		w := send("GET", c.Origin+"/auth/login", proxy, "203.0.113.7", true, false)
+		if (i < 8 && w.Code != 303) || (i >= 8 && w.Code != 429) {
+			t.Fatalf("login %d: %d", i, w.Code)
+		}
+	}
+	if w := send("GET", c.Origin+"/auth/login", proxy, "203.0.113.8", true, false); w.Code != 303 {
+		t.Fatal("second client blocked", w.Code)
+	}
 	c.Proxies = nil
 	if _, err := newGate(c, Routes{}, new(fake)); err == nil {
 		t.Fatal("split mode accepted without a trusted proxy")

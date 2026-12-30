@@ -1,5 +1,23 @@
 # Sandbox runtime and review guide
 
+## Sign-in and notification checks
+
+Core limits each client to eight pending logins and twelve starts per minute. IPv6 clients share a /64 bucket. A shared NAT can hit this limit. Distributed traffic can still exhaust the global 512 pending slots. At the trusted edge use the following in the NGINX http context, then add `limit_req zone=tianshi_login burst=8 nodelay;` and `limit_req_status 429;` to the Management proxy location. Preserve all mTLS directives. Check existing inherited limits before adding location limits.
+
+```nginx
+map $uri $tianshi_login_key {
+    default "";
+    /auth/login $binary_remote_addr;
+}
+limit_req_zone $tianshi_login_key zone=tianshi_login:10m rate=12r/m;
+```
+
+Verify that $remote_addr represents the client, especially behind a CDN. Only trust explicitly configured upstream proxies and always overwrite X-Real-IP. Test two distinct clients. Confirm the second can sign in while the first receives 429.
+
+Expired drafts stay in the original tab until discarded or reloaded. Resume requires the original identity, matching permissions and a new CSRF token. A changed revision requires copying the draft and reloading. A core key rotation can prevent resume.
+
+Private Discord notifications use the name at queue time. Earlier pending rows fall back to the ID. Generic private webhooks keep service IDs. Page routes use only the current approved public label and skip stale labels.
+
 These are unverified templates. Do not copy them onto a live host. The test suite uses a disposable database and synthetic identities. It never needs a real registry, webhook, token or issuer.
 
 ## First verification

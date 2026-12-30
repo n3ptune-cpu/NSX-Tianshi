@@ -116,6 +116,9 @@ func DiscordWebhook(id string, endpoint netip.AddrPort, token string) (func(cont
 func notificationRequest(ctx context.Context, raw, token string, discord bool, a store.Alert) (*http.Request, error) {
 	var body any = a
 	if discord {
+		if a.PrivateName != "" {
+			a.Service = a.PrivateName
+		}
 		if len(a.Service) > 120 || strings.TrimSpace(a.Service) == "" {
 			return nil, errPolicy
 		}

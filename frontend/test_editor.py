@@ -21,6 +21,15 @@ with sync_playwright() as pw:
     button("Home groups")
     button("Add home group")
     p.fill('[name="Name"]',"Storage")
+    session.clear_cookies()
+    button("Save changes")
+    with p.expect_popup() as popup:
+        p.get_by_role("link", name="Sign in with Pocket ID").click()
+    popup.value.get_by_role("button", name="Home groups", exact=True).wait_for()
+    popup.value.close()
+    button("Resume editing")
+    p.get_by_text("Session restored.", exact=False).wait_for()
+    assert p.input_value('[name="Name"]') == "Storage"
     save()
     button("Add home group")
     p.fill('[name="Name"]',"Temporary")
