@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Add nested offline counts and a revision-bound staging importer with explicit holds and disposable PostgreSQL coverage.
+
 - [x] Support pinned DNS A, exact HTTP status lists, one approved same-origin redirect and bounded worker deadlines.
 
 - [x] Generate a private Homepage preview and paused draft without importing widget credentials.
@@ -7,7 +9,7 @@
 - [x] Add administrator-only per-monitor cadence and consecutive failure settings with a fixed operator target registry.
 - [x] Rehearse mixed cadence and publication freshness with 256 synthetic checks in staging before upgrading the matching components.
 - [ ] Check initial publication during coordinated restarts and verify multi-page freshness before production.
-- [ ] Implement nested group summaries and an explicit staging import flow.
+- [ ] Verify runtime health aggregation for nested groups separately from offline counts.
 - [ ] Review held Home links, configure approved integrations and preview the populated directory before cutover.
 
 - [x] Show the signed-in administrator and verified source of access separately from editable page grants.

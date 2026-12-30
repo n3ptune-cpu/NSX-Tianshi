@@ -23,18 +23,20 @@ trap 'rm -rf -- "$scratch"' EXIT
 (cd frontend && npm ci --ignore-scripts && npm run build)
 go build -o "$scratch/tianshi" ./cmd/tianshi
 "$PYTHON" deploy/test_status.py
+"$PYTHON" deploy/test_prepare_home.py
+"$PYTHON" deploy/test_prepare_kuma.py
 go vet ./...
 go test -count=1 -race ./...
 go test -count=10 -race -run '^TestCollector' .
 "$PYTHON" frontend/test_build.py
 "$PYTHON" test_preview.py
-for suite in store:TestPostgres access:TestBrowserStore .:TestPipelineRecovery; do
+for suite in store:TestPostgres access:TestBrowserStore .:TestPipelineRecovery cmd/tianshi-stage:TestStagePostgres; do
   pkg=${suite%:*}
   name=${suite#*:}
   flags=(-pgbin "$PGBIN")
   if [[ $pkg == access ]]; then flags+=(-browserpython "$PYTHON"); fi
-  go test -count=1 -race -v "./$pkg" -run "^$name$" -args "${flags[@]}" | tee "$scratch/$pkg.log"
-  grep -q "^--- PASS: $name " "$scratch/$pkg.log"
+  go test -count=1 -race -v "./$pkg" -run "^$name$" -args "${flags[@]}" | tee "$scratch/$name.log"
+  grep -q "^--- PASS: $name " "$scratch/$name.log"
 done
 "$GIT" diff --check
 gofmt -l cmd monitoring*.go probes.go pipeline*.go publish.go store access/gate.go

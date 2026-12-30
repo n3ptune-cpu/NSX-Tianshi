@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Paused staging import · work/tianshi-sites
+
+The scoped staging importer validates ownership and keeps new pages disabled and checks private and paused. The full Debian sandbox passed including PostgreSQL 17 import, race, recovery and browser tests. The approved staging import followed encrypted backup verification. Stored isolation and canary continuity were checked. No live destination tests, monitor upgrade or public cutover in this milestone. Next review pinned targets, response policies, timing and held entries privately before scheduling any checks. Verify page listings and delegated access separately.
+
 ## Private probe policy support · work/tianshi-sites
 
 Go formatting, tests and full Debian sandbox passed with synthetic A responses, HTTP path and status checks, lease and slot constraints, PostgreSQL 17, Chromium and pipeline replay. No real provider targets tested or activated. Extended checks require explicit worker capacity and cadence review. ICMP retains its fixed timeout. The 90-second freshness boundary can still yield Unknown under slow responses. Next rehearse the scoped staging import and review destinations privately.

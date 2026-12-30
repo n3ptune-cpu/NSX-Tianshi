@@ -152,6 +152,20 @@ span{color:#ffd39e}small{display:block}@media(max-width:680px){article{grid-temp
 <p>Private labels · No checks running · Nothing published. Targets and secrets are omitted. Confirm all destinations separately.</p>''']
     containers = sum(r["kind"] == "group" for r in review)
     parts.append(f'<h2>{len(pages)} pages · {len(groups)} display groups · {len(review)-containers} checks · {containers} monitor groups</h2>')
+    # Count descendants by source ID. Matching names on different pages are unrelated.
+    if containers:
+        parts.append("<details><summary>Monitor group hierarchy</summary>")
+        for row in review:
+            if row["kind"] != "group":
+                continue
+            ident = row["id"]
+            trail = [*reversed(row["parents"]), ident]
+            label = " / ".join(escape(monitors[k][1]) for k in trail)
+            children = [r for r in review if r["kind"] != "group" and ident in r["parents"]]
+            direct = sum(r["parents"][0] == ident for r in children)
+            held = sum(r["page"] == "0" for r in children)
+            parts.append(f"<article><div>{label}</div><div>{direct} direct · {len(children)} total</div><small>{held} unassigned</small></article>")
+        parts.append("</details>")
     for pid, page in [*pages.items(), ("0", ["0","Unassigned","0"])]:
         members = [r for r in review if r["page"] == pid]
         parts.append(f'<details open><summary>{escape(page[1])} · {len(members)} entries</summary>')

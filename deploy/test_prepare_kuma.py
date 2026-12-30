@@ -69,6 +69,10 @@ class Review(unittest.TestCase):
         self.assertEqual(result["display_groups"][1]["name"], "Core")
         self.assertFalse(result["pages"][0]["enabled"])
         self.assertFalse(result["pages"][0]["alerts"])
+        html = (self.out / "preview.html").read_text()
+        self.assertIn("Parent / Branch</div><div>2 direct · 2 total", html)
+        self.assertIn("Parent</div><div>1 direct · 3 total", html)
+        self.assertIn("1 unassigned", html)
 
     def test_mixed_ownership(self):
         self.add_tree()

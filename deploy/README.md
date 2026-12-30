@@ -1,5 +1,28 @@
 # Sandbox runtime and review guide
 
+## Private staging import
+
+Build `./cmd/tianshi-stage` for the guest and verify its checksum before installing it.
+Keep the selected review JSON root-only. Each scope pair maps a selected page ID
+to its monitor root ID. Use the private offline review to check group totals
+and identify extra check IDs to hold. Example with synthetic IDs only
+
+```sh
+runuser -u tianshi-core -- /usr/local/bin/tianshi-stage -scope 1:10,2:20 -hold 90 < /private/draft.json
+```
+
+The root shell opens the file. The tool uses peer access to tianshi_staging on
+/run/postgresql. Compare the dry-run totals with the reviewed scope. Stop on
+any discrepancy. Before a write, verify an encrypted rollback backup and obtain
+approval. Repeat the command with `-apply REVISION-DIGEST` before the redirect,
+using the exact token printed for that proposed configuration. A revision
+change requires a fresh review. The save records staging-kuma-import in audit.
+
+Pages start disabled without listings. Checks are paused, hidden from Home
+and unpublished. Placeholder URLs are unusable. Review destinations, timing,
+permissions and public labels separately before enabling anything. For rollback
+use the pre-import staging backup after accounting for later edits.
+
 ## Synthetic cadence rehearsal
 
 Run `go test -count=1 -race -v . -run '^TestStagingTiming$' -args -pgbin "$PGBIN"` as an unprivileged user with PostgreSQL 17 tools. The opt-in test takes about 90 seconds. It starts an isolated socket-only database, seeds a full handoff, runs 256 synthetic four-second checks on 52 slots with mixed 30 and 60 second policies, and checks publication deadlines and sample intervals. It uses no external endpoints, provider credentials or existing database. This measures a single feed and synthetic checks. Multi-page traffic, network failures and real provider load require separate review.
