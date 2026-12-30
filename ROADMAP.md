@@ -1,6 +1,8 @@
 # Tianshi release checklist
 
-- [x] undefined
+- [x] Generate a private Homepage preview and paused draft without importing widget credentials.
+- [ ] Inspect the stopped Kuma container offline and produce a monitor compatibility report before any migration.
+- [ ] Review held Home links, configure approved integrations and preview the populated directory before cutover.
 
 - [x] Show the signed-in administrator and verified source of access separately from editable page grants.
 

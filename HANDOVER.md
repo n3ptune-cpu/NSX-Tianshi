@@ -1,5 +1,19 @@
 # Tianshi development handover
 
+## Resume here · work/tianshi-sites · implementation 528b796
+
+Staging only. The original Homepage is still serving users. Neither Home nor public Status has cut over. Keep the existing untracked deployment files untouched. See deploy/CUTOVER.md for the rollback plan and the private operator note on the development VM for host details.
+
+**Next task is offline Kuma discovery.** The operator confirmed that the retired container still exists and is stopped. No disk, database or backup has been inspected. Keep it stopped. Confirm the host, container state, storage and mount points, including external volumes. Prefer an isolated read-only copy of a verified backup. Identify the database engine and version before extracting anything. Preserve SQLite sidecars if present. Never run old application code. Report aggregate counts and compatibility first. Keep sensitive data local.
+
+Map reviewed monitor names, types, grouping, thresholds, intervals and page membership separately from Home links. Flag unsupported checks and any differences in semantics. Do not reuse tokens or webhooks, automatically activate targets, publish labels or promise history compatibility. Keep historical data separate until its accuracy and privacy are reviewed.
+
+**Verified so far.** Management runs 3d2f734 with operator-confirmed Pocket ID administrator attribution. Schema v4, private Discord embeds, ordered outbox replay after blocked delivery, native HTTPS canary, persistent restricted relay and guest restart were exercised. The latest preview tool creates an offline visual review and a paused draft only. No real directory entries have been imported.
+
+**Open release gates.** Review the held Home cards, configure fresh least-privilege integrations, verify post-boot proxy and notification delivery, real non-admin group removal, visitor IP restoration and rate limiting, egress controls, independent watcher host loss, scheduled backup and fresh-guest recovery. The existing encrypted backup and key share a guest. Obtain explicit production approval before any cutover.
+
+Full sandbox passed for 3d2f734. Synthetic Chromium conversion and directory preview checks passed for 528b796. Documentation only in this checkpoint. No application tests repeated or infrastructure changed.
+
 ## Private Homepage migration preview · work/tianshi-sites
 
 Added isolated preview and draft generation. Synthetic Chromium preview and test_preview.py passed. Guest draft isolation and preview checksum verified. No backend changes or repeat full sandbox. No database or routing changes. Operator confirmed the Permissions display. Next review held entries and locate the retired monitoring data offline. Treat prior credentials and webhooks as untrusted. Keep all private artifacts outside Git.
