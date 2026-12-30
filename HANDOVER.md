@@ -1,5 +1,9 @@
 # Tianshi development handover
 
+## Offline destination worksheet · work/tianshi-sites
+
+Five synthetic Kuma tests passed including tenant isolation, holds, unsafe host rejection and draft digest checks. No runtime change or full sandbox rerun. Destination fields are outside the approved draft digest. Verify them independently on the inventory host and reconcile IDs before configuring pins. No imported targets activated.
+
 ## Staging monitor upgrade · work/tianshi-sites
 
 Only the staging monitor was switched to the checksum-verified b7ab6f0 build. The prior unit override was retained for rollback. A new HTTPS canary observation persisted as up and the feed stayed isolated. Imported checks remained paused, hidden and unpublished with no observations. No source changes or repeat sandbox run for this operational check. Live DNS, ICMP, HTTP policies and destination approvals remain pending. Review the scoped private inventory before activation.

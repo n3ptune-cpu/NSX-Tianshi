@@ -2,6 +2,20 @@
 
 ## Private staging import
 
+For a separate offline destination review on the inventory host, run
+
+```sh
+python3 prepare_kuma.py INVENTORY NEW_PRIVATE_DIRECTORY --scope 1:10 --scope 2:20 --hold 90 --destinations APPROVED_DRAFT_SHA256
+```
+
+Use the same scopes and explicit holds as the staging import. The digest binds
+the regenerated label draft, which omits destinations. Verify the source
+inventory independently. Local TSV checksums detect accidental changes but
+do not establish trust. Compare the candidate IDs to the approved staging
+selection. Keep destinations.json private and separate from preview files.
+It is a worksheet only. Confirm ownership, IP pins, ports, request paths,
+accepted codes, redirects, DNS resolver and timing before creating any targets.
+
 Build `./cmd/tianshi-stage` for the guest and verify its checksum before installing it.
 Keep the selected review JSON root-only. Each scope pair maps a selected page ID
 to its monitor root ID. Use the private offline review to check group totals

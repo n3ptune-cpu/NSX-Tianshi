@@ -2,7 +2,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
-from prepare_kuma import main
+from prepare_kuma import main, destination_review
 
 
 class Review(unittest.TestCase):
@@ -81,6 +81,37 @@ class Review(unittest.TestCase):
             self.assertFalse(self.out.exists())
         main(self.root, self.out, ["1:1", "2:3"])
         self.assertIn("EXCLUDED child", (self.out/"preview.html").read_text())
+
+    def test_private_candidates(self):
+        import json
+        self.add_tree()
+        self.files["monitors"] = self.files["monitors"].replace("keyword", "http")
+        self.files["monitor-settings"] = self.files["monitor-settings"].replace("keyword", "http").replace("GET\t1\t1", "GET\t0\t0")
+        self.files["web-targets"] = "2\thttps\tweb.invalid\t443\t0"
+        self.write()
+        main(self.root, self.out, ["1:1"])
+        digest = hashlib.sha256((self.out/"draft.json").read_bytes()).hexdigest()
+        dest = self.root/"private"
+        def run(holds=(), sha=digest):
+            return destination_review(self.root, dest, ["1:1"], holds, sha)
+        self.assertRaises(ValueError, run, [], "0"*64)
+        self.assertRaises(ValueError, run, ["4"])
+        for unsafe in ("user:secret@web.invalid", "web.invalid/path", "fe80::1%eth0"):
+            self.files["web-targets"] = f"2\thttps\t{unsafe}\t443\t0"
+            self.write()
+            self.assertRaises(ValueError, run)
+        self.assertFalse(dest.exists())
+        self.files["web-targets"] = "2\thttps\tweb.invalid\t443\t0"
+        self.write()
+        self.assertEqual(run(), {"names": 2, "held": 1, "http": 1, "dns": 1})
+        items = json.loads((dest/"destinations.json").read_text())["candidates"]
+        self.assertEqual([x["id"] for x in items], ["kuma-check-2", "kuma-check-8"])
+        self.assertTrue(all(not x["approved"] and x["pin"] is None for x in items))
+        self.assertIsNone(items[0]["path"])
+        self.assertIsNone(items[1]["resolver"])
+        self.assertRaises(FileExistsError, run)
+        dest = self.root/"held"
+        self.assertEqual(run(["2"]), {"held": 2, "names": 1, "dns": 1})
 
     def test_invalid(self):
         for parent in ('1', '2', '99'):

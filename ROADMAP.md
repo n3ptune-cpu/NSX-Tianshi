@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Generate private scoped destination worksheets offline without probing or approving targets.
+
 - [x] Verify the policy-capable staging monitor with the existing canary while imported checks remain paused.
 
 - [x] Add nested offline counts and a revision-bound staging importer with explicit holds and disposable PostgreSQL coverage.

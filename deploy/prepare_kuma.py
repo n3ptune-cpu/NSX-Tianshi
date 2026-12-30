@@ -1,6 +1,8 @@
 """Offline-only. Run python3 prepare_kuma.py INVENTORY NEW_PRIVATE_DIRECTORY."""
 import argparse
 import hashlib
+import ipaddress
+from collections import Counter
 from html import escape
 import json
 import os
@@ -14,7 +16,7 @@ def require(ok):
         raise ValueError("Invalid inventory")
 
 
-def read(folder):
+def read(folder, *, with_web=False):
     def get(name):
         p = folder / name
         require(not p.is_symlink() and p.is_file())
@@ -97,7 +99,8 @@ def read(folder):
             flags.append("Private parent" if kind == "group" else "Unassigned · hold")
         review.append(dict(id=i, kind=kind, parents=chain, page=m[7], group=m[8],
                            interval=s[3], retries=s[4], retry_interval=s[5], timeout=s[6], flags=flags))
-    return pages, groups, monitors, review
+    data = pages, groups, monitors, review
+    return (data, web) if with_web else data
 
 
 def select(data, scopes):
@@ -185,6 +188,63 @@ span{color:#ffd39e}small{display:block}@media(max-width:680px){article{grid-temp
     return "".join(parts)
 
 
+def destination_review(source, target, scopes, holds, digest):
+    data, web = read(source, with_web=True)
+    selected = select(data, scopes)
+    doc = draft(*selected)
+    require(hashlib.sha256(json.dumps(doc, indent=2).encode()).hexdigest() == digest)
+    require(set(holds) <= {e["id"] for e in doc["entries"] if e["kind"] != "group"})
+    items = []
+    counts = Counter()
+    for e in doc["entries"]:
+        i, kind = e["id"], e["kind"]
+        if kind == "group":
+            continue
+        flags = {"ping": [], "port": [], "http": ["Confirm status codes and redirects"],
+                 "dns": ["DNS A needs A-record support"]}
+        if (i in holds or e["page"] == "0" or not e["parents"] or flags.get(kind) != e["flags"]
+                or e["interval"] not in ("30", "60") or e["retries"] not in "0 1 2 3 4".split()
+                or (e["retries"] != "0" and e["retry_interval"] != e["interval"])):
+            counts["held"] += 1
+            continue
+        host, port = selected[2][i][3:5]
+        item = dict(id="kuma-check-"+i, kind=kind, approved=False, timeout=e["timeout"],
+                    pin=None, review=["ownership", "destination", "timing"])
+        if kind == "http":
+            _, scheme, host, port, _ = web[i]
+            require(scheme in ("http", "https"))
+            item.update(scheme=scheme, path=None, statuses=None, redirect=None)
+            item["review"].extend(["path", "status codes", "redirect policy"])
+        if kind == "dns":
+            item.update(record="A", resolver=None)
+            item["review"].extend(["query name", "resolver and port"])
+        if kind in ("port", "http"):
+            valid = re.fullmatch(r"[1-9][0-9]{0,4}", port) and int(port) <= 65535
+            item["port"] = int(port) if valid else None
+            if not valid:
+                counts["missing port"] += 1
+                item["review"].append("port")
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError:
+            require(host not in ("NULL", "-") and len(host) <= 253 and
+                    all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                        for label in host.rstrip(".").split(".")) and not host.endswith(".."))
+            counts["names"] += 1
+        else:
+            require("%" not in host)
+            counts["IP literals"] += 1
+        item["host"] = host
+        items.append(item)
+        counts[kind] += 1
+    require(items)
+    target.mkdir(mode=0o700)
+    with (target/"destinations.json").open("x") as out:
+        json.dump(dict(format="private-destination-review-v1", draft_sha256=digest,
+                       candidates=items), out, indent=2)
+    return counts
+
+
 def main(source, target, scopes=None):
     data = read(source)
     if scopes is not None:
@@ -202,10 +262,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("target", type=Path)
+    parser.add_argument("--destinations", metavar="DRAFT_SHA256",
+                        help="write private review candidates only, bound to the scoped draft")
+    parser.add_argument("--hold", action="append", default=[], metavar="CHECK_ID")
     parser.add_argument("--scope", action="append", metavar="PAGE:ROOT",
                         help="include one page and its top-level monitor group, repeat for more")
     args = parser.parse_args()
     try:
+        if args.destinations:
+            require(args.scope)
+            print(dict(destination_review(args.source, args.target, args.scope, args.hold, args.destinations)))
+            sys.exit(0)
+        require(not args.hold)
         main(args.source, args.target, args.scope)
     except Exception as exc:
         sys.exit("Review failed: " + type(exc).__name__)
