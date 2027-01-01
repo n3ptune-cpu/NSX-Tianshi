@@ -185,8 +185,13 @@ func notificationSender(raw string, endpoint netip.AddrPort, token string, disco
 	}, nil
 }
 
-// Control contains IDs, activation and timing only. The operator registry remains authoritative.
+// Control is private. Page destinations must also pass the worker's local rules.
+type pageScope struct {
+	Zone    string
+	Network []store.PageRule
+}
 type Control struct {
+	PageScopes map[string]pageScope       `json:",omitempty"`
 	PageActive []string                   `json:",omitempty"`
 	PageChecks map[string]store.PageCheck `json:",omitempty"`
 	Expires    time.Time
@@ -200,6 +205,12 @@ func PublishControl(ctx context.Context, db ConfigReader, dir string) error {
 		return err
 	}
 	control := Control{Expires: time.Now().Add(90 * time.Second), Active: map[string]bool{}, Timing: map[string]store.Timing{}}
+	control.PageScopes = map[string]pageScope{}
+	for _, site := range c.Sites {
+		if site.Zone != "" {
+			control.PageScopes[site.ID] = pageScope{site.Zone, site.Network}
+		}
+	}
 	for _, s := range c.Services {
 		control.Active[s.ID] = !s.Paused
 		if s.PageCheck != nil {

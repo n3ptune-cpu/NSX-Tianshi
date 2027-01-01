@@ -259,7 +259,7 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 	for _, r := range s.PageRules {
 		visible := admin
 		for _, p := range c.Sites {
-			if p.Zone == r.Zone && roles[p.ID] == "editor" {
+			if p.Zone == r.Zone && len(p.Network) == 0 && roles[p.ID] == "editor" {
 				visible = true
 			}
 		}

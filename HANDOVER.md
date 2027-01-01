@@ -1,5 +1,13 @@
 # Tianshi development handover
 
+## Dashboard network allocation · work/tianshi-sites
+
+Administrators can divide an installation zone between named pages in Services & address, reserve capacity and grant narrower ranges or individual IPs. Page editors receive their page allocations only. Independently checked worker rules still define the outer boundary. Existing whole-zone assignments stay exclusive. See deploy/README.md. No live changes.
+
+Debian sandbox passed including race checks, PostgreSQL 17, browser session and permissions, recovery, staging importer and previews. The final frontend build and four-width browser suite passed again after scroll and save-flow changes. Set TIANSHI_PREVIEW_DIR to a private native directory to capture synthetic screenshots with frontend/test_build.py. Worker lifecycle tests use simulated time and synthetic probe results after real policy validation. No packets or live providers were used.
+
+Next rehearse actual dispatch with isolated synthetic listeners, including sustained load and revocation. Verify coordinated role compatibility before any staging update. The worker excludes overcommitted zones and existing publisher leases can persist until refresh or expiry. Changes outside installed protocol, port, hostname, path and network rules still require operator settings. The default page and imported static monitors have not been converted. Preserve private worksheet corrections during mapping. No cutovers.
+
 ## Page monitor development checkpoint · work/tianshi-sites
 
 Follow-up verification passed Go tests including the worker boundary, PostgreSQL 17 with race detection and the frontend build after separating zone limits from the check payload. Repeat Chromium after the final changes.

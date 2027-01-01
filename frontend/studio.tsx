@@ -3,7 +3,8 @@ import {Mark,pngURL,serverClock,surface,type Theme} from './shared'
 import type {Item} from './management'
 
 export type Listing={ServiceID:string,Label:string,Group:string,History:boolean}
-export type Site={Zone?:string,ID:string,Slug:string,Enabled:boolean,Alerts?:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
+import {NetworkAllocation,type Rule} from './pageChecks'
+export type Site={Network?:Rule[],Zone?:string,ID:string,Slug:string,Enabled:boolean,Alerts?:boolean,Theme:Theme,Notice:string,Listings?:Listing[]}
 export type Grant={Group?:boolean,ID:string,Subject:string,SiteID:string,Role:'viewer'|'editor'|'responder'}
 type Save=(kind:string,id:string,value:object,approve?:boolean,upload?:boolean)=>Promise<void>
 
@@ -111,15 +112,15 @@ function ThemeFields({value,home=false,publicPage=false,notice='',signIn=false,r
  </div>
 }
 
-export function SiteSettings({site,services,zones}:{site:Site,services:Item[],zones:string[]}){
+export function SiteSettings({site,services,rules,sites}:{site:Site,services:Item[],rules:Rule[],sites:Site[]}){
  const [items,setItems]=useState(site.Listings??[])
  return <div className="spread"><section>
   <h2>Page address</h2>
   {!site.Slug&&<label>Public title<input name="Title" required maxLength={80}/></label>}
   <label>Address under /status/<input name="Slug" required maxLength={48} pattern="[a-z0-9][a-z0-9\-]{0,47}" defaultValue={site.Slug} placeholder="studio"/></label>
   <label><input type="checkbox" name="Enabled" defaultChecked={site.Enabled}/> Publish this page</label>
-  <label>Monitoring network<select name="Zone" defaultValue={site.Zone||''}><option value="">None</option>{zones.map(z=><option key={z}>{z}</option>)}</select></label>
- <small>Editors can create checks inside this network. Remove page checks before switching networks.</small>
+ <NetworkAllocation site={site} rules={rules} sites={sites}/>
+
  <small>Only selected services and their public labels will appear here. Use Appearance to change the title, notice and theme.</small>
  </section><section><h2>Services on this page</h2>
  <input type="hidden" name="Listings" value={JSON.stringify(items)}/>

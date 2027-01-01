@@ -3,6 +3,7 @@ package snapshot
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/netip"
 	"os"
@@ -57,7 +58,43 @@ func (w *pageWorker) read() (ctrl Control, ok bool) {
 	if err != nil || json.Unmarshal(raw, &ctrl) != nil || time.Until(ctrl.Expires) <= 5*time.Second {
 		return ctrl, false
 	}
+	w.restrict(&ctrl)
 	return ctrl, true
+}
+
+// Count paused checks too. A malformed page cannot consume another zone's
+// slots. Exclude an overcommitted zone without stopping unrelated checks.
+func (w *pageWorker) restrict(ctrl *Control) {
+	budgets, err := store.PageBudgets(w.rules)
+	if err != nil {
+		ctrl.PageChecks = nil
+		ctrl.PageActive = nil
+		return
+	}
+	remaining := make(map[string]int)
+	full := maps.Clone(budgets)
+	for id, scope := range ctrl.PageScopes {
+		limit := full[scope.Zone]
+		if len(scope.Network) > 0 {
+			limits, e := store.PageBudgets(scope.Network)
+			if e != nil || len(limits) != 1 || limits[scope.Zone] == 0 {
+				continue
+			}
+			limit = limits[scope.Zone]
+		}
+		remaining[id] = limit
+		budgets[scope.Zone] -= limit
+	}
+	for _, p := range ctrl.PageChecks {
+		remaining[p.Site]--
+	}
+	for id, p := range ctrl.PageChecks {
+		scope := ctrl.PageScopes[p.Site]
+		if remaining[p.Site] < 0 || scope.Zone != p.Zone || budgets[p.Zone] < 0 || !p.Allowed(w.rules) || len(scope.Network) > 0 && !p.Allowed(scope.Network) {
+			delete(ctrl.PageChecks, id)
+		}
+	}
+	ctrl.PageActive = slices.DeleteFunc(ctrl.PageActive, func(id string) bool { _, ok := ctrl.PageChecks[id]; return !ok })
 }
 
 func (w *pageWorker) build(id string, p store.PageCheck) (HealthCheck, error) {
@@ -83,7 +120,7 @@ func (w *pageWorker) build(id string, p store.PageCheck) (HealthCheck, error) {
 
 // Keep one loop per page check. An edit that moves a destination gets a
 // new ID so buffered results cannot be attributed to the replacement.
-func (c *Collector) runPages(ctx context.Context, slots chan struct{}, workers *sync.WaitGroup) {
+func (c *Collector) runPages(ctx context.Context, slots chan struct{}, workers *sync.WaitGroup, build func(string, store.PageCheck) (HealthCheck, error)) {
 	w := c.pages
 	live := map[string]context.CancelFunc{}
 	ticker := time.NewTicker(5 * time.Second)
@@ -103,7 +140,7 @@ func (c *Collector) runPages(ctx context.Context, slots chan struct{}, workers *
 				if live[id] != nil || len(live) >= w.capacity {
 					continue
 				}
-				if _, err := w.build(id, ctrl.PageChecks[id]); err != nil {
+				if _, err := build(id, ctrl.PageChecks[id]); err != nil {
 					continue
 				}
 				task, stop := context.WithCancel(ctx)
@@ -114,7 +151,7 @@ func (c *Collector) runPages(ctx context.Context, slots chan struct{}, workers *
 					if !ok || !slices.Contains(current.PageActive, id) || !current.Timing[id].Valid() {
 						return store.Timing{}, false
 					}
-					h, err := w.build(id, current.PageChecks[id])
+					h, err := build(id, current.PageChecks[id])
 					if err != nil {
 						return store.Timing{}, false
 					}

@@ -12,6 +12,66 @@ import (
 func sampleRules() []PageRule {
 	return []PageRule{{Limit: 1, Zone: "lab", Kind: "tcp", Port: 443, Network: netip.MustParsePrefix("192.0.2.0/24")}}
 }
+
+func TestNetworkAllocation(t *testing.T) {
+	parent := sampleRules()[0]
+	parent.Limit = 3
+	db := Store{PageRules: []PageRule{parent}}
+	cfg := fixture()
+	one, two := parent, parent
+	one.Network = netip.MustParsePrefix("192.0.2.7/32")
+	one.Limit = 1
+	two.Network = netip.MustParsePrefix("192.0.2.128/25")
+	two.Limit = 2
+	put := func(id string, rule PageRule, admin bool) error {
+		site := Site{ID: id, Slug: id, Zone: "lab", Network: []PageRule{rule}, Theme: Theme{Title: id}}
+		raw, _ := json.Marshal(site)
+		next := cfg
+		next.Sites = append([]Site(nil), cfg.Sites...)
+		if err := db.applyManaged(&next, change{Kind: "site", ID: id, Approved: true, Value: raw}, "issuer", admin, map[string]string{id: "editor"}); err != nil {
+			return err
+		}
+		if err := next.Validate(); err != nil {
+			return err
+		}
+		cfg = next
+		return nil
+	}
+	if put("one", one, false) == nil || put("one", one, true) != nil || put("two", two, true) != nil {
+		t.Fatal("allocation permissions")
+	}
+	if put("three", one, true) == nil {
+		t.Fatal("overcommitted zone")
+	}
+	for _, mutate := range []func(*PageRule){
+		func(r *PageRule) { r.Network = netip.MustParsePrefix("192.0.0.0/16") },
+		func(r *PageRule) { r.Port++ }, func(r *PageRule) { r.Host = "private.invalid" },
+		func(r *PageRule) { r.Kind = "ping" }, func(r *PageRule) { r.Path = "/admin" },
+		func(r *PageRule) { r.Limit++ }, func(r *PageRule) { r.Zone = "elsewhere" },
+	} {
+		bad := one
+		mutate(&bad)
+		if put("one", bad, true) == nil {
+			t.Fatal("expanded scope", bad)
+		}
+	}
+	roles := map[string]string{"one": "editor", "two": "viewer"}
+	view := cfg.scoped(roles)
+	if len(view.Sites[0].Network) != 1 || len(view.Sites[1].Network) != 0 {
+		t.Fatal("network disclosure")
+	}
+	check := func(ip string) error {
+		raw, _ := json.Marshal(checkInput{Name: "Web", Target: PageCheck{Site: "one", Zone: "lab", IP: ip, Kind: "tcp", Port: 443, Seconds: 3}})
+		return db.applyManaged(&cfg, change{Kind: "page-check", ID: "one", Value: raw, Approved: true}, "issuer", false, roles)
+	}
+	if check("192.0.2.140") == nil || check("192.0.2.7") != nil {
+		t.Fatal("wrong network access")
+	}
+	one.Network = netip.MustParsePrefix("192.0.2.8/32")
+	if put("one", one, true) == nil {
+		t.Fatal("stranded active check")
+	}
+}
 func TestPageOwnership(t *testing.T) {
 	c := fixture()
 	c.Sites = []Site{{ID: "one", Slug: "one", Zone: "lab", Theme: Theme{Title: "One"}, Enabled: true, Alerts: true}, {ID: "two", Slug: "two", Zone: "other", Theme: Theme{Title: "Two"}}}

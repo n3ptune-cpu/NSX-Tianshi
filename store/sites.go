@@ -15,7 +15,8 @@ type Listing struct {
 }
 
 type Site struct {
-	Zone             string `json:",omitempty"`
+	Network          []PageRule `json:",omitempty"`
+	Zone             string     `json:",omitempty"`
 	ID, Slug, Notice string
 	Enabled, Alerts  bool
 	Theme            Theme
@@ -144,8 +145,7 @@ func (s *Store) Delegated(ctx context.Context, issuer, actor string) bool {
 	return ok
 }
 
-// Delegates receive only their presentation settings. Never return the private
-// inventory, monitor IDs, grants, other themes or the default page by accident.
+// Only editors see their own page checks and network allocation.
 func (c Config) scoped(roles map[string]string) Config {
 	var out Config
 	for _, s := range c.Services {
@@ -167,6 +167,7 @@ func (c Config) scoped(roles map[string]string) Config {
 			site.Listings = nil
 			if roles[site.ID] != "editor" {
 				site.Zone = ""
+				site.Network = nil
 			}
 			site.Alerts = false
 			out.Sites = append(out.Sites, site)

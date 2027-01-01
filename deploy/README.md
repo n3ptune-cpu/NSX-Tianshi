@@ -1,5 +1,45 @@
 # Sandbox runtime and review guide
 
+## Page-owned monitoring
+
+The installation defines the outer network boundary. Core and monitor need matching
+private `PageRules` settings. Omitting them disables new page checks. The following
+synthetic example reserves four check slots across two protocols in one zone.
+
+```json
+{
+  "PageRules": [
+    {"Zone":"demo","Limit":4,"Kind":"tcp","Network":"192.0.2.0/28","Port":443},
+    {"Zone":"demo","Limit":4,"Kind":"https","Network":"192.0.2.7/32","Port":443,"Host":"web.example.invalid","Path":"/health"}
+  ]
+}
+```
+
+Use only authorized networks with matching external egress restrictions. Prefer
+one address per rule where possible. Every address in an assigned subnet is
+available to that page's editors. Rules in one zone share a single limit.
+Reserve enough worker capacity for the sum of zone limits plus static probes.
+TCP and ping use pinned IPs, with port zero for ping. DNS A uses the resolver
+address on port 53 and a fixed query name in Host. HTTP and HTTPS use the
+specified hostname, port and path with no redirects and a 2xx success range.
+
+1. As an administrator, open **Status pages → Services & address** on a named
+   page. Choose a monitoring network, reserve a check count and select the
+   allowed destinations. Narrow the ranges to an IP or a subnet as appropriate.
+2. Save the page. Other pages can use the remaining capacity. Existing whole-zone
+   assignments reserve all slots until narrowed. Paused checks count too.
+3. Give the relevant user or group the editor role on this page. In **Page
+   monitors**, editors can create, edit, duplicate or delete checks without
+   administrator review. Checks start paused and unlisted. Use the public label
+   and group to opt into listing, then review the page before publication.
+4. To change the assigned range, first move or remove any checks that would fall
+   outside it. A destination change starts a new measurement history.
+
+Changing the installation boundary still requires operator configuration.
+The default page and imported shared services use the separate static registry.
+Keep the publisher control directory private. It contains address pins and page
+rules. Upgrade compatible roles together in isolation before enabling the feature.
+
 ## Private staging import
 
 For a separate offline destination review on the inventory host, run

@@ -142,7 +142,7 @@ function Management(){
    else if(page===3)Value={ID,SiteID:eventSite?.ID,Kind:str('Kind'),Title:str('Title'),Message:str('Message'),ServiceID:str('ServiceID'),
      Start:str('Start')+':00Z',End:str('End')?str('End')+':00Z':null}
    else if(page===4)Value=style
-   else if(page===6)Value={ID,Zone:str('Zone'),Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
+   else if(page===6)Value={ID,Zone:str('Zone'),Network:JSON.parse(str('Network')),Slug:str('Slug'),Enabled:f.has('Enabled'),Listings:JSON.parse(str('Listings')),Theme:{Title:str('Title')}}
    else if(page===8)Value={ID,Group:str('Principal')==='group',Subject:str('Subject'),SiteID:str('SiteID'),Role:str('Role')}
    else Value={Weather:f.has('Weather'),Proxmox:f.has('Proxmox'),City:str('City'),Compact:f.has('Compact'),Clock:f.has('Clock'),Hour12:f.has('Hour12'),SameTab:f.has('SameTab'),Alphabetical:f.has('Alphabetical'),HideIcons:f.has('HideIcons'),Columns:Number(str('Columns'))}
    let image=''
@@ -168,11 +168,11 @@ function Management(){
    const signIn=page===4&&!draft.Site&&ID==='SignIn'
    const publicChange=signIn||page===6||!!draft.Site||(page===0&&f.has('Published'))||page===2||page===3
    if(publicChange){
-     const details=page===6?[str('Slug'),f.has('Enabled')?'Published':'Disabled',...JSON.parse(str('Listings')).map((x:{Label:string,Group:string,History:boolean})=>x.Group+' / '+x.Label+(x.History?' + history':''))]:page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
+     const details=page===6?[str('Slug'),str('Zone')?'Network access: '+str('Zone')+' · '+str('Limit')+' checks':'Monitoring off',...JSON.parse(str('Network')).map((r:Rule)=>[r.Kind,r.Host+r.Path,r.Network,r.Port||''].join(' ')),f.has('Enabled')?'Published':'Disabled',...JSON.parse(str('Listings')).map((x:{Label:string,Group:string,History:boolean})=>x.Group+' / '+x.Label+(x.History?' + history':''))]:page===0?[str('PublicLabel'),statuses.find(g=>g.ID===str('StatusGroup'))?.Name,
        f.has('ShareHistory')?'30 days of history and response times':'Current status only']:
        page===2?[str('Name'),f.has('Hidden')?'Hidden':'Visible']:page===3?[pageName(eventSite?.ID),str('ServiceID')?'Service-specific':'Entire page',str('Title'),str('Message'),str('Start'),str('End')]:
        [draft.Name,style.Logo?'Custom logo':'Default logo',style.Favicon?'Custom favicon':'Default favicon',str('Title')||'Tianshi',str('Notice'),str('WallpaperID'),upload instanceof File&&upload.size?upload.name:'']
-     if(!confirm([signIn?'Allow anyone visiting the sign-in screen to see this artwork?':'Approve for public display?',...details].join('\n')))return
+     if(!confirm([page===6?'Save page settings? Network access stays private.':signIn?'Allow anyone visiting the sign-in screen to see this artwork?':'Approve for public display?',...details].join('\n')))return
    }
    if(page===4&&draft.Site){
      await submit('presentation',ID,{Theme:Value,Notice:str('Notice')},true,artwork)
@@ -186,9 +186,13 @@ function Management(){
        body:JSON.stringify({Revision:rev,Kind,ID,Value,Approved})})
      if(res.status===409){notify('Another editor saved changes. Copy your draft and reload before editing.');return}
      if(res.status===401||res.status===403){if(draft)reauth(true);else configure(undefined);notify('Please sign in again. Your changes were not saved.');return}
-     if(res.status===422||res.status===400){notify(page===3?'Check event details. New events are limited to 100 per page and 500 overall.':draft?.PageMode?'Check the network, IP address, name and page limits.':page===6?'Check the unique address, service names and groups.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
+     if(res.status===422||res.status===400){notify(page===3?'Check event details. New events are limited to 100 per page and 500 overall.':draft?.PageMode?'Check the network, IP address, name and page limits.':page===6?'Check the page address, services and network allocation. Existing checks must fit the selected ranges and limit.':page===8?'Check the group or user and existing page assignments.':'Check the required fields, image size and group assignments.');return}
      if(!res.ok)throw Error()
-     accept(await res.json());if(Kind==='presentation'&&!admin)go(6);edit(undefined);search('');notify('Saved')
+     const result=await res.json()
+     accept(result)
+     if(Kind==='presentation'&&!admin)go(6)
+     if(!draft?.PageMode)edit(undefined)
+     search('');notify('Saved')
    }catch{notify('Could not confirm the save. Reload to verify.')}finally{lock(false)}
  }
  function actions(x:Item){
@@ -271,7 +275,7 @@ function Management(){
         }catch{notify('Sign-out could not be confirmed. Please retry.');lock(false)}
       }}><Mark kind="exit"/>Sign out</button></div>
  {message&&<div role="status">{message}</div>}
- {draft?.PageMode&&draft.Site?<PageChecks site={draft.Site} rules={rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ {draft?.PageMode&&draft.Site?<PageChecks key={rev} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>
@@ -310,7 +314,7 @@ function Management(){
  <label>End · UTC (required for maintenance)<input name="End" type="datetime-local" defaultValue={utc(draft.End)}/></label>
  </>}
  {page===4&&<Appearance signIn={!draft.Site&&draft.ID==='SignIn'} value={draft} home={draft.ID==='Home'&&!draft.Site} publicPage={!!draft.Site} notice={draft.Notice}/>}
- {page===6&&<SiteSettings zones={[...new Set(rules.map(r=>r.Zone))]} site={draft.Site?{...draft.Site,Listings:draft.Site.Listings?.filter(l=>services.some(s=>s.ID===l.ServiceID))}:{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
+ {page===6&&<SiteSettings rules={rules} sites={sites} site={draft.Site?{...draft.Site,Listings:draft.Site.Listings?.filter(l=>services.some(s=>s.ID===l.ServiceID))}:{ID:draft.ID,Theme:{},Slug:'',Notice:'',Enabled:false}} services={services}/>}
  {page===8&&<section><h2>Assign page access</h2>
  <label>Assign to<select name="Principal" defaultValue={(draft.Grant?draft.Grant.Group:groupsEnabled)?'group':'user'}>
  <option value="group" disabled={!groupsEnabled&&!draft.Grant?.Group}>Pocket ID group</option><option value="user">Individual user</option></select></label>

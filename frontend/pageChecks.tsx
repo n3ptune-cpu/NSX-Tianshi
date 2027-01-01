@@ -7,7 +7,44 @@ export type Rule={Limit:number,Zone:string,Kind:string,Host:string,Path:string,N
 export type PageTarget=Omit<Rule,'Network'|'Limit'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
 type Props={site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
 const describe=(r:Rule)=>[r.Kind.toUpperCase(),r.Host+r.Path,r.Network,r.Port?'port '+r.Port:''].filter(Boolean).join(' · ')
-const literal=(r?:Rule)=>r?.Network.replace(/\/(32|128)$/, '')??''
+const literal=(r?:Rule)=>r?.Network.replace(r.Network.includes(':')?/\/128$/:/\/32$/, '')??''
+const prefix=(s:string)=>s.includes('/')?s:s+(s.includes(':')?'/128':'/32')
+
+export function NetworkAllocation({site,rules,sites}:{site:Site,rules:Rule[],sites:Site[]}){
+ const [zone,select]=useState(site.Zone||'')
+ const pool=rules.filter(r=>r.Zone===zone)
+ const capacity=pool[0]?.Limit??0
+ const used=sites.filter(p=>p.ID!==site.ID&&p.Zone===zone)
+   .reduce((n,p)=>n+(p.Network?.[0]?.Limit??capacity),0)
+ const available=capacity-used
+ const [limit,resize]=useState(String(site.Network?.[0]?.Limit??capacity))
+ const [rows,update]=useState<Rule[]>(site.Network?.length?site.Network:pool)
+ const zones=[...new Set([...rules.map(r=>r.Zone),...(zone?[zone]:[])])]
+ return <div className="networkAllocation">
+  <h2>Monitoring access</h2>
+  <label>Monitoring network<select name="Zone" value={zone} onChange={e=>{
+   select(e.target.value);update([]);resize('1')
+  }}><option value="">None</option>{zones.map(z=><option key={z}>{z}</option>)}</select></label>
+  <input type="hidden" name="Network" value={JSON.stringify(rows.map(r=>({...r,Limit:Number(limit),Network:prefix(r.Network.trim())})))}/>
+  {zone&&<>
+   <small>{available} of {capacity} checks available. Paused checks count toward this limit.</small>
+   <label>Checks reserved for this page<input type="number" name="Limit" required min={1} max={available} value={limit} onChange={e=>resize(e.target.value)}/></label>
+   {rows.map((r,i)=><div className="assignment" key={i}>
+    <strong>{r.Kind.toUpperCase()} {r.Host}{r.Path} {r.Port?'· '+r.Port:''}</strong>
+    <label>IP address or subnet<input required value={r.Network} onChange={e=>update(rows.map((x,j)=>i===j?{...x,Network:e.target.value}:x))}/></label>
+    <button type="button" onClick={()=>update(rows.filter((_,j)=>i!==j))}>Remove range</button>
+   </div>)}
+   <label>Add allowed destination<select value="" required={!rows.length} onChange={e=>{
+    const r=pool[Number(e.target.value)]
+    if(r)update([...rows,{...r,Network:literal(r)}])
+   }}>
+    <option value="">Choose a destination</option>
+    {pool.map((r,i)=><option key={i} value={i}>{describe(r)}</option>)}
+   </select></label>
+   <small>Editors can create checks inside these ranges. Use a single IP to restrict a destination to one machine.</small>
+  </>}
+ </div>
+}
 
 export function PageChecks({site,checks,rules,busy,close,save}:Props){
  const [draft,set]=useState<Item>(),[choice,choose]=useState(-1)

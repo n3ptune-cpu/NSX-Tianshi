@@ -18,8 +18,7 @@ type PageRule struct {
 	Port                   uint16
 }
 
-// Each zone belongs to at most one page. Reserve its budget before dispatch
-// so another page cannot consume it by adding checks.
+// Rules in a zone share one budget.
 func PageBudgets(rules []PageRule) (map[string]int, error) {
 	b := map[string]int{}
 	for _, r := range rules {
@@ -37,6 +36,45 @@ type PageCheck struct {
 	Seconds                          int
 	Label, Group                     string
 	Listed, History                  bool
+}
+
+// A page may narrow a network, never change the protocol, port, HTTP host,
+// path or DNS question. Legacy whole-zone assignments remain exclusive.
+func (r PageRule) within(parent PageRule) bool {
+	return r.Zone == parent.Zone && r.Kind == parent.Kind && r.Host == parent.Host &&
+		r.Port == parent.Port && r.Path == parent.Path && r.Limit <= parent.Limit &&
+		r.Network.Bits() >= parent.Network.Bits() && parent.Network.Contains(r.Network.Addr())
+}
+
+func (c Config) fitsNetwork(site Site, rules []PageRule) bool {
+	if site.Zone == "" {
+		return len(site.Network) == 0
+	}
+	b, err := PageBudgets(rules)
+	if err != nil || b[site.Zone] == 0 {
+		return false
+	}
+	remaining := b[site.Zone]
+	for _, other := range c.Sites {
+		if other.Zone != site.Zone {
+			continue
+		}
+		if len(other.Network) == 0 {
+			remaining -= b[site.Zone]
+			continue
+		}
+		limits, e := PageBudgets(other.Network)
+		if e != nil || len(limits) != 1 || limits[site.Zone] == 0 {
+			return false
+		}
+		remaining -= limits[site.Zone]
+		for _, r := range other.Network {
+			if !slices.ContainsFunc(rules, r.within) {
+				return false
+			}
+		}
+	}
+	return remaining >= 0
 }
 
 var checkHost = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}[a-zA-Z0-9]$")
@@ -84,12 +122,25 @@ func (p PageCheck) Allowed(rules []PageRule) bool {
 func (c Config) validPageChecks() bool {
 	zones := map[string]string{}
 	owners := map[string]bool{}
+	allocated := map[string]bool{}
+	byPage := map[string][]PageRule{}
+	left := map[string]int{}
 	links := map[string][]string{}
 	for _, site := range c.Sites {
-		if site.Zone != "" && (!identifier.MatchString(site.Zone) || owners[site.Zone]) {
+		if site.Zone != "" && (!identifier.MatchString(site.Zone) || owners[site.Zone] || len(site.Network) == 0 && allocated[site.Zone]) {
 			return false
 		}
-		owners[site.Zone] = true
+		if len(site.Network) > 0 {
+			b, err := PageBudgets(site.Network)
+			if err != nil || len(b) != 1 || b[site.Zone] == 0 {
+				return false
+			}
+			allocated[site.Zone] = true
+			byPage[site.ID] = site.Network
+			left[site.ID] = b[site.Zone]
+		} else {
+			owners[site.Zone] = true
+		}
 		zones[site.ID] = site.Zone
 		for _, l := range site.Listings {
 			links[l.ServiceID] = append(links[l.ServiceID], site.ID)
@@ -99,6 +150,12 @@ func (c Config) validPageChecks() bool {
 		p := s.PageCheck
 		if p == nil {
 			continue
+		}
+		if rules := byPage[p.Site]; len(rules) > 0 {
+			left[p.Site]--
+			if left[p.Site] < 0 || !p.Allowed(rules) {
+				return false
+			}
 		}
 		if !strings.HasPrefix(s.ID, "pc-") || zones[p.Site] != p.Zone || (len(links[s.ID]) > 0) != p.Listed {
 			return false
@@ -138,7 +195,7 @@ func (s *Store) applyManaged(c *Config, m change, issuer string, admin bool, rol
 			}
 			for i, site := range c.Sites {
 				if site.ID == m.ID {
-					if site.Zone != "" && !slices.ContainsFunc(s.PageRules, func(r PageRule) bool { return r.Zone == site.Zone }) {
+					if !c.fitsNetwork(site, s.PageRules) {
 						return ErrInvalid
 					}
 					for _, l := range site.Listings {
@@ -184,7 +241,7 @@ func (s *Store) applyManaged(c *Config, m change, issuer string, admin bool, rol
 		c.Services = slices.Delete(c.Services, pos, pos+1)
 	} else {
 		p := x.Target
-		if p.Site != site.ID || p.Zone != site.Zone || !p.Allowed(s.PageRules) || !text(x.Name, 120) || !x.Timing.Valid() {
+		if p.Site != site.ID || p.Zone != site.Zone || !p.Allowed(s.PageRules) || len(site.Network) > 0 && !p.Allowed(site.Network) || !text(x.Name, 120) || !x.Timing.Valid() {
 			return ErrInvalid
 		}
 		v := Service{Name: x.Name, ID: x.ID, Paused: x.Paused, Timing: x.Timing, PageCheck: &p}
@@ -199,6 +256,9 @@ func (s *Store) applyManaged(c *Config, m change, issuer string, admin bool, rol
 			budgets, err := PageBudgets(s.PageRules)
 			if err != nil {
 				return err
+			}
+			if len(site.Network) > 0 {
+				budgets[site.Zone] = min(budgets[site.Zone], site.Network[0].Limit)
 			}
 			for _, other := range c.Services {
 				if other.PageCheck != nil && other.PageCheck.Site == site.ID {

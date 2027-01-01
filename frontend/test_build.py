@@ -3,10 +3,16 @@ from shutil import which
 from email.utils import formatdate
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+import os
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).parent / "dist"
+def capture(page, name, width):
+    dest = os.getenv("TIANSHI_PREVIEW_DIR")
+    if dest and width in (360, 1280):
+        page.screenshot(path=Path(dest) / f"{name}-{width}.png")
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium"))
     for width in (360, 1280, 1920, 3440):
@@ -34,6 +40,14 @@ with sync_playwright() as pw:
                     return route.fulfill(json={"149":[{"State":"up","Checked":datetime.now(timezone.utc).isoformat(),"MS":21}]},headers={"X-Tianshi-Exhausted":"0"})
                 if app=="management" and url.query=="view=page-checks&site=one":
                     return route.fulfill(json={})
+                if app=="management" and url.path==endpoint and route.request.method=="POST":
+                    body=route.request.post_data_json
+                    if body["Kind"]=="page-check":
+                        value=body["Value"]
+                        check=dict(ID="pc-example",Name=value["Name"],PageCheck=value["Target"],
+                                   Timing=value["Timing"],Paused=value["Paused"])
+                        return route.fulfill(json=dict(payload,Revision=payload["Revision"]+1,
+                            Config=dict(payload["Config"],Services=[check])))
                 if app=="management" and url.path=="/auth/branding":
                     return route.fulfill(json={})
                 if url.path != endpoint:
@@ -249,6 +263,24 @@ with sync_playwright() as pw:
                         assert p.input_value('[name="Notice"]')=="Keep this notice"
                     p.get_by_role("button",name="Cancel",exact=True).click()
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
+                parent=dict(Limit=4,Kind="tcp",Network="192.0.2.0/24",Port=443,Zone="demo",Host="",Path="")
+                visit(dict(scoped,Admin=True,PageRules=[parent]),"No entries yet.")
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                p.get_by_role("button",name="Status pages",exact=True).click()
+                p.get_by_role("button",name="Services & address").click()
+                p.get_by_label("Monitoring network").select_option("demo")
+                p.get_by_label("Add allowed destination").select_option("0")
+                p.get_by_label("IP address or subnet").fill("192.0.2.7")
+                p.get_by_label("Checks reserved for this page").fill("2")
+                assert p.locator(".networkAllocation").evaluate("e=>e.scrollWidth<=e.clientWidth")
+                capture(p,"network",width)
+                p.once("dialog",lambda dialog:dialog.accept())
+                with p.expect_request(lambda r:r.method=="POST") as pending:
+                    p.get_by_role("button",name="Save changes").click()
+                network=pending.value.post_data_json["Value"]["Network"]
+                assert network==[dict(parent,Limit=2,Network="192.0.2.7/32")]
+                p.get_by_text("Saved",exact=True).first.wait_for()
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()
@@ -256,6 +288,13 @@ with sync_playwright() as pw:
                     assert p.get_by_text("Page monitors",exact=True).count()==int(role=="editor")
                     if role=="editor":
                         scoped["Config"]["Sites"][0]["Zone"]="demo"
+                        scoped["Config"]["Sites"][0]["Network"]=network
+                        visit(dict(scoped,Roles={"one":role}),"Studio")
+                        p.get_by_text("Page monitors",exact=True).click()
+                        p.get_by_role("button",name="Add monitor").click()
+                        assert p.get_by_label("Pinned IP address").input_value()=="192.0.2.7"
+                        assert p.get_by_label("Pinned IP address").get_attribute("readonly") is not None
+                        del scoped["Config"]["Sites"][0]["Network"]
                         rule=dict(Limit=2,Kind="tcp",Network="192.0.2.0/24",Port=443,Zone="demo",Host="",Path="")
                         visit(dict(scoped,Roles={"one":role},PageRules=[rule]),"Studio")
                         p.get_by_text("Page monitors",exact=True).click()
@@ -263,6 +302,7 @@ with sync_playwright() as pw:
                         p.get_by_label("Monitor name").fill("Private check")
                         p.get_by_label("Pinned IP address").fill("192.0.2.7")
                         assert p.locator(".pageChecks").evaluate("e=>e.scrollWidth<=e.clientWidth")
+                        capture(p,"monitor",width)
                         with p.expect_request(lambda r:r.method=="POST") as pending:
                             p.get_by_role("button",name="Save monitor").click()
                         body=pending.value.post_data_json
@@ -270,6 +310,14 @@ with sync_playwright() as pw:
                         assert body["Value"]["Paused"] and not body["Value"]["Target"]["Listed"]
                         assert body["Value"]["Target"]["IP"]=="192.0.2.7"
                         p.get_by_text("Saved",exact=True).first.wait_for()
+                        p.get_by_text("Private check",exact=True).wait_for()
+                        p.get_by_role("button",name="Duplicate",exact=True).click()
+                        assert p.get_by_label("Monitor name").input_value()=="Private check copy"
+                        assert p.get_by_label("Pause checks").is_checked()
+                        assert not p.get_by_label("Show on this status page").is_checked()
+                        p.get_by_role("button",name="Cancel",exact=True).click()
+                        p.get_by_role("button",name="Edit",exact=True).click()
+                        assert p.get_by_label("Pinned IP address").input_value()=="192.0.2.7"
                     assert bool(p.locator('nav button[aria-label="Incidents & maintenance"]').count())==(role=="responder")
                     if role=="responder":
                         if width<=760:

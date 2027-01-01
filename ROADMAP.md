@@ -1,6 +1,8 @@
 # Tianshi release checklist
 
-- [ ] Complete dashboard network provisioning and exercise page worker dispatch, quota isolation and public output before any rollout.
+- [x] Allocate ranges and capacity per named page in Management. Test scoped editing, worker scheduling with synthetic results, quota isolation and public output.
+- [ ] Rehearse actual page dispatch under load with isolated listeners and verify role upgrades, revocation and cleanup before rollout.
+- [ ] Map imported shared checks into page-owned monitoring and review how installation network policy changes can avoid routine file edits.
 
 - [x] Build initial page-scoped monitor editor and worker policy checks behind disabled-by-default rules.
 

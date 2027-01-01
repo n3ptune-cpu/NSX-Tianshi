@@ -128,11 +128,18 @@ func (c *Collector) RunLimited(ctx context.Context, interval time.Duration, para
 		})
 	}
 	if c.pages != nil {
-		c.runPages(ctx, slots, &workers)
+		c.runPages(ctx, slots, &workers, c.pages.build)
 	}
 	workers.Wait()
 	c.mu.Lock()
 	c.running = false
+	if c.pages != nil {
+		for id := range c.series {
+			if strings.HasPrefix(id, "pc-") {
+				delete(c.series, id)
+			}
+		}
+	}
 	for _, s := range c.series {
 		s.state = "unknown"
 	}
