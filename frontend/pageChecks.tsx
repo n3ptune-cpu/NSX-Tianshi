@@ -5,7 +5,7 @@ import type {Site} from './studio'
 
 export type Rule={Limit:number,Zone:string,Kind:string,Host:string,Path:string,Network:string,Port:number}
 export type PageTarget=Omit<Rule,'Network'|'Limit'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
-type Props={imports:Item[],site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
+type Props={pages:Site[],switchPage:(site:Site)=>void,imports:Item[],site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
 const describe=(r:Rule)=>[r.Kind.toUpperCase(),r.Host+r.Path,r.Network,r.Port?'port '+r.Port:''].filter(Boolean).join(' · ')
 type Reading={State:string,MS:number,Checked:string}
 const states=['up','degraded','down','unknown','paused']
@@ -61,7 +61,7 @@ export function NetworkAllocation({site,rules,sites}:{site:Site,rules:Rule[],sit
  </div>
 }
 
-export function PageChecks({imports,site,checks,rules,busy,close,save}:Props){
+export function PageChecks({pages,switchPage,imports,site,checks,rules,busy,close,save}:Props){
  const [source,pick]=useState('')
  const [query,search]=useState(''),[status,filter]=useState('all')
  const [draft,set]=useState<Item>(),[choice,choose]=useState(-1)
@@ -106,7 +106,15 @@ export function PageChecks({imports,site,checks,rules,busy,close,save}:Props){
  const visible=rows.filter(({x,v,state})=>(status==='all'||state===status)&&
   [x.Name,v.Kind,v.Host,v.Path,v.IP,v.Label,v.Group].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  return <div className="scroll editor pageChecks">
- <div className="row pageCheckHeading"><h2>{site.Theme.Title||site.Slug} · Monitors</h2><button disabled={busy} onClick={close}>Back to pages</button></div>
+ <div className="row pageCheckHeading">
+ {pages.length>1?<label>Status page
+ <select disabled={busy||!!draft} value={site.ID} onChange={e=>{
+   const next=pages.find(s=>s.ID===e.target.value)
+   if(next)switchPage(next)
+ }}>
+ {pages.map(s=><option key={s.ID} value={s.ID}>{s.Theme.Title||'Status'} · /{s.Slug}</option>)}
+ </select></label>:<h2>{site.Theme.Title||site.Slug} · Monitors</h2>}
+ <button disabled={busy} onClick={()=>{if(!draft||confirm('Discard this monitor draft and return to pages?'))close()}}>Back to pages</button></div>
  {!draft?<section>
   <div className="checkTools">
    {!!checks.length&&<><div className="checkSearch"><Mark kind="search"/><input type="search" aria-label="Search page monitors" placeholder="Search monitors" value={query} onChange={e=>search(e.target.value)}/></div>

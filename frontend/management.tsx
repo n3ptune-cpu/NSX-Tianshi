@@ -276,7 +276,9 @@ function Management(){
         }catch{notify('Sign-out could not be confirmed. Please retry.');lock(false)}
       }}><Mark kind="exit"/>Sign out</button></div>
  {message&&<div role="status">{message}</div>}
- {draft?.PageMode&&draft.Site?<PageChecks key={rev} imports={admin&&/^kuma-page-[1-9][0-9]*$/.test(draft.ID)?services.filter(s=>imports.includes(s.ID)&&(!s.KumaSite||s.KumaSite===draft.ID)).map(s=>({...s,Description:homes.find(g=>g.ID===s.HomeGroup)?.Name})):[]} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ {draft?.PageMode&&draft.Site?<PageChecks key={rev+':'+draft.ID}
+ pages={sites.filter(s=>s.ID!=='default'&&(admin||roles[s.ID]==='editor'))}
+ switchPage={site=>{notify('');edit({ID:site.ID,Name:site.Theme.Title||site.Slug,Site:site,PageMode:true})}} imports={admin&&/^kuma-page-[1-9][0-9]*$/.test(draft.ID)?services.filter(s=>imports.includes(s.ID)&&(!s.KumaSite||s.KumaSite===draft.ID)).map(s=>({...s,Description:homes.find(g=>g.ID===s.HomeGroup)?.Name})):[]} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>

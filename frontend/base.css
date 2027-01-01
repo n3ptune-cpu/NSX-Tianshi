@@ -350,6 +350,9 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .checkTiming small{flex-basis:100%}
 .pageChecks{overflow-wrap:anywhere;gap:16px;container-type:inline-size}
 .pageChecks .pageCheckHeading h2{margin:0}
+.pageChecks .pageCheckHeading{flex-wrap:wrap;align-items:end;gap:12px}
+.pageCheckHeading label{flex:1 1 16rem;min-width:0;max-width:28rem}
+.pageCheckHeading select{width:100%;min-width:0}
 .checkTools,.checkActions,.checkListing,.importTools,.checkSearch{display:flex;align-items:center;gap:10px}
 .checkTools{flex-wrap:wrap;margin-bottom:16px}
 .pageChecks .checkTools :is(input,select){margin:0;width:auto}

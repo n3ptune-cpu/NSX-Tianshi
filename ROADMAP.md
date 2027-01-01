@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Switch between editable status pages directly from the monitor list. Exclude read-only and responder pages and lock switching during edits.
+
 - [x] Add monitor search, health filters, recent results and latency to page management. Keep selected shared services visible during search and preserve default timing on edits.
 
 - [x] Allocate ranges and capacity per named page in Management. Test scoped editing, worker scheduling with synthetic results, quota isolation and public output.

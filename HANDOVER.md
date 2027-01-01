@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Monitor page switcher · work/tianshi-sites
+
+The monitor list offers a switcher when more than one named page is editable. Switching resets filters and local editor state. The switcher locks during edits and Back to pages asks before discarding a monitor draft. Other navigation still needs a broader unsaved-change review.
+
+Verified the frontend build, Chromium at four widths with mixed page roles, directory preview and race-enabled TestBrowserStore on PostgreSQL 17. Skipped the full backend suite for this UI change. No staging or production changes. Next rehearse role upgrades and review network provisioning before moving paused imports.
+
 ## Page monitor UI polish · work/tianshi-sites
 
 Page monitors now show recent results, latency, visibility and capacity with search and health filters. Edit contains the confirmed delete action. Editing and duplication preserve default timing. Page settings keep selected shared services visible during search and place network allocation alongside service selection on wide screens.

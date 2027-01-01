@@ -330,9 +330,18 @@ with sync_playwright() as pw:
                     Seconds=5,Listed=i in (0,2),Label=name,Group="Apps",History=False))
                     for i,name in enumerate(names)]
                 sample=dict(ID="one",Slug="studio",Enabled=True,Theme={"Title":"Studio"},Zone="demo")
-                visit(dict(Admin=False,Revision=2,Roles={"one":"editor"},PageRules=[dict(parent,Limit=10)],
-                           Config=dict(Services=checks,Sites=[sample])),"Studio")
-                p.get_by_text("Page monitors",exact=True).click()
+                other=[dict(sample,ID=i,Slug=i,Theme={"Title":i.title()}) for i in ("two","three","four")]
+                visit(dict(Admin=False,Revision=2,Roles={"one":"editor","two":"editor","three":"viewer","four":"responder"},PageRules=[dict(parent,Limit=10)],
+                           Config=dict(Services=checks,Sites=[sample,*other])),"Studio")
+                p.get_by_text("Page monitors",exact=True).first.click()
+                switch=p.locator(".pageCheckHeading select")
+                assert set(switch.locator("option").evaluate_all("os=>os.map(o=>o.value)"))=={"one","two"}
+                switch.select_option("one")
+                p.get_by_label("Search page monitors").fill("gateway")
+                switch.select_option("two")
+                assert not p.locator(".checkLine").count()
+                switch.select_option("one")
+                assert p.get_by_label("Search page monitors").input_value()==""
                 p.locator(".checkLine .healthText.down").wait_for()
                 assert p.locator(".checkLine").count()==5
                 assert p.locator(".checkLine .miniTrend").count()==4
@@ -349,6 +358,7 @@ with sync_playwright() as pw:
                 assert p.get_by_label("Check interval").input_value()=="0"
                 assert p.get_by_label("Consecutive failures").input_value()=="0"
                 assert p.get_by_role("button",name="Delete",exact=True).is_visible()
+                assert switch.is_disabled()
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()
