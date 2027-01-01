@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Shared installation policy · work/tianshi-sites
+
+Core and monitor can consume one optional page-policy credential through role-specific drop-ins. Inline lists remain supported separately. Scope changes inside the outer boundary stay in Management. Coordinate both restarts for outer changes because each process has a separate startup snapshot.
+
+Passed Go formatting, build, tests, vet, race tests for cmd/tianshi and store, and offline systemd unit verification with the built binary. No live systemd activation or full database/browser rerun for this startup-only change. Next rehearse coordinated upgrade and rollback with synthetic credentials before staging. No cutovers.
+
 ## Monitor page switcher · work/tianshi-sites
 
 The monitor list offers a switcher when more than one named page is editable. Switching resets filters and local editor state. The switcher locks during edits and Back to pages asks before discarding a monitor draft. Other navigation still needs a broader unsaved-change review.

@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Support one operator-owned network policy credential shared by core and monitor while retaining existing inline configurations.
+
 - [x] Switch between editable status pages directly from the monitor list. Exclude read-only and responder pages and lock switching during edits.
 
 - [x] Add monitor search, health filters, recent results and latency to page management. Keep selected shared services visible during search and preserve default timing on edits.

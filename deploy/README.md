@@ -3,7 +3,7 @@
 ## Page-owned monitoring
 
 The installation defines the outer network boundary. Core and monitor need matching
-private `PageRules` settings. Omitting them disables new page checks. The following
+private `PageRules` settings. Omission disables new page checks. The following
 synthetic example reserves four check slots across two protocols in one zone.
 
 ```json
@@ -14,6 +14,30 @@ synthetic example reserves four check slots across two protocols in one zone.
   ]
 }
 ```
+
+### One policy for both roles
+
+For a new installation, keep the JSON object above in a single root-owned
+`/etc/tianshi/page-policy.json` (0600). Install `deploy/page-policy.conf`
+(0644) in both `/etc/systemd/system/tianshi@core.service.d/` and
+`/etc/systemd/system/tianshi@monitor.service.d/` only. Omit `PageRules`
+from both role settings. Keep the drop-ins with your unit backups and the
+policy with the encrypted settings backup.
+
+Existing installations can keep identical inline lists. To convert in an
+isolated rehearsal, first compare both lists and resolve any differences.
+Back up both settings, stop both roles, upgrade both binaries together and
+move the agreed list to the shared credential. Install both drop-ins, reload
+systemd and start both roles. Verify the assigned ranges and a synthetic check.
+Supplying inline and shared lists together prevents startup. For rollback,
+stop both roles, restore the original settings and compatible binary, remove
+both policy drop-ins, reload systemd and restart both roles.
+
+Systemd snapshots credentials at startup. Coordinate both restarts after
+changing the outer limits. A running worker retains its previous snapshot.
+Routine page assignments and monitor edits in Management need no restart.
+
+### Assigning networks
 
 Use only authorized networks with matching external egress restrictions. Prefer
 one address per rule where possible. Every address in an assigned subnet is

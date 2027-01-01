@@ -65,11 +65,41 @@ func main() {
 		log.Fatal("invalid settings")
 	}
 	f.Close()
+	if err := s.loadPagePolicy(os.Args[1], os.Getenv("CREDENTIALS_DIRECTORY")); err != nil {
+		log.Fatal("invalid page policy credential or conflicting inline rules")
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1], s); err != nil && ctx.Err() == nil {
 		log.Fatal("service failed, check role settings and dependencies")
 	}
+}
+
+// A single operator-owned credential can replace the two inline rule lists.
+// Never merge sources or fall back to inline rules on a failed read.
+func (s *settings) loadPagePolicy(role, dir string) error {
+	f, err := os.Open(filepath.Join(dir, "page-policy"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if (role != "core" && role != "monitor") || s.PageRules != nil {
+		return invalid
+	}
+	var policy struct{ PageRules []store.PageRule }
+	d := json.NewDecoder(f)
+	d.DisallowUnknownFields()
+	if d.Decode(&policy) != nil || d.Decode(new(any)) != io.EOF || policy.PageRules == nil {
+		return invalid
+	}
+	if _, err := store.PageBudgets(policy.PageRules); err != nil {
+		return err
+	}
+	s.PageRules = policy.PageRules
+	return nil
 }
 
 func run(ctx context.Context, role string, s settings) error {
