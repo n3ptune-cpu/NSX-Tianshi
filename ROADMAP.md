@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Add monitor search, health filters, recent results and latency to page management. Keep selected shared services visible during search and preserve default timing on edits.
+
 - [x] Allocate ranges and capacity per named page in Management. Test scoped editing, worker scheduling with synthetic results, quota isolation and public output.
 - [x] Run 32 TCP checks on isolated listeners, withdraw a page and check dispatch and in-memory cleanup under the race detector.
 - [x] Add an administrator workflow to move eligible paused Kuma placeholders into page monitoring with ownership and network checks.

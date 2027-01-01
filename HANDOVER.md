@@ -1,5 +1,13 @@
 # Tianshi development handover
 
+## Page monitor UI polish · work/tianshi-sites
+
+Page monitors now show recent results, latency, visibility and capacity with search and health filters. Edit contains the confirmed delete action. Editing and duplication preserve default timing. Page settings keep selected shared services visible during search and place network allocation alongside service selection on wide screens.
+
+The frontend build, Chromium checks at 360, 1280, 1920 and 3440 pixels, directory preview and race-enabled TestBrowserStore with PostgreSQL 17 passed. This frontend pass skipped the full backend sandbox and live provider tests. No staging or production changes.
+
+Next rehearse role upgrades and rollback. Review how to provision network limits without routine file edits while preserving the worker boundary. Verify legacy page assignments, protocols and timeouts before moving paused imports.
+
 ## Web migration and isolated TCP dispatch · work/tianshi-sites
 
 Management now lets an administrator move eligible paused Kuma placeholders to an imported page under Status pages → Page monitors. The move is revision checked and creates a fresh paused, unlisted check using the page policy. Current private name, interval and failure threshold are preserved. Future scoped imports retain the original page and kind. For legacy data, verify both explicitly against the private review, including any destination corrections. Target addresses, timeouts, old credentials, historical readings and redirect behavior are not imported. Editors can manage converted checks without seeing unrelated import candidates.

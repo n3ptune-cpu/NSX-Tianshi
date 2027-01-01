@@ -114,17 +114,22 @@ function ThemeFields({value,home=false,publicPage=false,notice='',signIn=false,r
 
 export function SiteSettings({site,services,rules,sites}:{site:Site,services:Item[],rules:Rule[],sites:Site[]}){
  const [items,setItems]=useState(site.Listings??[])
- return <div className="spread"><section>
+ const [query,search]=useState('')
+ const visible=services.filter(s=>items.some(v=>v.ServiceID===s.ID)||s.Name?.toLowerCase().includes(query.trim().toLowerCase()))
+ return <div className="spread siteLayout"><section>
   <h2>Page address</h2>
   {!site.Slug&&<label>Public title<input name="Title" required maxLength={80}/></label>}
   <label>Address under /status/<input name="Slug" required maxLength={48} pattern="[a-z0-9][a-z0-9\-]{0,47}" defaultValue={site.Slug} placeholder="studio"/></label>
   <label><input type="checkbox" name="Enabled" defaultChecked={site.Enabled}/> Publish this page</label>
+ <small>Use Appearance &amp; notice to change the title, design and message.</small>
+ </section>
  <NetworkAllocation site={site} rules={rules} sites={sites}/>
-
- <small>Only selected services and their public labels will appear here. Use Appearance to change the title, notice and theme.</small>
- </section><section><h2>Services on this page</h2>
+ <section className="siteShared"><h2>Shared services</h2>
+ <small>{services.length?items.length+' selected. Only public names and groups appear on the page.':'No shared services available. Use Page monitors to add a check for this page.'}</small>
+ {services.length>5&&<input type="search" aria-label="Find shared services" placeholder="Find shared services" value={query} onChange={e=>search(e.target.value)}/>}
+ {!!services.length&&!visible.length&&<p>No matching services.</p>}
  <input type="hidden" name="Listings" value={JSON.stringify(items)}/>
- {services.map(s=>{
+ {visible.map(s=>{
    const x=items.find(v=>v.ServiceID===s.ID)
    const change=(patch:Partial<Listing>)=>setItems(items.map(v=>v.ServiceID===s.ID?{...v,...patch}:v))
    return <div key={s.ID} className="assignment">

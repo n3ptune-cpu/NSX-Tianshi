@@ -39,7 +39,12 @@ with sync_playwright() as pw:
                 if app=="management" and url.query=="view=monitors":
                     return route.fulfill(json={"149":[{"State":"up","Checked":datetime.now(timezone.utc).isoformat(),"MS":21}]},headers={"X-Tianshi-Exhausted":"0"})
                 if app=="management" and url.query=="view=page-checks&site=one":
-                    return route.fulfill(json={})
+                    stamp=datetime.now(timezone.utc)
+                    return route.fulfill(json={f"pc-{i}":[dict(
+                        State=state if j>11 else "up", MS=18+i*19,
+                        Checked=(stamp-timedelta(seconds=(15-j)*30)).isoformat()
+                    ) for j in range(16)] for i,state in enumerate(["up","down","up","degraded","up"])},
+                        headers={"Date":formatdate(usegmt=True)})
                 if app=="management" and url.path==endpoint and route.request.method=="POST":
                     body=route.request.post_data_json
                     if body["Kind"]=="page-check":
@@ -264,11 +269,20 @@ with sync_playwright() as pw:
                     p.get_by_role("button",name="Cancel",exact=True).click()
                 scoped = {"Admin":False,"Revision":1,"Config":{"Sites":[{"ID":"one","Slug":"studio","Enabled":True,"Theme":{"Title":"Studio"}}]}}
                 parent=dict(Limit=4,Kind="tcp",Network="192.0.2.0/24",Port=443,Zone="demo",Host="",Path="")
-                visit(dict(scoped,Admin=True,PageRules=[parent]),"No entries yet.")
+                shared=[dict(Name=name,ID=str(i)) for i,name in enumerate(
+                    ["Web portal","Customer API","File storage","Mail delivery","Login","Database"])]
+                visit(dict(scoped,Admin=True,PageRules=[parent],Config=dict(scoped["Config"],Services=shared)),"Web portal")
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
                 p.get_by_role("button",name="Status pages",exact=True).click()
                 p.get_by_role("button",name="Services & address").click()
+                p.get_by_label("Find shared services").fill("portal")
+                assert p.locator(".siteShared .assignment").count()==1
+                p.get_by_label("Web portal",exact=True).check()
+                p.get_by_label("Public name").fill("Website")
+                p.get_by_label("Find shared services").fill("storage")
+                assert p.locator(".siteShared .assignment").count()==2
+                p.get_by_label("Find shared services").clear()
                 p.get_by_label("Monitoring network").select_option("demo")
                 p.get_by_label("Add allowed destination").select_option("0")
                 p.get_by_label("IP address or subnet").fill("192.0.2.7")
@@ -279,6 +293,7 @@ with sync_playwright() as pw:
                 with p.expect_request(lambda r:r.method=="POST") as pending:
                     p.get_by_role("button",name="Save changes").click()
                 network=pending.value.post_data_json["Value"]["Network"]
+                assert pending.value.post_data_json["Value"]["Listings"]==[dict(ServiceID="0",Label="Website",Group="Services",History=False)]
                 assert network==[dict(parent,Limit=2,Network="192.0.2.7/32")]
                 p.get_by_text("Saved",exact=True).first.wait_for()
                 imported=dict(ID="kuma-check-17",Name="Private sample",HomeGroup="kuma-group-9",
@@ -309,6 +324,31 @@ with sync_playwright() as pw:
                 assert posted["Kind"]=="adopt-kuma" and posted["ID"]==destination["ID"]
                 assert posted["Value"]["ID"]==imported["ID"] and not posted["Value"]["Target"]["Listed"]
                 p.get_by_text("Saved",exact=True).first.wait_for()
+                names=["Customer portal","Background jobs","File storage","Search index","Office gateway"]
+                checks=[dict(ID=f"pc-{i}",Name=name,Paused=i==4,PageCheck=dict(
+                    Site="one",Zone="demo",Kind="tcp",IP=f"192.0.2.{i+1}",Port=443,Host="",Path="",
+                    Seconds=5,Listed=i in (0,2),Label=name,Group="Apps",History=False))
+                    for i,name in enumerate(names)]
+                sample=dict(ID="one",Slug="studio",Enabled=True,Theme={"Title":"Studio"},Zone="demo")
+                visit(dict(Admin=False,Revision=2,Roles={"one":"editor"},PageRules=[dict(parent,Limit=10)],
+                           Config=dict(Services=checks,Sites=[sample])),"Studio")
+                p.get_by_text("Page monitors",exact=True).click()
+                p.locator(".checkLine .healthText.down").wait_for()
+                assert p.locator(".checkLine").count()==5
+                assert p.locator(".checkLine .miniTrend").count()==4
+                assert p.locator(".pageChecks>section").evaluate("e=>e.scrollWidth<=e.clientWidth")
+                capture(p,"list",width)
+                p.get_by_label("Filter by health").select_option("down")
+                assert p.locator(".checkLine").count()==1
+                assert "Background jobs" in p.locator(".checkLine").inner_text()
+                p.get_by_label("Search page monitors").fill("gateway")
+                p.get_by_role("button",name="Clear filters").click()
+                p.get_by_label("Search page monitors").fill("192.0.2.3")
+                assert p.locator(".checkLine").count()==1
+                p.get_by_role("button",name="Edit",exact=True).click()
+                assert p.get_by_label("Check interval").input_value()=="0"
+                assert p.get_by_label("Consecutive failures").input_value()=="0"
+                assert p.get_by_role("button",name="Delete",exact=True).is_visible()
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()

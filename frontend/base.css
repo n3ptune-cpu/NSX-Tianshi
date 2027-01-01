@@ -348,7 +348,63 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .checkTiming label{display:grid;min-width:0;gap:6px;flex:1 1 190px}
 .checkTiming select{width:100%;min-width:0}
 .checkTiming small{flex-basis:100%}
-.pageChecks{overflow-wrap:anywhere;gap:16px}
+.pageChecks{overflow-wrap:anywhere;gap:16px;container-type:inline-size}
+.pageChecks .pageCheckHeading h2{margin:0}
+.checkTools,.checkActions,.checkListing,.importTools,.checkSearch{display:flex;align-items:center;gap:10px}
+.checkTools{flex-wrap:wrap;margin-bottom:16px}
+.pageChecks .checkTools :is(input,select){margin:0;width:auto}
+.checkSearch{position:relative;flex:0 1 320px}
+.checkSearch svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+.pageChecks .checkSearch input[type=search]{width:100%;padding-left:38px;min-width:0}
+.checkTools small{margin-left:auto;font-variant-numeric:tabular-nums}
+.pageChecks button.primary,.checkActions button:first-child{background:var(--action,#fff);color:var(--action-ink,#111);font-weight:600;min-height:36px}
+.pageChecks button.primary{min-height:40px;padding-inline:16px}
+.checkLine{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(9rem,.65fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:15px 16px;background:var(--panel);border:1px solid var(--line)}
+.checkLine+.checkLine{border-top:0}
+.checkLine:first-of-type{border-radius:8px 8px 0 0;margin-top:12px}
+.checkLine:last-of-type{border-radius:0 0 8px 8px}
+.checkLine:only-of-type{border-radius:8px}
+.checkLine:is(:hover,:focus-within){background:var(--hover)}
+.checkIdentity,.checkHealth{display:grid;gap:4px;min-width:0}
+.checkHealth{font-variant-numeric:tabular-nums;font-size:13px}
+.checkHealth .miniTrend{margin:0}
+.healthText{display:flex;align-items:center;gap:7px}
+.healthText::before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.healthText.paused{color:var(--muted)}
+.checkListing svg{flex-shrink:0}
+.checkActions{gap:6px;justify-content:flex-end}
+.checkActions button{min-height:36px}
+.importTools{align-items:end;flex-wrap:wrap}
+.pageChecks .importTools label{flex:1 1 250px;min-width:0;margin:0}
+.importTools button{min-height:40px}
+.checkForm .importReview{display:grid;gap:9px;border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.importReview p{margin:0}
+.importReview label{margin-top:6px}
+.checkSchedule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:0 14px;align-items:end}
+.pageChecks .checkToggle,.pageChecks .importReview label{display:flex;align-items:baseline;gap:9px}
+.checkToggle input,.importReview input{flex-shrink:0;margin:0}
+.importNote{display:block;margin-bottom:14px}
+.pageChecks .deleteCheck{margin-right:auto;color:var(--red);background:transparent}
+@container (max-width:780px){
+ .checkSearch{flex:1 1 170px}
+ .checkLine{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+ .checkHealth{justify-items:end}
+ .checkLine .checkActions{grid-column:2}
+ .checkTools small{margin-left:0}
+ .checkTools button{margin-left:auto}
+ .checkForm.spread{grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@container (max-width:490px){
+ .checkTools{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .checkTools .checkSearch{grid-column:1/-1}
+ .checkTools select{grid-column:1/-1}
+ .checkTools button{grid-column:2}
+ .checkLine{padding:14px 12px}
+ .checkLine .checkActions,.checkListing{grid-column:1/-1;justify-content:start}
+ .checkActions button{flex:1}
+ .pageChecks .editorActions{gap:6px}
+ .pageChecks .editorActions button{padding-inline:10px}
+}
 .pageChecks>section{min-height:0;overflow:auto;padding-right:6px}
 .pageChecks :is(section,select,form,fieldset){min-width:0;max-width:100%}
 .pageChecks .row{flex-wrap:wrap}
@@ -357,3 +413,15 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .pageChecks .assignment{padding-block:16px}
 .networkAllocation{display:grid;gap:12px;min-width:0;margin-block:16px;overflow-wrap:anywhere}
 .networkAllocation :is(label,select,input){min-width:0;max-width:100%}
+.editor .networkAllocation :is(label,h2){margin:0}
+.networkAllocation .assignment{display:flex;flex-wrap:wrap;gap:9px;align-items:end}
+.networkAllocation .assignment strong{width:100%}
+.networkAllocation .assignment label{flex:1 1 180px}
+.networkAllocation .assignment button{min-height:40px}
+.siteLayout{row-gap:24px;grid-template-rows:auto 1fr}
+.siteLayout .networkAllocation{margin:0}
+.siteShared>small{display:block;margin-bottom:12px}
+.siteShared input[type=search]{margin-bottom:14px}
+.siteShared .assignment{padding:12px 0}
+.siteShared .assignment label:last-child{margin-bottom:0}
+@media(min-width:1051px){.siteLayout .networkAllocation{grid-column:2;grid-row:1/3}}
