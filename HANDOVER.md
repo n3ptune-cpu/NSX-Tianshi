@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Management staging update · work/tianshi-sites
+
+Release 72b8df6 passed the full sandbox and an isolated monitor start, upgrade and rollback rehearsal with synthetic settings. The staging Management assets, core, publisher, monitor and notification roles were updated. Verified served asset bytes, anonymous route restrictions, paused import counts and canary recovery after a transient unknown reading. Home and public Status cutovers remain pending.
+
+No outer rules or page grants were added. Next verify interactive sign-in, review authorized destinations and capacity, and test the shared policy with both roles before converting imports. A full multi-role downgrade and a fresh-guest restore remain untested. Keep backup and deployment details outside Git.
+
 ## Shared installation policy · work/tianshi-sites
 
 Core and monitor can consume one optional page-policy credential through role-specific drop-ins. Inline lists remain supported separately. Scope changes inside the outer boundary stay in Management. Coordinate both restarts for outer changes because each process has a separate startup snapshot.
