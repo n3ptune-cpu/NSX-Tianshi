@@ -157,7 +157,7 @@ func merge(base store.Config, raw []byte, scope, hold string) (store.Config, sum
 			groups[group] = true
 			counts.Groups++
 		}
-		base.Services = append(base.Services, store.Service{ID: "kuma-check-" + e.ID, Name: e.Name, Paused: true, HomeGroup: group, URL: "https://unconfigured.invalid/", Timing: store.Timing{IntervalSeconds: cadence, FailureThreshold: retries + 1}})
+		base.Services = append(base.Services, store.Service{ID: "kuma-check-" + e.ID, Name: e.Name, KumaSite: "kuma-page-" + e.Page, KumaKind: e.Kind, Paused: true, HomeGroup: group, URL: "https://unconfigured.invalid/", Timing: store.Timing{IntervalSeconds: cadence, FailureThreshold: retries + 1}})
 		counts.Checks++
 	}
 	if counts.Checks == 0 || len(base.Services) > 256 || base.Validate() != nil {

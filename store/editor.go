@@ -66,6 +66,7 @@ func (c *Config) apply(m change) error {
 			return err
 		}
 		x.Icon = icon
+		x.KumaSite, x.KumaKind = "", ""
 		x.Paused = false
 		x.Timing = Timing{}
 		for _, old := range c.Services {
@@ -74,6 +75,7 @@ func (c *Config) apply(m change) error {
 					return ErrInvalid
 				}
 				x.Paused = old.Paused
+				x.KumaSite, x.KumaKind = old.KumaSite, old.KumaKind
 				x.Timing = old.Timing
 			}
 		}
@@ -252,7 +254,14 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		}
 		rev++
 	}
-	if !admin {
+	var imports []string
+	if admin {
+		for _, v := range c.Services {
+			if c.convertibleKuma(v) {
+				imports = append(imports, v.ID)
+			}
+		}
+	} else {
 		c = c.scoped(roles)
 	}
 	var rules []PageRule
@@ -276,5 +285,6 @@ func (s *Store) manage(w http.ResponseWriter, r *http.Request, actor, issuer str
 		Admin         bool
 		Roles         map[string]string
 		PageRules     []PageRule `json:",omitempty"`
-	}{rev, c, admin && membership.From(ctx) != nil, membership.View(ctx), admin, roles, rules})
+		KumaImports   []string   `json:",omitempty"`
+	}{rev, c, admin && membership.From(ctx) != nil, membership.View(ctx), admin, roles, rules, imports})
 }

@@ -3,7 +3,7 @@ import {Mark,mount,useTheme,type Theme} from './shared'
 import {IconPicker,ServiceIcon} from './icons'
 import {Appearance,SiteSettings,Monitors,type Site,type Grant} from './studio'
 import {PageChecks,type PageTarget,type Rule} from './pageChecks'
-export type Item=Theme & {PageMode?:boolean,PageCheck?:PageTarget,Timing?:{IntervalSeconds:number,FailureThreshold:number},Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
+export type Item=Theme & {KumaSite?:string,KumaKind?:string,PageMode?:boolean,PageCheck?:PageTarget,Timing?:{IntervalSeconds:number,FailureThreshold:number},Paused?:boolean,Notice?:string,Site?:Site,Grant?:Grant,Panel?:string,Font?:string,Size?:number,Ink?:string,Icon?:string,ShareHistory?:boolean,Image?:string,ID:string,Name?:string,Title?:string,Description?:string,URL?:string,HomeGroup?:string,StatusGroup?:string,
  HomeStats?:boolean,HomeUptime?:boolean,ClusterStats?:boolean,ShowHome?:boolean,Published?:boolean,PublicLabel?:string,Hidden?:boolean,Kind?:string,Message?:string,
  SiteID?:string,Start?:string,End?:string|null,ServiceID?:string,Background?:string,Accent?:string,Dimming?:number,WallpaperID?:string,
  Columns?:number,Clock?:boolean,Hour12?:boolean,SameTab?:boolean,Alphabetical?:boolean,HideIcons?:boolean,Compact?:boolean,Weather?:boolean,Proxmox?:boolean,City?:string}
@@ -49,6 +49,7 @@ function Management(){
    return ()=>media.removeEventListener('change',close)
  },[])
  const [groupsEnabled,enableGroups]=useState(false)
+ const [imports,setImports]=useState<string[]>([])
  const [rules,setRules]=useState<Rule[]>([])
  const [access,setAccess]=useState<AdminAccess>()
  const [admin,setAdmin]=useState(false),[roles,setRoles]=useState<Record<string,string>>({}),[waiting,setWaiting]=useState(false)
@@ -69,9 +70,9 @@ function Management(){
      notify(body.Revision===rev?'Session restored. Review your draft before saving.':'Another editor saved changes. Copy your draft and reload before editing.')
    }catch{notify('Sign in with the original account and permissions, then try again.')}finally{lock(false)}
  }
- function accept(body:{PageRules?:Rule[],Access?:AdminAccess,Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
+ function accept(body:{KumaImports?:string[],PageRules?:Rule[],Access?:AdminAccess,Revision:number,Config:Config,GroupsEnabled?:boolean,Admin:boolean,Roles?:Record<string,string>}){
    if(!Number.isSafeInteger(body.Revision)||!body.Config)throw Error()
-   setRules(body.PageRules??[]);setAccess(body.Access);enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
+   setImports(body.Admin?body.KumaImports??[]:[]);setRules(body.PageRules??[]);setAccess(body.Access);enableGroups(body.GroupsEnabled===true);setAdmin(body.Admin===true);setRoles(body.Roles??{})
    if(body.Admin!==true&&page!==3)go(6)
    version(body.Revision);configure(body.Config)
  }
@@ -275,7 +276,7 @@ function Management(){
         }catch{notify('Sign-out could not be confirmed. Please retry.');lock(false)}
       }}><Mark kind="exit"/>Sign out</button></div>
  {message&&<div role="status">{message}</div>}
- {draft?.PageMode&&draft.Site?<PageChecks key={rev} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ {draft?.PageMode&&draft.Site?<PageChecks key={rev} imports={admin&&/^kuma-page-[1-9][0-9]*$/.test(draft.ID)?services.filter(s=>imports.includes(s.ID)&&(!s.KumaSite||s.KumaSite===draft.ID)).map(s=>({...s,Description:homes.find(g=>g.ID===s.HomeGroup)?.Name})):[]} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>

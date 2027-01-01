@@ -40,6 +40,35 @@ The default page and imported shared services use the separate static registry.
 Keep the publisher control directory private. It contains address pins and page
 rules. Upgrade compatible roles together in isolation before enabling the feature.
 
+### Moving a paused Kuma check
+
+After confirming a backup and the page's network assignment, sign in as an
+administrator. Open **Status pages → Page monitors → Paused Kuma imports**
+on the intended imported page. Select a check and choose **Review import**.
+Verify the destination against the private inventory and later corrections.
+The original review draft contains no addresses. Older imports also lack page
+and check type metadata and require manual confirmation of both. New imports
+retain that metadata and restrict the destination page and protocol family.
+
+**Move paused check** replaces the unconfigured placeholder in a single
+revision. It keeps its current name, interval and failure threshold. The new
+monitor gets a fresh ID without historical readings, remains paused, and has
+no public listing. The owning page's editors can now see its name and target
+and can manage the check independently. Review any differences in timeouts,
+DNS questions, TLS and redirect behavior before enabling. Active, configured,
+listed, event-linked or Home-visible records are excluded. This operation
+does not convert shared services or migrate credentials.
+
+### Isolated TCP dispatch test
+
+From the repository root in an unprivileged Debian development environment,
+run `bash deploy/test-page-dispatch.sh` separately from the sandbox wrapper.
+It requires iproute2 and unprivileged user and network namespaces. The test
+builds with the race detector, creates two synthetic listeners on an isolated
+loopback interface and exercises 32 checks across three rounds. After the first
+round it removes one page from control and verifies its connections stop and
+its in-memory history is removed while the second page keeps working.
+
 ## Private staging import
 
 For a separate offline destination review on the inventory host, run

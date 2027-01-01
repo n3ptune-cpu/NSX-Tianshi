@@ -40,6 +40,9 @@ func TestScopedPlan(t *testing.T) {
 		}
 	}
 	for _, s := range c.Services {
+		if s.ID == "kuma-check-4" && (s.KumaKind != "http" || s.KumaSite != "kuma-page-5") || s.ID == "kuma-check-5" && (s.KumaKind != "ping" || s.KumaSite != "kuma-page-6") {
+			t.Fatal("lost original check ownership")
+		}
 		if s.ShowHome || !s.Paused || s.Published || s.PublicLabel != "" || s.URL != "https://unconfigured.invalid/" || s.Timing != (store.Timing{IntervalSeconds: 60, FailureThreshold: 3}) {
 			t.Fatal(s)
 		}

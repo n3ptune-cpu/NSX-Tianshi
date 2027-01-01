@@ -37,6 +37,7 @@ func TestBrowserStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	database.PageRules = []store.PageRule{{Zone: "lab", Kind: "tcp", Port: 443, Network: netip.MustParsePrefix("192.0.2.0/24"), Limit: 4}}
 	if err = database.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -88,5 +89,28 @@ func TestBrowserStore(t *testing.T) {
 	cmd = exec.CommandContext(ctx, *python, "../frontend/test_delegates.py", origin)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("delegated workflow: %v: %s", err, out)
+	}
+	c, rev, err = database.Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.HomeGroups = append(c.HomeGroups, store.Group{ID: "kuma-group-1", Name: "Offline inventory", Hidden: true})
+	c.Services = append(c.Services, store.Service{ID: "kuma-check-17", Name: "Synthetic endpoint", HomeGroup: "kuma-group-1", Paused: true, Timing: store.Timing{IntervalSeconds: 60, FailureThreshold: 3}, URL: "https://unconfigured.invalid/"})
+	c.Sites = append(c.Sites, store.Site{ID: "kuma-page-8", Slug: "example", Theme: store.Theme{Title: "Sample migration"}})
+	c.Grants = append(c.Grants, store.Grant{ID: "example-editor", Subject: "guest", Issuer: "https://id.example", Role: "editor", SiteID: "kuma-page-8"})
+	if err = database.Save(ctx, c, rev, "owner"); err != nil {
+		t.Fatal(err)
+	}
+	cmd = exec.CommandContext(ctx, *python, "../frontend/test_page_move.py", origin)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("page move: %v: %s", err, out)
+	}
+	updated, version, err := database.Load(ctx)
+	if err != nil || version != rev+4 || len(updated.Services) != len(c.Services) {
+		t.Fatal("unexpected page migration revision", version, err)
+	}
+	check := updated.Services[len(updated.Services)-1]
+	if check.PageCheck == nil || check.PageCheck.Site != "kuma-page-8" || check.PageCheck.IP != "192.0.2.7" || check.PageCheck.Listed || !check.Paused || check.Name != "Renamed endpoint" {
+		t.Fatal("page check not preserved")
 	}
 }

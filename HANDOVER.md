@@ -1,5 +1,13 @@
 # Tianshi development handover
 
+## Web migration and isolated TCP dispatch · work/tianshi-sites
+
+Management now lets an administrator move eligible paused Kuma placeholders to an imported page under Status pages → Page monitors. The move is revision checked and creates a fresh paused, unlisted check using the page policy. Current private name, interval and failure threshold are preserved. Future scoped imports retain the original page and kind. For legacy data, verify both explicitly against the private review, including any destination corrections. Target addresses, timeouts, old credentials, historical readings and redirect behavior are not imported. Editors can manage converted checks without seeing unrelated import candidates.
+
+Debian verification passed Go formatting, tests, vet, the full sandbox including PostgreSQL 17, mixed permissions and revocation, Chromium, preview and recovery. The separate race-enabled deploy/test-page-dispatch.sh test used two real TCP listeners on isolated loopback. One page stopped after withdrawal while the other completed all three rounds. No live provider, infrastructure or staging change. No non-TCP listener or full-capacity dispatch rehearsal in this milestone.
+
+Next rehearse role upgrades and rollback with synthetic settings. Review installation policy provisioning and imported timeouts before moving real records. The outer policy still needs matching core and worker settings. Older placeholders do not carry the original page or protocol. Keep existing private deployment files outside Git and leave all cutovers pending.
+
 ## Dashboard network allocation · work/tianshi-sites
 
 Administrators can divide an installation zone between named pages in Services & address, reserve capacity and grant narrower ranges or individual IPs. Page editors receive their page allocations only. Independently checked worker rules still define the outer boundary. Existing whole-zone assignments stay exclusive. See deploy/README.md. No live changes.

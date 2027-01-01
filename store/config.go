@@ -28,6 +28,8 @@ func (t Timing) Valid() bool {
 }
 
 type Service struct {
+	KumaSite                              string     `json:",omitempty"`
+	KumaKind                              string     `json:",omitempty"`
 	PageCheck                             *PageCheck `json:",omitempty"`
 	Timing                                Timing     `json:",omitzero"`
 	Paused                                bool

@@ -5,7 +5,7 @@ import type {Site} from './studio'
 
 export type Rule={Limit:number,Zone:string,Kind:string,Host:string,Path:string,Network:string,Port:number}
 export type PageTarget=Omit<Rule,'Network'|'Limit'>&{Site:string,IP:string,Seconds:number,Listed:boolean,Label:string,Group:string,History:boolean}
-type Props={site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
+type Props={imports:Item[],site:Site,checks:Item[],rules:Rule[],busy:boolean,close:()=>void,save:(kind:string,id:string,value:object,approve:boolean)=>Promise<void>}
 const describe=(r:Rule)=>[r.Kind.toUpperCase(),r.Host+r.Path,r.Network,r.Port?'port '+r.Port:''].filter(Boolean).join(' · ')
 const literal=(r?:Rule)=>r?.Network.replace(r.Network.includes(':')?/\/128$/:/\/32$/, '')??''
 const prefix=(s:string)=>s.includes('/')?s:s+(s.includes(':')?'/128':'/32')
@@ -46,7 +46,8 @@ export function NetworkAllocation({site,rules,sites}:{site:Site,rules:Rule[],sit
  </div>
 }
 
-export function PageChecks({site,checks,rules,busy,close,save}:Props){
+export function PageChecks({imports,site,checks,rules,busy,close,save}:Props){
+ const [source,pick]=useState('')
  const [draft,set]=useState<Item>(),[choice,choose]=useState(-1)
  const [listed,list]=useState(false)
  const [readings,read]=useState<Record<string,{State:string,MS:number,Checked:string}[]>>({})
@@ -74,11 +75,24 @@ export function PageChecks({site,checks,rules,busy,close,save}:Props){
    list(!copy&&!!t?.Listed)
  }
  const r=rules[choice],t=draft?.PageCheck
+ const importing=!!draft?.ID&&!t
+ const suitable=(rule:Rule)=>!importing||!draft?.KumaKind||(
+  draft.KumaKind==='http'?['http','https'].includes(rule.Kind):draft.KumaKind==='port'?rule.Kind==='tcp':rule.Kind===draft.KumaKind)
  return <div className="scroll editor pageChecks">
  <div className="row"><h2>{site.Theme.Title||site.Slug} · Monitors</h2><button disabled={busy} onClick={close}>Back to pages</button></div>
  {!draft?<section>
   <div className="row"><strong>{checks.length} of {rules[0]?.Limit??0} checks</strong><button className="primary" disabled={busy||!rules.length||checks.length>=rules[0].Limit} onClick={()=>edit({ID:'',Paused:true})}>Add monitor</button></div>
   {!rules.length&&<p>No monitoring network assigned. An administrator can assign one under Services &amp; address.</p>}
+  {!!imports.length&&<div className="assignment">
+   <label>Paused Kuma imports<select value={source} onChange={e=>pick(e.target.value)}>
+    <option value="">Choose an imported check</option>
+    {imports.map(x=><option key={x.ID} value={x.ID}>{x.Description} / {x.Name} (#{x.ID.slice(11)})</option>)}
+   </select></label>
+   <button disabled={busy||!source||!rules.length||checks.length>=rules[0].Limit} onClick={()=>{
+    const item=imports.find(x=>x.ID===source)
+    if(item){set(item);list(false);choose(-1)}
+   }}>Review import</button>
+  </div>}
   {problem&&<p role="alert">Readings unavailable. Refresh your session to try again.</p>}
   {checks.map(x=>{
     const v=x.PageCheck!,last=readings[x.ID]?.at(-1)
@@ -95,27 +109,37 @@ export function PageChecks({site,checks,rules,busy,close,save}:Props){
     if(!r||busy)return
     const f=new FormData(e.currentTarget),str=(k:string)=>String(f.get(k)??'').trim()
     const Target:PageTarget={Site:site.ID,Zone:r.Zone,Kind:r.Kind,Host:r.Host,Path:r.Path,Port:r.Port,IP:str('IP'),Seconds:r.Kind==='ping'?5:Number(str('Seconds')),Listed:listed,Label:str('Label'),Group:str('Group'),History:listed&&f.has('History')}
+    if(importing){
+      if(!suitable(r)||!confirm(['Move this check to '+site.Theme.Title+' (/'+site.Slug+')?',draft.Name,describe(r),Target.IP,'Page editors will see the name and destination. The check will stay paused and unlisted.'].join('\n')))return
+      void save('adopt-kuma',site.ID,{ID:draft.ID,ConfirmSite:site.ID,Target},true)
+      return
+    }
     if(listed&&!confirm('Display '+Target.Group+' / '+Target.Label+' on '+site.Theme.Title+(Target.History?' with history?':'?')))return
     void save('page-check',site.ID,{ID:draft.ID,Name:str('Name'),Target,Timing:{IntervalSeconds:Number(str('Interval')),FailureThreshold:Number(str('Threshold'))},Paused:f.has('Paused')},true)
  }}>
  <fieldset disabled={busy} className="spread"><section>
- <h2>{draft.ID?'Edit monitor':'Add monitor'}</h2>
- <label>Monitor name<input name="Name" required maxLength={120} defaultValue={draft.Name}/></label>
+ <h2>{importing?'Review Kuma import':draft.ID?'Edit monitor':'Add monitor'}</h2>
+ <label>Monitor name<input readOnly={importing} name="Name" required maxLength={120} defaultValue={draft.Name}/></label>
  <label>Check and network<select required value={choice<0?'':choice} onChange={e=>choose(Number(e.target.value))}>
- <option value="" disabled>Choose destination</option>{rules.map((x,i)=><option key={i} value={i}>{describe(x)}</option>)}</select></label>
+ <option value="" disabled>Choose destination</option>{rules.map((x,i)=>suitable(x)&&<option key={i} value={i}>{describe(x)}</option>)}</select></label>
  {r&&<label>Pinned IP address<input key={choice} name="IP" required defaultValue={literal(r)!==r.Network?literal(r):t?.IP??''} readOnly={literal(r)!==r.Network} placeholder={r.Network}/></label>}
- {draft.ID&&<small>Changing the destination starts a new history.</small>}
- <label>Check interval<select name="Interval" defaultValue={draft.Timing?.IntervalSeconds||60}><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
- <label>Consecutive failures<select name="Threshold" defaultValue={draft.Timing?.FailureThreshold||2}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+ {draft.ID&&!importing&&<small>Changing the destination starts a new history.</small>}
+ <label>Check interval<select disabled={importing} name="Interval" defaultValue={draft.Timing?.IntervalSeconds||60}><option value="30">30 seconds</option><option value="60">1 minute</option></select></label>
+ <label>Consecutive failures<select disabled={importing} name="Threshold" defaultValue={draft.Timing?.FailureThreshold||2}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
  {r?.Kind!=='ping'&&<label>Timeout in seconds<input name="Seconds" required type="number" min="1" max="5" defaultValue={t?.Seconds||5}/></label>}
- <label><input type="checkbox" name="Paused" defaultChecked={draft.Paused}/> Pause checks</label>
+ <label><input type="checkbox" name="Paused" disabled={importing} defaultChecked={draft.Paused}/> Pause checks</label>
  </section><section><h2>Visibility</h2>
- <label><input type="checkbox" checked={listed} onChange={e=>list(e.target.checked)}/> Show on this status page</label>
+ {importing&&<>
+ <p>{draft.Description} / {draft.Name}</p>
+ <p>Moving to {site.Theme.Title} (/{site.Slug}). Only the name, interval and failure threshold carry over. Verify the destination and timeout.</p>
+ {!draft.KumaSite&&<label><input required type="checkbox"/> I verified this older import belongs to this page and selected the correct check type.</label>}
+ </>}
+ <label><input type="checkbox" disabled={importing} checked={listed} onChange={e=>list(e.target.checked)}/> Show on this status page</label>
  {listed&&<><label>Public label<input required name="Label" maxLength={120} defaultValue={t?.Label}/></label>
  <label>Display group<input required name="Group" maxLength={100} defaultValue={t?.Group||'Services'}/></label>
  <label><input type="checkbox" name="History" defaultChecked={t?.History}/> Share 30 days of history</label></>}
  <small>Only the public label and group identify this check on the page. Addresses stay private.</small></section></fieldset>
- <div className="row editorActions"><button type="button" disabled={busy} onClick={()=>set(undefined)}>Cancel</button><button type="submit" disabled={!r||busy}>Save monitor</button></div>
+ <div className="row editorActions"><button type="button" disabled={busy} onClick={()=>set(undefined)}>Cancel</button><button type="submit" disabled={!r||busy}>{importing?'Move paused check':'Save monitor'}</button></div>
  </form>}
  </div>
 }

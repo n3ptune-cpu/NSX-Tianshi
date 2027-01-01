@@ -1,8 +1,10 @@
 # Tianshi release checklist
 
 - [x] Allocate ranges and capacity per named page in Management. Test scoped editing, worker scheduling with synthetic results, quota isolation and public output.
-- [ ] Rehearse actual page dispatch under load with isolated listeners and verify role upgrades, revocation and cleanup before rollout.
-- [ ] Map imported shared checks into page-owned monitoring and review how installation network policy changes can avoid routine file edits.
+- [x] Run 32 TCP checks on isolated listeners, withdraw a page and check dispatch and in-memory cleanup under the race detector.
+- [x] Add an administrator workflow to move eligible paused Kuma placeholders into page monitoring with ownership and network checks.
+- [ ] Rehearse compatible role upgrades and rollback before any staging update. Review sustained dispatch at full capacity and the remaining non-TCP protocols.
+- [ ] Verify older import ownership, pins, timing and behavior privately before moving staged records. Review how installation network policy changes can avoid routine file edits.
 
 - [x] Build initial page-scoped monitor editor and worker policy checks behind disabled-by-default rules.
 

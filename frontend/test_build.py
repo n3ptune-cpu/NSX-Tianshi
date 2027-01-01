@@ -281,6 +281,34 @@ with sync_playwright() as pw:
                 network=pending.value.post_data_json["Value"]["Network"]
                 assert network==[dict(parent,Limit=2,Network="192.0.2.7/32")]
                 p.get_by_text("Saved",exact=True).first.wait_for()
+                imported=dict(ID="kuma-check-17",Name="Private sample",HomeGroup="kuma-group-9",
+                              Paused=True,Timing=dict(IntervalSeconds=60,FailureThreshold=3))
+                destination=dict(ID="kuma-page-8",Slug="demo",Theme={"Title":"Test page"},
+                                 Zone="demo",Network=network,Enabled=False)
+                visit(dict(Admin=True,Revision=8,KumaImports=[imported["ID"]],PageRules=[parent],
+                           Config=dict(Services=[imported],Sites=[destination],
+                                       HomeGroups=[dict(ID="kuma-group-9",Name="Private hosts",Hidden=True)])),
+                      "Private sample")
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                p.get_by_role("button",name="Status pages",exact=True).click()
+                p.get_by_role("button",name="Page monitors",exact=True).click()
+                p.get_by_label("Paused Kuma imports").select_option(imported["ID"])
+                p.get_by_role("button",name="Review import",exact=True).click()
+                assert p.get_by_label("Pause checks").is_disabled()
+                assert p.get_by_label("Show on this status page").is_disabled()
+                assert p.get_by_label("Consecutive failures").input_value()=="3"
+                p.get_by_label("Check and network").select_option("0")
+                assert not p.locator(".pageChecks form").evaluate("el=>el.checkValidity()")
+                p.get_by_label("I verified this older import").check()
+                capture(p,"migration",width)
+                p.once("dialog",lambda d:d.accept())
+                with p.expect_request(lambda r:r.method=="POST") as pending:
+                    p.get_by_role("button",name="Move paused check").click()
+                posted=pending.value.post_data_json
+                assert posted["Kind"]=="adopt-kuma" and posted["ID"]==destination["ID"]
+                assert posted["Value"]["ID"]==imported["ID"] and not posted["Value"]["Target"]["Listed"]
+                p.get_by_text("Saved",exact=True).first.wait_for()
                 for role in ("viewer","editor","responder"):
                     visit(dict(scoped,Roles={"one":role}), "Studio")
                     assert not p.locator("nav button[aria-label=Permissions],nav button[aria-label=Monitors]").count()

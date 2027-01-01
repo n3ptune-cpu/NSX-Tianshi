@@ -3,6 +3,7 @@ package store
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -174,7 +175,89 @@ type checkInput struct {
 	Paused   bool
 }
 
+var importedID = regexp.MustCompile("^kuma-check-[1-9][0-9]*$")
+var importedGroup = regexp.MustCompile("^kuma-group-[1-9][0-9]*$")
+var importedSite = regexp.MustCompile("^kuma-page-[1-9][0-9]*$")
+
+// Older imports have no page or check kind. Never guess either from a name.
+func (c Config) convertibleKuma(v Service) bool {
+	if !importedID.MatchString(v.ID) || !importedGroup.MatchString(v.HomeGroup) ||
+		(v.KumaSite == "") != (v.KumaKind == "") || v != (Service{ID: v.ID, Name: v.Name, Timing: v.Timing, HomeGroup: v.HomeGroup,
+		KumaSite: v.KumaSite, KumaKind: v.KumaKind, Paused: true, URL: "https://unconfigured.invalid/"}) {
+		return false
+	}
+	if !slices.ContainsFunc(c.HomeGroups, func(g Group) bool { return g.ID == v.HomeGroup && g.Hidden }) {
+		return false
+	}
+	for _, site := range c.Sites {
+		for _, l := range site.Listings {
+			if l.ServiceID == v.ID {
+				return false
+			}
+		}
+	}
+	return !slices.ContainsFunc(c.Events, func(e Event) bool { return e.ServiceID == v.ID })
+}
+
+func (s *Store) adoptKuma(c *Config, m change) error {
+	var in struct {
+		ID, ConfirmSite string
+		Target          PageCheck
+	}
+	if decodeOne(strings.NewReader(string(m.Value)), &in) != nil || !importedSite.MatchString(m.ID) || in.ConfirmSite != m.ID {
+		return ErrInvalid
+	}
+	i := slices.IndexFunc(c.Services, func(v Service) bool { return v.ID == in.ID })
+	if i < 0 {
+		return ErrInvalid
+	}
+	v, p := c.Services[i], in.Target
+	if !c.convertibleKuma(v) || v.KumaSite != "" && v.KumaSite != m.ID || p.Listed || p.History || p.Label != "" || p.Group != "" {
+		return ErrInvalid
+	}
+	switch v.KumaKind {
+	case "":
+	case "port":
+		if p.Kind != "tcp" {
+			return ErrInvalid
+		}
+	case "http":
+		if p.Kind != "https" && p.Kind != "http" {
+			return ErrInvalid
+		}
+	case "ping", "dns":
+		if p.Kind != v.KumaKind {
+			return ErrInvalid
+		}
+	default:
+		return ErrInvalid
+	}
+	// Reuse creation validation and capacity accounting, even at the service
+	// limit. Do not remove the placeholder until the replacement validates.
+	next := *c
+	next.Services = slices.Delete(slices.Clone(c.Services), i, i+1)
+	next.Sites = slices.Clone(c.Sites)
+	raw, err := json.Marshal(checkInput{Name: v.Name, Paused: true, Timing: v.Timing, Target: p})
+	if err != nil {
+		return err
+	}
+	if err = s.applyManaged(&next, change{Kind: "page-check", Approved: true, ID: m.ID, Value: raw}, "", true, nil); err != nil {
+		return err
+	}
+	if err = next.Validate(); err != nil {
+		return err
+	}
+	*c = next
+	return nil
+}
+
 func (s *Store) applyManaged(c *Config, m change, issuer string, admin bool, roles map[string]string) error {
+	if m.Kind == "adopt-kuma" {
+		if !admin || !m.Approved {
+			return ErrInvalid
+		}
+		return s.adoptKuma(c, m)
+	}
 	if m.Kind != "page-check" && m.Kind != "remove-check" {
 		if m.Kind == "site" && admin {
 			// Page listings owned by the check editor are preserved when editing the legacy list.
