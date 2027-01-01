@@ -301,12 +301,23 @@ with sync_playwright() as pw:
                 destination=dict(ID="kuma-page-8",Slug="demo",Theme={"Title":"Test page"},
                                  Zone="demo",Network=network,Enabled=False)
                 visit(dict(Admin=True,Revision=8,KumaImports=[imported["ID"]],PageRules=[parent],
-                           Config=dict(Services=[imported],Sites=[destination],
-                                       HomeGroups=[dict(ID="kuma-group-9",Name="Private hosts",Hidden=True)])),
-                      "Private sample")
+                           Config=dict(Services=[imported,dict(ID="ordinary",Name="Local portal",HomeGroup="local")],Sites=[destination],
+                                       HomeGroups=[dict(ID="kuma-group-9",Name="Private hosts",Hidden=True),
+                                                   dict(ID="local",Name="Local links",Hidden=True)])),
+                      "Local portal")
+                assert not p.get_by_text("Private sample",exact=True).count()
                 if width<=760:
                     p.get_by_role("button", name="Open navigation").click()
-                p.get_by_role("button",name="Status pages",exact=True).click()
+                p.get_by_role("button",name="Home groups",exact=True).click()
+                p.locator("article").filter(has_text="Local links").wait_for()
+                assert "Private hosts" not in p.locator("body").inner_text()
+                if width<=760:
+                    p.get_by_role("button", name="Open navigation").click()
+                p.get_by_role("button",name="Monitors",exact=True).click()
+                p.get_by_text("Paused Kuma imports (1)",exact=True).click()
+                assert "Private hosts" in p.locator(".pendingChecks").inner_text()
+                assert "Private sample" in p.locator(".pendingChecks").inner_text()
+                p.get_by_role("button",name="Open status pages").click()
                 p.get_by_role("button",name="Page monitors",exact=True).click()
                 p.get_by_label("Paused Kuma imports").select_option(imported["ID"])
                 p.get_by_role("button",name="Review import",exact=True).click()

@@ -1,5 +1,11 @@
 # Tianshi development handover
 
+## Separate monitor imports from Home · work/tianshi-sites
+
+Management now groups eligible paused imports under Monitors and keeps conversion under Status pages. Home omits hidden import-only groups. Mixed groups remain available for ordinary services. Legacy storage is unchanged until conversion. Never infer ownership from a private group name.
+
+Passed build, four Chromium widths, preview and race-enabled PostgreSQL 17 TestBrowserStore. Skipped the full backend rerun for this frontend change. Next verify page ownership and network policy before conversion.
+
 ## Management staging update · work/tianshi-sites
 
 Release 72b8df6 passed the full sandbox and an isolated monitor start, upgrade and rollback rehearsal with synthetic settings. The staging Management assets, core, publisher, monitor and notification roles were updated. Verified served asset bytes, anonymous route restrictions, paused import counts and canary recovery after a transient unknown reading. Home and public Status cutovers remain pending.

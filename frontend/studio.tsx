@@ -169,7 +169,7 @@ function CheckTiming({service, save, busy}:{service:Item, save:Save, busy:boolea
  </form>
 }
 
-export function Monitors({services,save,busy,add,initial}:{initial:string,services:Item[],save:Save,busy:boolean,add:()=>void}){
+export function Monitors({services,imports,pages,save,busy,add,initial}:{imports:Item[],pages:()=>void,initial:string,services:Item[],save:Save,busy:boolean,add:()=>void}){
  const [data,setData]=useState<Record<string,Reading[]>>({})
  const [queued,setQueued]=useState<string|null>(null)
  const [exhausted,setExhausted]=useState<string|null>('0')
@@ -210,6 +210,16 @@ export function Monitors({services,save,busy,add,initial}:{initial:string,servic
   <div className="row"><input type="search" aria-label="Find monitor" placeholder="Find monitor" value={query} onChange={e=>filter(e.target.value)}/>
   </div>
   {rows.map(s=><button key={s.ID} disabled={busy} aria-pressed={s===chosen} onClick={()=>pick(s.ID)}><span className="monitorName"><strong>{s.Name}</strong>{!s.Paused&&samples(s).length>0&&<span className="miniTrend" aria-hidden="true">{samples(s).slice(-16).map(x=><i key={x.Checked} className={x.State}/>)}</span>}</span><span className={health(s)}>{health(s)}</span></button>)}
+  {!!imports.length&&<details className="pendingChecks">
+   <summary>Paused Kuma imports ({imports.length})</summary>
+   <small>Choose the destination under Status pages → Page monitors. Verify older imports before moving them.</small>
+   <button onClick={pages} disabled={busy}>Open status pages</button>
+   {Array.from(new Set(imports.map(x=>x.HomeGroup))).map(group=>{
+     const members=imports.filter(x=>x.HomeGroup===group)
+     return <div key={group}><strong>{members[0].Description}</strong>
+       {members.map(x=><div key={x.ID}>{x.Name} <small>#{x.ID.slice(11)}</small></div>)}</div>
+   })}
+  </details>}
   <button onClick={add} disabled={busy}><Mark kind="add"/>Add service to monitor</button>
  </section><section>
   {!problem&&queued!==null&&<div className="row"><small>Notification queue</small><small>{queued} pending · {exhausted} exhausted</small></div>}

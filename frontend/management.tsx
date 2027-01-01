@@ -98,7 +98,13 @@ function Management(){
  useTheme(cfg?cfg.Management:branding,'#000000','#7aa2ff',!cfg)
  if(!cfg)return <AccessScreen waiting={waiting} detail={message}/>
  if(!admin&&Object.keys(roles).length===0)return <AccessScreen waiting/>
- const homes=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[],services=(cfg.Services??[]).filter(s=>!s.PageCheck)
+ const allGroups=cfg.HomeGroups??[],statuses=cfg.StatusGroups??[]
+ const inventory=(cfg.Services??[]).filter(s=>!s.PageCheck)
+ const pending=new Set(imports)
+ const services=inventory.filter(s=>!pending.has(s.ID))
+ const pausedImports=inventory.filter(s=>pending.has(s.ID)).map(s=>({...s,Description:allGroups.find(g=>g.ID===s.HomeGroup)?.Name}))
+ // Legacy imports reference hidden groups until conversion. Keep mixed groups accessible.
+ const homes=allGroups.filter(g=>!g.Hidden||!/^kuma-group-[1-9][0-9]*$/.test(g.ID)||services.some(s=>s.HomeGroup===g.ID))
  const sites:Site[]=[...(admin||roles.default?[{ID:'default',Slug:'',Enabled:true,Alerts:cfg.DefaultAlerts,Theme:cfg.Status??{},Notice:cfg.DefaultNotice||''}]:[]),...(cfg.Sites??[])]
  function publicPages(item:Item){
    return sites.filter(site=>site.ID==='default'
@@ -278,7 +284,7 @@ function Management(){
  {message&&<div role="status">{message}</div>}
  {draft?.PageMode&&draft.Site?<PageChecks key={rev+':'+draft.ID}
  pages={sites.filter(s=>s.ID!=='default'&&(admin||roles[s.ID]==='editor'))}
- switchPage={site=>{notify('');edit({ID:site.ID,Name:site.Theme.Title||site.Slug,Site:site,PageMode:true})}} imports={admin&&/^kuma-page-[1-9][0-9]*$/.test(draft.ID)?services.filter(s=>imports.includes(s.ID)&&(!s.KumaSite||s.KumaSite===draft.ID)).map(s=>({...s,Description:homes.find(g=>g.ID===s.HomeGroup)?.Name})):[]} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
+ switchPage={site=>{notify('');edit({ID:site.ID,Name:site.Theme.Title||site.Slug,Site:site,PageMode:true})}} imports={admin&&/^kuma-page-[1-9][0-9]*$/.test(draft.ID)?pausedImports.filter(s=>!s.KumaSite||s.KumaSite===draft.ID):[]} site={draft.Site} rules={draft.Site.Network?.length?draft.Site.Network:rules.filter(r=>r.Zone===draft.Site?.Zone)} checks={(cfg.Services??[]).filter(s=>s.PageCheck?.Site===draft.ID)} busy={busy} save={submit} close={cancel}/>:page===7?<Monitors imports={pausedImports} pages={()=>jump(6)} initial={monitor} services={services} save={submit} busy={busy} add={()=>{jump(0);if(homes.length)edit({ID:crypto.randomUUID()})}}/>:draft?<form key={draft.ID} className="scroll editor" onSubmit={save}>
  <fieldset disabled={busy}>
  {page===0&&<div className="spread serviceForm">
  <section><h2>Service details</h2>

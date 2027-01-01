@@ -353,6 +353,9 @@ nav button[aria-current]{box-shadow:inset 2px 0 var(--accent)}
 .pageChecks .pageCheckHeading{flex-wrap:wrap;align-items:end;gap:12px}
 .pageCheckHeading label{flex:1 1 16rem;min-width:0;max-width:28rem}
 .pageCheckHeading select{width:100%;min-width:0}
+.pendingChecks{padding:12px 0;overflow-wrap:anywhere}
+.pendingChecks summary{cursor:pointer;font-weight:600}
+.pendingChecks>div,.pendingChecks>small{display:block;margin:12px 0;line-height:1.6}
 .checkTools,.checkActions,.checkListing,.importTools,.checkSearch{display:flex;align-items:center;gap:10px}
 .checkTools{flex-wrap:wrap;margin-bottom:16px}
 .pageChecks .checkTools :is(input,select){margin:0;width:auto}

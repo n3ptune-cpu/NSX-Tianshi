@@ -1,5 +1,7 @@
 # Tianshi release checklist
 
+- [x] Separate paused Kuma inventory from ordinary Home groups and services in Management.
+
 - [x] Rehearse monitor rollback with synthetic credentials and verify the Management staging release with page probing disabled.
 - [ ] Rehearse a coordinated multi-role downgrade before enabling shared page policy.
 
